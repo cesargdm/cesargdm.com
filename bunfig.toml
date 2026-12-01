@@ -1,0 +1,3 @@
+[install]
+# 3-day supply-chain cooldown — Bun 1.3+ / CI uses 1.4.4
+minimumReleaseAge = 259200
