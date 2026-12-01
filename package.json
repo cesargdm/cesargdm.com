@@ -11,7 +11,7 @@
 		"format:check": "bun fmt --check . && bun fmt --check --config prettier.config.cjs '**/*.astro'",
 		"lint": "oxlint --type-aware && eslint 'src/**/*.astro'",
 		"i18n:check": "node scripts/check-i18n.mjs",
-		"csp:verify": "bun scripts/verify-content-security-policy.mjs",
+		"csp:verify": "bunx playwright install chromium && bun scripts/verify-content-security-policy.mjs",
 		"test": "bun test",
 		"start": "astro preview",
 		"typecheck": "astro sync && tsgo --noEmit && astro check",

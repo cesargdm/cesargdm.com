@@ -5,7 +5,8 @@
  * Usage: bun run build && bun run preview &  bun scripts/verify-content-security-policy.mjs
  * Optional: BASE_URL=https://cesargdm.com (no local preview) — still enforces policy via route.
  */
-import { readFileSync } from 'node:fs'
+import { execSync } from 'node:child_process'
+import { existsSync, readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
@@ -27,6 +28,33 @@ if (cspFromHeaders !== CONTENT_SECURITY_POLICY) {
 
 const baseUrl = process.env.BASE_URL ?? 'http://localhost:4321'
 const injectCsp = process.env.INJECT_CSP !== '0'
+const siteOrigin = new URL(baseUrl).origin
+const cvReviewFixture = join(root, 'scripts/fixtures/cv-review-minimal.pdf')
+
+function ensureChromium() {
+	try {
+		if (existsSync(chromium.executablePath())) return
+	} catch {
+		// Playwright throws when the browser binary is missing.
+	}
+	process.stdout.write('Installing Playwright Chromium (one-time)…\n')
+	execSync('bunx playwright install chromium', { stdio: 'inherit', cwd: root })
+}
+
+function isCspNetworkFailure(errorText) {
+	return errorText === 'csp' || errorText.includes('ERR_BLOCKED_BY_CSP')
+}
+
+function shouldInjectCspHeader(request) {
+	if (request.resourceType() !== 'document') return false
+	const frame = request.frame()
+	if (frame.parentFrame() !== null) return false
+	try {
+		return new URL(request.url()).origin === siteOrigin
+	} catch {
+		return false
+	}
+}
 
 function isIgnoredNetworkUrl(urlString) {
 	if (!urlString) return false
@@ -93,7 +121,7 @@ async function verifyRoute(page, pathname) {
 		if (isIgnoredNetworkUrl(request.url())) return
 		const error = request.failure()?.errorText ?? ''
 		// Only treat CSP blocks as failures — embeds can fail for XFO/CORP or navigation.
-		if (error !== 'csp' && !error.includes('ERR_BLOCKED_BY_CLIENT')) return
+		if (!isCspNetworkFailure(error)) return
 		failed.push({
 			url: request.url(),
 			error,
@@ -193,6 +221,72 @@ async function verifyRoute(page, pathname) {
 	}
 }
 
+async function verifyCvReviewPdfUpload(page) {
+	const violations = []
+	const failed = []
+
+	page.removeAllListeners('securitypolicyviolation')
+	page.removeAllListeners('requestfailed')
+	page.on('securitypolicyviolation', (event) => {
+		violations.push({
+			directive: event.violatedDirective,
+			blocked: event.blockedURI,
+		})
+	})
+	page.on('requestfailed', (request) => {
+		if (isIgnoredNetworkUrl(request.url())) return
+		const error = request.failure()?.errorText ?? ''
+		if (!isCspNetworkFailure(error)) return
+		failed.push({ url: request.url(), error })
+	})
+
+	const pathname = '/en/projects/cv-review'
+	await page.goto(`${baseUrl}${pathname}`, {
+		waitUntil: 'networkidle',
+		timeout: 60_000,
+	})
+
+	const submit = page.locator('form button[type="submit"]')
+	await submit.waitFor({ state: 'visible', timeout: 60_000 })
+	await submit.waitFor({ state: 'attached' })
+	for (let attempt = 0; attempt < 60; attempt++) {
+		if (await submit.isEnabled()) break
+		await page.waitForTimeout(500)
+	}
+	if (!(await submit.isEnabled())) {
+		return {
+			pathname,
+			pageIssues: ['PDF.js did not load on CvReview'],
+			violations,
+			failed,
+		}
+	}
+
+	await page
+		.locator('input[type="file"][name="file"]')
+		.setInputFiles(cvReviewFixture)
+	await submit.click()
+	await page
+		.locator('pre code')
+		.filter({ hasText: /CSP verify/ })
+		.waitFor({ state: 'visible', timeout: 60_000 })
+
+	const domViolations = await page.evaluate(() => window.__cspViolations ?? [])
+	const allViolations = [...violations, ...domViolations].filter(
+		(entry) => !isIgnoredNetworkUrl(entry.blocked ?? ''),
+	)
+
+	return {
+		pathname,
+		violations: allViolations,
+		failed,
+		emptyVisibleCards: 0,
+		homeIssues: [],
+		pageIssues: [],
+	}
+}
+
+ensureChromium()
 const browser = await chromium.launch()
 const context = await browser.newContext()
 
@@ -208,10 +302,14 @@ await context.addInitScript(() => {
 
 if (injectCsp) {
 	await context.route('**/*', async (route) => {
+		if (!shouldInjectCspHeader(route.request())) {
+			await route.continue()
+			return
+		}
 		const response = await route.fetch()
-		const headers = { ...response.headers() }
-		if (route.request().resourceType() === 'document') {
-			headers['content-security-policy'] = CONTENT_SECURITY_POLICY
+		const headers = {
+			...response.headers(),
+			'content-security-policy': CONTENT_SECURITY_POLICY,
 		}
 		await route.fulfill({ response, headers })
 	})
@@ -244,6 +342,24 @@ for (const pathname of ROUTES) {
 		failedRun = true
 		console.error(`FAIL ${pathname}`, error)
 	}
+}
+
+try {
+	const cvResult = await verifyCvReviewPdfUpload(page)
+	results.push(cvResult)
+	if (
+		cvResult.violations.length > 0 ||
+		cvResult.failed.length > 0 ||
+		cvResult.pageIssues.length > 0
+	) {
+		failedRun = true
+		console.error('FAIL CvReview PDF upload', cvResult)
+	} else {
+		process.stdout.write('ok CvReview PDF upload\n')
+	}
+} catch (error) {
+	failedRun = true
+	console.error('FAIL CvReview PDF upload', error)
 }
 
 await browser.close()

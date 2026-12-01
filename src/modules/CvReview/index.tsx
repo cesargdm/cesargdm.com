@@ -1,68 +1,57 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { SubmitEvent } from 'react'
 
 import type { CvCopy } from '@/lib/cv-copy'
 
-type PDFDocumentProxy = {
-	getPage: (pageNumber: number) => Promise<unknown>
-	_pdfInfo: {
-		numPages: number
-		fingerprints: string[]
-	}
+const PDF_JS_MODULE = 'https://mozilla.github.io/pdf.js/build/pdf.mjs'
+const PDF_WORKER_SRC = 'https://mozilla.github.io/pdf.js/build/pdf.worker.mjs'
+
+type PdfJsDocument = {
+	numPages: number
+	getPage: (pageNumber: number) => Promise<{
+		getTextContent: () => Promise<TextContent>
+	}>
+}
+
+type PdfJsModule = {
+	getDocument: (src: { url: string }) => { promise: Promise<PdfJsDocument> }
+	GlobalWorkerOptions: { workerSrc: string }
 }
 
 type TextContent = {
 	items: {
 		str: string
-		transform: number[]
-		dir: string
 	}[]
 }
 
-declare global {
-	interface Window {
-		'pdfjs-dist/build/pdf': {
-			getDocument: (url: string) => {
-				promise: Promise<PDFDocumentProxy>
-			}
-			GlobalWorkerOptions: {
-				workerSrc: string
-			}
-		}
-	}
-}
-
-const PDF_JS_SRC = 'https://mozilla.github.io/pdf.js/build/pdf.js'
-
 export default function CvReview({ copy }: { copy: CvCopy }) {
+	const pdfjsRef = useRef<PdfJsModule | null>(null)
 	const [isPdfJsLoaded, setIsPdfJsLoaded] = useState(false)
 	const [pdfTextResult, setPdfTextResult] = useState('')
 
 	useEffect(() => {
-		const existing = document.querySelector<HTMLScriptElement>(
-			`script[src="${PDF_JS_SRC}"]`,
-		)
-
-		function handleOnLoad() {
-			window['pdfjs-dist/build/pdf'].GlobalWorkerOptions.workerSrc =
-				'https://mozilla.github.io/pdf.js/build/pdf.worker.js'
-
-			setIsPdfJsLoaded(true)
+		let cancelled = false
+		import(/* @vite-ignore */ PDF_JS_MODULE)
+			.then((pdfjs) => {
+				if (cancelled) return
+				pdfjs.GlobalWorkerOptions.workerSrc = PDF_WORKER_SRC
+				pdfjsRef.current = pdfjs
+				setIsPdfJsLoaded(true)
+			})
+			.catch((error: unknown) => {
+				// eslint-disable-next-line no-console
+				console.error(error)
+			})
+		return () => {
+			cancelled = true
 		}
-
-		if (existing) {
-			handleOnLoad()
-			return
-		}
-
-		const script = document.createElement('script')
-		script.src = PDF_JS_SRC
-		script.addEventListener('load', handleOnLoad)
-		document.body.appendChild(script)
 	}, [])
 
 	async function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
 		event.preventDefault()
+
+		const pdfjsLib = pdfjsRef.current
+		if (!pdfjsLib) return
 
 		if (
 			!('file' in event.target) ||
@@ -83,37 +72,25 @@ export default function CvReview({ copy }: { copy: CvCopy }) {
 
 		const pdfUrl = URL.createObjectURL(file)
 
-		const pdfjsLib = window['pdfjs-dist/build/pdf']
-
-		const loadingTask = pdfjsLib.getDocument(pdfUrl)
+		const loadingTask = pdfjsLib.getDocument({ url: pdfUrl })
 
 		try {
 			const pdfDocumentProxy = await loadingTask.promise
-
-			const maxPages = pdfDocumentProxy._pdfInfo.numPages
+			const maxPages = pdfDocumentProxy.numPages
 
 			const countPromises = []
 			for (let pageIndex = 1; pageIndex <= maxPages; pageIndex++) {
 				countPromises.push(
-					new Promise((resolve, reject) => {
-						;(async () => {
-							const page = (await pdfDocumentProxy.getPage(pageIndex)) as {
-								getTextContent: () => Promise<TextContent>
-							}
-
-							const text = await page.getTextContent()
-
-							resolve(text.items.map((item) => item.str).join(' '))
-						})().catch(reject)
-					}),
+					(async () => {
+						const page = await pdfDocumentProxy.getPage(pageIndex)
+						const text = await page.getTextContent()
+						return text.items.map((item) => item.str).join(' ')
+					})(),
 				)
 			}
 
 			const pagesText = await Promise.all(countPromises)
-
-			const completeText = pagesText.join('[NEXT PAGE]')
-
-			setPdfTextResult(completeText)
+			setPdfTextResult(pagesText.join('[NEXT PAGE]'))
 		} catch (error) {
 			// eslint-disable-next-line no-console
 			console.error(error)

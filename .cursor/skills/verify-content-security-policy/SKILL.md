@@ -33,8 +33,11 @@ slots or failed subresources without a `Refused` line.
 ```bash
 bun run build
 bun run preview   # tmux / background
-bun scripts/verify-content-security-policy.mjs
+bun run csp:verify
 ```
+
+`bun run csp:verify` runs `bunx playwright install chromium` when needed, then
+the Playwright script. The verifier also ensures Chromium is present before launch.
 
 The script:
 
@@ -49,8 +52,19 @@ The script:
 Against production HTML with the new policy applied to document responses:
 
 ```bash
-BASE_URL=https://cesargdm.com bun scripts/verify-content-security-policy.mjs
+BASE_URL=https://cesargdm.com bun run csp:verify
 ```
+
+When `INJECT_CSP` is on (default), CSP is added only to **top-level first-party**
+document responses (`request.frame().parentFrame() === null` and same origin as
+`BASE_URL`). Third-party iframe documents (Giscus) keep their own policy.
+
+`requestfailed` entries count as CSP failures when `errorText` is `csp` or
+`net::ERR_BLOCKED_BY_CSP` (not `ERR_BLOCKED_BY_CLIENT`).
+
+CvReview uploads a fixture PDF (`scripts/fixtures/cv-review-minimal.pdf`) and
+asserts extracted text with zero violations; policy needs `connect-src blob:` for
+PDF.js XHR against `URL.createObjectURL` URLs.
 
 ## Check response headers
 
@@ -75,6 +89,23 @@ Expect a `Content-Security-Policy` header whose value matches
 | `/en/chat`                               | `fetch('/api/assistant')` when remote AI enabled |
 | `/en/nfts`                               | OpenSea CDN images                               |
 | `/es/projects/...`                       | Spanish tool slugs                               |
+
+## Screenshots (proof bundle)
+
+After `bun run build` and preview:
+
+```bash
+bun scripts/capture-csp-screenshots.mjs
+```
+
+Writes under `cloud-agent-artifacts/csp-screenshots/` (override with `SCREENSHOT_DIR`):
+
+| File                              | Route                                     |
+| --------------------------------- | ----------------------------------------- |
+| `csp-en-home.png`                 | `/en` after networkidle                   |
+| `csp-en-blog-giscus.png`          | `/en/blog/modern-moderation`              |
+| `csp-en-projects-cretia.png`      | `/en/projects/cretia`                     |
+| `csp-en-cv-review-pdf-upload.png` | `/en/projects/cv-review` after PDF upload |
 
 ## Unit test
 

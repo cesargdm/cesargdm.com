@@ -22,6 +22,13 @@ describe('CONTENT_SECURITY_POLICY', () => {
 		expect(CONTENT_SECURITY_POLICY).toContain('https://*.seadn.io')
 	})
 
+	test('allows CvReview blob URL fetches and PhotoMosaic workers', () => {
+		expect(CONTENT_SECURITY_POLICY).toContain("connect-src 'self' blob:")
+		expect(CONTENT_SECURITY_POLICY).toContain(
+			"worker-src 'self' blob: https://mozilla.github.io",
+		)
+	})
+
 	test('allows project markdown screenshots and Cloudflare Web Analytics', () => {
 		expect(CONTENT_SECURITY_POLICY).toContain(
 			'https://user-images.githubusercontent.com',

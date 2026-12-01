@@ -40,8 +40,8 @@ export const CONTENT_SECURITY_POLICY = [
 		'https://www.cretia.app',
 		'https://user-images.githubusercontent.com',
 	].join(' '),
-	"connect-src 'self' https://giscus.app https://api.github.com https://cloudflareinsights.com",
-	"worker-src 'self' blob:",
+	"connect-src 'self' blob: https://giscus.app https://api.github.com https://cloudflareinsights.com",
+	"worker-src 'self' blob: https://mozilla.github.io",
 	'frame-src https://giscus.app https://github.com',
 	"manifest-src 'self'",
 ].join('; ')
