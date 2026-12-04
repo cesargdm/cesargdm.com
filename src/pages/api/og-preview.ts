@@ -1,0 +1,83 @@
+import type { APIRoute } from 'astro'
+
+import {
+	cacheControl,
+	ONE_HOUR_SECONDS,
+	ONE_MINUTE_SECONDS,
+} from '@/lib/fetch-cache'
+import { parseOgTags } from '@/lib/og-preview'
+
+export const prerender = false
+
+const FETCH_TIMEOUT_MS = 8000
+
+function json(body: unknown, status: number, seconds: number) {
+	return new Response(JSON.stringify(body), {
+		status,
+		headers: {
+			'content-type': 'application/json; charset=utf-8',
+			'cache-control': cacheControl(seconds),
+		},
+	})
+}
+
+function parseTarget(value: string | null): URL | undefined {
+	if (!value) return undefined
+
+	try {
+		const url = new URL(
+			/^https?:\/\//i.test(value) ? value : `https://${value}`,
+		)
+		return url.protocol === 'http:' || url.protocol === 'https:'
+			? url
+			: undefined
+	} catch {
+		return undefined
+	}
+}
+
+export const GET: APIRoute = async ({ url }) => {
+	const target = parseTarget(url.searchParams.get('url'))
+
+	if (!target) {
+		return json({ message: 'Invalid URL' }, 400, ONE_MINUTE_SECONDS)
+	}
+
+	try {
+		const response = await fetch(target, {
+			redirect: 'follow',
+			signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+			headers: {
+				accept: 'text/html,application/xhtml+xml',
+				'user-agent':
+					'Mozilla/5.0 (compatible; OGPreview/1.0; +https://cesargdm.com)',
+			},
+		})
+
+		if (!response.ok) {
+			return json(
+				{ message: `The page answered ${response.status}` },
+				502,
+				ONE_MINUTE_SECONDS,
+			)
+		}
+
+		const html = await response.text()
+		const headEnd = html.search(/<\/head>/i)
+		const head = headEnd === -1 ? html : html.slice(0, headEnd)
+
+		return json(
+			parseOgTags(head, response.url || target.href),
+			200,
+			ONE_HOUR_SECONDS,
+		)
+	} catch {
+		// A visitor's URL being unreachable is not an integration of this site
+		// failing, so it is reported to them rather than logged.
+		return json(
+			{ message: 'Could not reach that page' },
+			502,
+			ONE_MINUTE_SECONDS,
+		)
+	}
+}
