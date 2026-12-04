@@ -93,8 +93,7 @@ export default function OgPreview({ copy }: { copy: OgPreviewCopy }) {
 	}
 
 	const domain = hostname(
-		data.url ||
-			(link.includes('.') ? `https://${link.replace(/^https?:\/\//, '')}` : ''),
+		data.url || `https://${link.replace(/^https?:\/\//, '')}`,
 	)
 	const title = data.title || copy.titleLabel
 	const siteName = data.siteName || domain
