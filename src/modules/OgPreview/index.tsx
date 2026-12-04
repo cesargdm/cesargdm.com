@@ -2,6 +2,7 @@ import { useEffect, useId, useState } from 'react'
 import type { SubmitEvent } from 'react'
 
 import TextInput from '@/components/TextInput'
+import { readJson } from '@/lib/json'
 import type { OgData } from '@/lib/og-preview'
 import type { OgPreviewCopy } from '@/lib/og-preview-copy'
 
@@ -53,10 +54,15 @@ export default function OgPreview({ copy }: { copy: OgPreviewCopy }) {
 		if (!data.image) return
 
 		const image = new Image()
-		image.addEventListener('load', () =>
-			setSize({ width: image.naturalWidth, height: image.naturalHeight }),
+		const controller = new AbortController()
+		image.addEventListener(
+			'load',
+			() => setSize({ width: image.naturalWidth, height: image.naturalHeight }),
+			{ signal: controller.signal },
 		)
 		image.src = data.image
+
+		return () => controller.abort()
 	}, [data.image])
 
 	async function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
@@ -72,7 +78,7 @@ export default function OgPreview({ copy }: { copy: OgPreviewCopy }) {
 			)
 			if (!response.ok) throw new Error(String(response.status))
 
-			setData((await response.json()) as OgData)
+			setData(await readJson<OgData>(response))
 		} catch {
 			setFailed(true)
 		} finally {

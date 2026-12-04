@@ -10,6 +10,7 @@ import { parseOgTags } from '@/lib/og-preview'
 export const prerender = false
 
 const FETCH_TIMEOUT_MS = 8000
+const MAX_HTML_BYTES = 1_000_000
 
 function json(body: unknown, status: number, seconds: number) {
 	return new Response(JSON.stringify(body), {
@@ -34,6 +35,33 @@ function parseTarget(value: string | null): URL | undefined {
 	} catch {
 		return undefined
 	}
+}
+
+/** Reads until `</head>` or MAX_HTML_BYTES, so a huge page is never buffered whole. */
+async function readHead(response: Response): Promise<string> {
+	const reader = response.body?.getReader()
+	if (!reader) return ''
+
+	const decoder = new TextDecoder()
+	let html = ''
+	let bytes = 0
+
+	while (bytes < MAX_HTML_BYTES) {
+		const { done, value } = await reader.read()
+		if (done) break
+
+		bytes += value.byteLength
+		html += decoder.decode(value, { stream: true })
+
+		const headEnd = html.search(/<\/head>/i)
+		if (headEnd !== -1) {
+			html = html.slice(0, headEnd)
+			break
+		}
+	}
+
+	await reader.cancel()
+	return html
 }
 
 export const GET: APIRoute = async ({ url }) => {
@@ -62,12 +90,13 @@ export const GET: APIRoute = async ({ url }) => {
 			)
 		}
 
-		const html = await response.text()
-		const headEnd = html.search(/<\/head>/i)
-		const head = headEnd === -1 ? html : html.slice(0, headEnd)
+		if (!response.headers.get('content-type')?.includes('html')) {
+			await response.body?.cancel()
+			return json({ message: 'Not an HTML page' }, 422, ONE_MINUTE_SECONDS)
+		}
 
 		return json(
-			parseOgTags(head, response.url || target.href),
+			parseOgTags(await readHead(response), response.url || target.href),
 			200,
 			ONE_HOUR_SECONDS,
 		)

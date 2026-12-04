@@ -2,8 +2,6 @@
 import OgPreview from '@/modules/OgPreview'
 
 import { OG_PREVIEW_COPY } from '@/lib/og-preview-copy'
-import type { Locale } from '@/lib/i18n'
-import { LOCALES } from '@/lib/i18n'
 import { getMetadata } from '@/lib/metadata'
 import { TOOL_PATHS } from '@/lib/tools'
 
@@ -13,18 +11,10 @@ import { entryContainer } from '@/styles/project-post.css'
 export const prerender = true
 
 export function getStaticPaths() {
-	return LOCALES.map((locale) => ({ params: { locale } }))
+	return [{ params: { locale: 'en' } }]
 }
 
-const locale = Astro.params.locale as Locale
-
-// The Spanish tool has its own slug.
-if (locale !== 'en') {
-	return Astro.redirect(
-		`/${locale}/projects/${TOOL_PATHS.ogPreview[locale]}`,
-		301,
-	)
-}
+const locale = 'en' as const
 
 const copy = OG_PREVIEW_COPY[locale]
 
