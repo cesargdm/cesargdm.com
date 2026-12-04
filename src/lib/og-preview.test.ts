@@ -35,6 +35,16 @@ describe('parseOgTags', () => {
 		expect(data.favicon).toBe('https://example.com/favicon.ico')
 	})
 
+	test('keeps ">" inside quoted attributes and decodes named references', () => {
+		const html = `<meta property="og:title" content="Compare A > B">
+			<meta property="og:description" content="Caf&eacute; &bull; Espa&ntilde;a &Aacute;">`
+
+		const data = parseOgTags(html, 'https://example.com/')
+
+		expect(data.title).toBe('Compare A > B')
+		expect(data.description).toBe('Café • España Á')
+	})
+
 	test('the first occurrence of a tag wins', () => {
 		const html = `<meta property="og:title" content="First">
 			<meta property="og:title" content="Second">`
