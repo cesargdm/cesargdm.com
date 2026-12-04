@@ -1,4 +1,5 @@
 import type { APIRoute } from 'astro'
+import { env } from 'cloudflare:workers'
 
 import {
 	cacheControl,
@@ -72,7 +73,10 @@ export const GET: APIRoute = async ({ url }) => {
 	}
 
 	try {
-		const response = await fetch(target, {
+		// A Worker cannot fetch its own zone over HTTP (Cloudflare answers 522), so
+		// this site's own pages, all prerendered, come from the assets binding.
+		const fetcher = target.host === url.host ? env.ASSETS : globalThis
+		const response = await fetcher.fetch(target, {
 			redirect: 'follow',
 			signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
 			headers: {
