@@ -26,6 +26,7 @@ export const TOOL_PATHS = {
 	qrCodeGenerator: { en: 'qr-code-generator', es: 'codigo-qr' },
 	cvReview: { en: 'cv-review', es: 'revisor-cv' },
 	photoMosaic: { en: 'photo-mosaic', es: 'mosaico-de-fotos' },
+	ogPreview: { en: 'og-image-preview', es: 'vista-previa-og' },
 } as const
 
 export type ToolKey = keyof typeof TOOL_PATHS
@@ -56,6 +57,12 @@ const TOOLS: Record<Locale, Tool[]> = {
 			description:
 				'Rebuild any photo as a mosaic of your own images, matched by color and rendered entirely in your browser.',
 		},
+		{
+			path: TOOL_PATHS.ogPreview.en,
+			title: 'OG Image Preview',
+			description:
+				'See how a link or an Open Graph image will look when shared on X, Facebook, LinkedIn, Slack, Discord, WhatsApp and iMessage.',
+		},
 	],
 	es: [
 		{
@@ -81,6 +88,12 @@ const TOOLS: Record<Locale, Tool[]> = {
 			title: 'Mosaico de fotos',
 			description:
 				'Reconstruye cualquier foto como un mosaico hecho con tus propias imágenes, emparejadas por color y generado por completo en tu navegador.',
+		},
+		{
+			path: TOOL_PATHS.ogPreview.es,
+			title: 'Vista previa de imágenes OG',
+			description:
+				'Mira cómo se verá un enlace o una imagen Open Graph al compartirse en X, Facebook, LinkedIn, Slack, Discord, WhatsApp e iMessage.',
 		},
 	],
 }
