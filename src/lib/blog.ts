@@ -58,6 +58,7 @@ export async function getPost(language: Locale, slug: string) {
 	return {
 		slug: post.slug,
 		data: post.data,
+		content: post.content,
 		contentHtml,
 	}
 }

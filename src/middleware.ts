@@ -98,6 +98,7 @@ export const onRequest = defineMiddleware(async (context, next) => {
 		// Locale negotiation depends on Accept-Language. Never let a shared cache
 		// pin the first visitor's locale onto everyone else.
 		response.headers.set('cache-control', 'private, no-store')
+		response.headers.set('vary', 'Accept-Language')
 
 		return withSecurityHeaders(response)
 	}

@@ -12,6 +12,7 @@ import StravaRide from '@/modules/StravaRide/StravaRide.astro'
 import { getCheerFromVisitsCount } from '@/lib/cheer'
 import type { Locale } from '@/lib/i18n'
 import { LOCALES } from '@/lib/i18n'
+import { buildProfilePageJsonLd } from '@/lib/json-ld'
 import { getMetadata } from '@/lib/metadata'
 
 import Layout from '@/layouts/Layout.astro'
@@ -33,9 +34,10 @@ export function getStaticPaths() {
 
 const locale = Astro.params.locale as Locale
 const meta = getMetadata({ locale })
+const jsonLd = buildProfilePageJsonLd(locale, meta.canonical)
 ---
 
-<Layout locale={locale} meta={meta}>
+<Layout locale={locale} meta={meta} jsonLd={jsonLd}>
 	<div>
 		<div class={introContainer}>
 			<h1>

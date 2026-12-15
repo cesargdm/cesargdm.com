@@ -11,11 +11,13 @@ tags: [react-native, nodejs, graphql, mongodb]
 
 # Cretia
 
+![Cretia website landing page](/images/cretia--screenshot_home.webp)
+
 Cretia has been my biggest baby of them all, I've learned in this project like in no other.
 
 ## Web App
 
-![Sign in page](https://user-images.githubusercontent.com/10179494/171282225-07fdd1e1-6c8c-4f01-9e6f-a443142f18ef.png)
+![Sign in page](/images/cretia--screenshot_signin.webp)
 
 > Sign in page
 
@@ -31,7 +33,7 @@ Some of it's highlights are:
 - Multi-language support
 - Offline-ready mobile app that syncs data when network is available
 
-![Dashboard view](https://user-images.githubusercontent.com/10179494/171282289-f483a0f2-8ce0-445c-94e1-b8eb2687de2f.png)
+![Dashboard view](/images/cretia--screenshot_dashboard.webp)
 
 > Dashboard view
 

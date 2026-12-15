@@ -1,8 +1,9 @@
 ---
 import { getPosts } from '@/lib/blog'
-import { getHumanReadableDate } from '@/lib/date'
+import { getHumanReadableDate, toIsoDate } from '@/lib/date'
 import type { Locale } from '@/lib/i18n'
 import { LOCALES } from '@/lib/i18n'
+import { buildCollectionPageJsonLd } from '@/lib/json-ld'
 import { getMetadata } from '@/lib/metadata'
 import { getTranslate } from '@/lib/translate'
 
@@ -40,25 +41,43 @@ const meta = getMetadata({
 	description: t('blog.description'),
 	canonicalPath: '/blog',
 })
+
+const jsonLd = buildCollectionPageJsonLd({
+	locale,
+	name: t('blog.title'),
+	description: t('blog.description'),
+	canonical: meta.canonical,
+	breadcrumbs: [
+		{ name: t('nav.about'), path: `/${locale}` },
+		{ name: t('blog.title'), path: `/${locale}/blog` },
+	],
+})
 ---
 
-<Layout locale={locale} meta={meta}>
+<Layout locale={locale} meta={meta} jsonLd={jsonLd}>
 	<h1>{t('blog.title')}</h1>
 	<p class={pageDescription}>{t('blog.description')}</p>
 	<ul class={entriesList}>
-		{entries.map((entry) => (
-			<li class={entryItem}>
-				<a class={entryLink} href={`/${locale}/blog/${entry.slug}`}>
-					<p class={entryTitle}>{entry.data.title}</p>
-					<p class={entryDate}>
-						{getHumanReadableDate(entry.data.date as string)} •{' '}
-						{t('blog.readingTime', {
-							minutes: getReadingTime(entry.content),
-						})}
-					</p>
-					<p>{entry.data.extract}</p>
-				</a>
-			</li>
-		))}
+		{entries.map((entry) => {
+			const isoDate = toIsoDate(entry.data.date)
+
+			return (
+				<li class={entryItem}>
+					<a class={entryLink} href={`/${locale}/blog/${entry.slug}`}>
+						<h2 class={entryTitle}>{entry.data.title}</h2>
+						<p class={entryDate}>
+							<time datetime={isoDate ?? undefined}>
+								{getHumanReadableDate(entry.data.date as string)}
+							</time>{' '}
+							•{' '}
+							{t('blog.readingTime', {
+								minutes: getReadingTime(entry.content),
+							})}
+						</p>
+						<p>{entry.data.extract}</p>
+					</a>
+				</li>
+			)
+		})}
 	</ul>
 </Layout>

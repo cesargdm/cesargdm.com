@@ -2,9 +2,10 @@
 import { IconBrandGithub, IconStar } from '@tabler/icons-react'
 
 import { getContrastingInk } from '@/lib/contrast'
-import { getHumanReadableDate } from '@/lib/date'
+import { getHumanReadableDate, toIsoDate } from '@/lib/date'
 import type { Locale } from '@/lib/i18n'
 import { LOCALES } from '@/lib/i18n'
+import { buildCollectionPageJsonLd } from '@/lib/json-ld'
 import { getMetadata } from '@/lib/metadata'
 import { getProjects } from '@/lib/projects'
 import { getTools } from '@/lib/tools'
@@ -45,9 +46,20 @@ const meta = getMetadata({
 	description: t('projects.metaDescription'),
 	canonicalPath: '/projects',
 })
+
+const jsonLd = buildCollectionPageJsonLd({
+	locale,
+	name: t('projects.title'),
+	description: t('projects.metaDescription'),
+	canonical: meta.canonical,
+	breadcrumbs: [
+		{ name: t('nav.about'), path: `/${locale}` },
+		{ name: t('projects.title'), path: `/${locale}/projects` },
+	],
+})
 ---
 
-<Layout locale={locale} meta={meta}>
+<Layout locale={locale} meta={meta} jsonLd={jsonLd}>
 	<h1>{t('projects.title')}</h1>
 	<p class={pageDescription}>{t('projects.description')}</p>
 	<ul class={entriesList}>
@@ -76,6 +88,8 @@ const meta = getMetadata({
 							<img
 								width={100}
 								height={100}
+								loading="lazy"
+								decoding="async"
 								style={{ borderRadius: '20px' }}
 								src={highlight.logoUrl}
 								alt=""
@@ -85,7 +99,9 @@ const meta = getMetadata({
 							<div class={entryDescriptionContainer}>
 								<h2 class={entryTitle}>{entry.data.title}</h2>
 								<p class={entryDate}>
-									{getHumanReadableDate(entry.data.date as string)}
+									<time datetime={toIsoDate(entry.data.date) ?? undefined}>
+										{getHumanReadableDate(entry.data.date as string)}
+									</time>
 								</p>
 							</div>
 							<p class={projectDescription}>{entry.data.description}</p>

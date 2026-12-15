@@ -10,6 +10,8 @@ tags: [expo, react-native, nextjs, openai, postgres]
 
 # Bichos ID
 
+![Feed de exploración de Bichos ID con insectos y arácnidos identificados por la comunidad](/images/bichos-id--screenshot_home.webp)
+
 [Bichos ID](https://bichos-id.fucesa.com) identifica artrópodos — insectos, arañas y sus parientes — a partir de una foto, y te dice si el que tienes enfrente es venenoso. Existe como app nativa en la [App Store](https://apps.apple.com/app/bichos-id/id6689492259) y la [Play Store](https://play.google.com/store/apps/details?id=com.fucesa.bichos_id), y como app web, ambas construidas desde el mismo código.
 
 ## Un código, tres destinos
@@ -23,6 +25,8 @@ El repositorio es un monorepo con Bun y Turborepo: dos aplicaciones sobre un paq
 Compartir pantallas entre React Native y web significa que el feed de exploración y las páginas de organismos se escriben una sola vez. La build web es la que se rastrea, así que cada organismo identificado tiene una página indexable real en lugar de vivir únicamente dentro de la app.
 
 ## Identificación
+
+![Ficha de organismo en Bichos ID para la araña viuda negra con etiqueta de importancia médica y descripción](/images/bichos-id--screenshot_detail.webp)
 
 La identificación ocurre en el servidor, en `apps/next/app/api/v1/ai/vision/route.ts`. El cliente envía una imagen en base64; la ruta verifica el token de Firebase de quien llama y manda la foto a un modelo de visión de OpenAI con un prompt de entomólogo y un esquema de respuesta con Zod, de modo que el modelo devuelve una taxonomía ya parseada — filo, clase, orden, familia, género, especie — más un nombre común, en vez de prosa que habría que interpretar.
 

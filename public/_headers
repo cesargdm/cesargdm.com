@@ -38,6 +38,12 @@
 /llms.txt
   Cache-Control: public, max-age=86400, stale-while-revalidate=604800
 
+/llms-full.txt
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+
+/*/rss.xml
+  Cache-Control: public, max-age=3600, stale-while-revalidate=86400
+
 /sitemap.xml
   Cache-Control: public, max-age=3600, stale-while-revalidate=86400
 

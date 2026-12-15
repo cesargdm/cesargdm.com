@@ -9,6 +9,7 @@ import {
 
 import type { Locale } from '@/lib/i18n'
 import { LOCALES } from '@/lib/i18n'
+import { buildContactPageJsonLd } from '@/lib/json-ld'
 import { getMetadata } from '@/lib/metadata'
 import social from '@/lib/social.json'
 import { getTranslate } from '@/lib/translate'
@@ -32,6 +33,17 @@ const meta = getMetadata({
 	canonicalPath: '/contact',
 })
 
+const jsonLd = buildContactPageJsonLd({
+	locale,
+	name: t('contact.title'),
+	description: t('contact.metaDescription'),
+	canonical: meta.canonical,
+	breadcrumbs: [
+		{ name: t('nav.about'), path: `/${locale}` },
+		{ name: t('contact.title'), path: `/${locale}/contact` },
+	],
+})
+
 const socialLinks = [
 	{ ...social.x, Icon: IconBrandX },
 	{ ...social.cv, Icon: IconFile },
@@ -41,7 +53,7 @@ const socialLinks = [
 ]
 ---
 
-<Layout locale={locale} meta={meta}>
+<Layout locale={locale} meta={meta} jsonLd={jsonLd}>
 	<h1 class={contactHeading}>{t('contact.title')}</h1>
 	<ul class={contactList}>
 		{socialLinks.map(({ name, url, Icon }) => (

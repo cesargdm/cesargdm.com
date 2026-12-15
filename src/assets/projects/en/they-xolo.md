@@ -4,7 +4,7 @@ description: ERC 721 NFT Art Collectibles, custom minting website, enhanced with
 date: 2022-11-01T08:00:00.000
 url: https://theyxolo.art
 highlight:
-  logoUrl: https://theyxolo.art/assets/logo-ccb5d19c.svg
+  logoUrl: /images/they-xolo--logo.svg
   color: '#E86DAE'
 tags: [react, ethereum, the-graph]
 ---
@@ -43,7 +43,7 @@ We developed an API in The Graph that connects to the contract, allowing users t
 
 Our wallet feature allows you to view your token balances on the blockchain in a user-friendly way, along with your ENS name and image.
 
-![Gallery page](/images/they-xolo--screenshot_wallet_drawer.webp)
+![Wallet drawer](/images/they-xolo--screenshot_wallet_drawer.webp)
 
 ## Staking, Tonim and More
 

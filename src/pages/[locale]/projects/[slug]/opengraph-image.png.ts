@@ -20,6 +20,9 @@ export const GET: APIRoute = ({ params }) => {
 		const slug = params.slug as string
 
 		const asset = getProjects(locale).find((project) => project.slug === slug)
+		if (!asset) {
+			return new Response('Not Found', { status: 404 })
+		}
 
 		const fonts = getFonts()
 		const logo = getAvatarDataUri()

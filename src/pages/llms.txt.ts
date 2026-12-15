@@ -46,14 +46,17 @@ export const GET: APIRoute = () => {
 
 	const body = `# César Guadarrama Cantú
 
-> Product engineer in Mexico City. I build for the web and for phones — currently
-> at OCHO, with TOLO (a coffee company running on Cloudflare Workers) and Cretia
-> as ongoing projects. This site is Astro on Cloudflare Workers; its source is
-> public.
+> Product engineer from Mexico (Toluca / Mexico City), working full time since
+> 2019 in TypeScript, React, React Native, Node.js, GraphQL and Cloudflare
+> Workers. Currently at OCHO (insurtech); previously Tesorio, Aura, Covalto and
+> IBM (mostly fintech). Independently builds TOLO (a specialty coffee company
+> running on Cloudflare Workers with POS, mobile ordering and an MCP server) and
+> Cretia (an ERP for Mexican SMEs). Upstream open-source contributor to Expo,
+> wagmi, React Native Skia, ENS docs and PDFKit.
 
 Everything below is available in English under /en/ and in Spanish under /es/.
-The Spanish pages are translations, not separate content, though a few entries
-exist in only one language.
+The Spanish pages are translations, not separate content. For the full text of
+every project and post in a single document, fetch [llms-full.txt](${BASE_URL}/llms-full.txt).
 
 ## Projects
 
@@ -69,6 +72,9 @@ ${tools.map(toToolLink).join('\n')}
 
 ## Optional
 
+- [Full site text (llms-full.txt)](${BASE_URL}/llms-full.txt): Complete plain-text compilation of bio, projects, writing and tools.
+- [RSS Feed (English)](${BASE_URL}/en/rss.xml): Atom-linked RSS 2.0 feed of English posts.
+- [RSS Feed (Spanish)](${BASE_URL}/es/rss.xml): Atom-linked RSS 2.0 feed of Spanish posts.
 - [Contact](${BASE_URL}/en/contact): Where to find me, and the links I keep current.
 - [AI Chat](${BASE_URL}/en/chat): A chat grounded in this site's own projects and posts, running on Workers AI.
 - [Search](${BASE_URL}/en/search): Client-side search over everything listed here.
