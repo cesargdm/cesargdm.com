@@ -1,24 +1,38 @@
 ---
 import CoffeeAtlas from './index'
 import { catalog, fallbackGrid } from './styles.css'
-import { VARIETIES, SOURCES } from '@/lib/coffee/data'
+import { SOURCES, VARIETIES } from '@/lib/coffee/data'
 import type { Locale } from '@/lib/i18n'
-import { getTranslate } from '@/lib/translate'
+import { buildWebAppJsonLd } from '@/lib/json-ld'
 import { getMetadata } from '@/lib/metadata'
 import { TOOL_PATHS } from '@/lib/tools'
+import { getTranslate } from '@/lib/translate'
 import Layout from '@/layouts/Layout.astro'
 
 const { locale } = Astro.props as { locale: Locale }
 const t = getTranslate(locale)
+const path = `/projects/${TOOL_PATHS.coffeeAtlas[locale]}`
 const meta = getMetadata({
 	locale,
-	title: t('coffee.title'),
+	title: `${t('coffee.title')} — ${t('projects.title')}`,
 	description: t('coffee.description'),
-	canonicalPath: `/projects/${TOOL_PATHS.coffeeAtlas[locale]}`,
+	canonicalPath: path,
+})
+const jsonLd = buildWebAppJsonLd({
+	locale,
+	name: t('coffee.title'),
+	description: t('coffee.description'),
+	canonical: meta.canonical,
+	applicationCategory: 'ReferenceApplication',
+	breadcrumbs: [
+		{ name: t('nav.about'), path: `/${locale}` },
+		{ name: t('projects.title'), path: `/${locale}/projects` },
+		{ name: t('coffee.title'), path: `/${locale}${path}` },
+	],
 })
 ---
 
-<Layout locale={locale} meta={meta} wide>
+<Layout locale={locale} meta={meta} jsonLd={jsonLd} wide>
 	<CoffeeAtlas client:load locale={locale} />
 	<details class={catalog}>
 		<summary>{t('coffee.fallback')}</summary>

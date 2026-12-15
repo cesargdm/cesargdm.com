@@ -33,6 +33,8 @@ export default function SideAboutMe({ locale }: { locale: Locale }) {
 				src="/apple-touch-icon.png"
 				width={40}
 				height={40}
+				loading="lazy"
+				decoding="async"
 				alt={t('aside.avatarAlt')}
 			/>
 			<p className={sitename}>cesargdm</p>

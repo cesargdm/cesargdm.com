@@ -11,9 +11,13 @@ tags: [expo, react-native, cloudflare-workers, trpc, d1]
 
 # Hoy No Circula
 
+![Hoy No Circula landing page and interactive plate lookup](/images/hoy-no-circula--screenshot_home.webp)
+
 [Hoy No Circula](https://hoynocircula.cesargdm.com) answers one question for drivers in the Valley of Mexico: can my car go out today. The program behind that question is not one rule but a stack of them — a weekday tied to the last digit of your plate, a Saturday program tied to your emissions hologram, separate treatment for out-of-state plates, exemptions, and an environmental contingency that can rewrite all of it by the afternoon. The app is on the [App Store](https://apps.apple.com/mx/app/hoy-no-circula-mx/id6760785520) and [Google Play](https://play.google.com/store/apps/details?id=com.cesargdm.hoynocircula), and keeps one vehicle free.
 
 ## The rules are the product
+
+![Hoy No Circula weekday driving restriction calendar by plate digit and color](/images/hoy-no-circula--screenshot_calendar.webp)
 
 The whole program lives in one 448-line file of pure functions with no side effects, shared by the app and the Worker so both can never disagree. It covers the parts other apps skip. Hologram 2 is off every Saturday; hologram 1 is off on the first and third Saturday for odd plates and the second and fourth for even ones, which means a fifth Saturday leaves every hologram 1 plate free. Foreign plates are restricted every Saturday regardless of hologram, and on the weekdays their digit is _not_ restricted they still carry a morning-only window of 05:00–11:00. Disabled and antique plates are exempt even during a contingency, and so is hologram E — the electric and hybrid exemption that survives every phase.
 

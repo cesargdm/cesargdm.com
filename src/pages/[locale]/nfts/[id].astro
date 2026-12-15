@@ -23,11 +23,13 @@ const meta = nft
 	? getMetadata({
 			locale,
 			type: 'article',
-			title: `${nft.name} - NFTs`,
+			title: `${nft.name} — ${t('nfts.title')}`,
+			description: nft.description || undefined,
 			canonicalPath: `/nfts/ethereum_${nft.contract}_${nft.identifier}`,
 			images: [`${BASE_URL}/${locale}/nfts/${id}/opengraph-image.png`],
+			imageAlt: nft.name,
 		})
-	: getMetadata({ locale, title: 'Not Found', noindex: true })
+	: getMetadata({ locale, title: t('notFound.title'), noindex: true })
 ---
 
 <Layout locale={locale} meta={meta}>

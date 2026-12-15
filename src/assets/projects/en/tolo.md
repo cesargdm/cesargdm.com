@@ -11,6 +11,8 @@ tags: [expo, stripe, mcp]
 
 # TOLO
 
+![TOLO specialty coffee homepage](/images/tolo--screenshot_home.webp)
+
 [TOLO](https://tolo.cafe) is a specialty coffee shop with two locations in the Toluca Valley, Mexico. What started as a cafe project in September 2025 quickly evolved into building a complete digital platform to power every aspect of the business — from point-of-sale operations and mobile ordering to AI-assisted business management.
 
 The platform is a Bun monorepo with 6 applications and 4 shared packages, all written in TypeScript and deployed primarily on Cloudflare's edge infrastructure.
@@ -41,6 +43,8 @@ Customers can pay via Stripe (card) or an e-wallet system with bonus points. The
 The MCP server is arguably the most interesting piece. It turns the entire business into a set of tools that AI agents can invoke: querying the Neon database for sales analytics, managing Google Business Profile listings, moderating Instagram comments, tracking TikTok ad spend, syncing with Notion CRM, and even placing orders. The server authenticates via OAuth 2.0 and separates customer-level from admin-level tool access. It runs on Cloudflare Durable Objects for stateful session management.
 
 ### Online Ordering Flow
+
+![TOLO online store showing specialty coffee beans, matcha and brewing gear](/images/tolo--screenshot_store.webp)
 
 The Expo app supports multi-location ordering with dine-in and takeout modes. Customers browse a real-time menu (synced from POS), customize drinks with modifiers, apply promo codes, and pay via Stripe or e-wallet. Orders flow from the app to the Workers API, which coordinates payment capture, POS ticket creation, and push notification delivery to confirm fulfillment.
 

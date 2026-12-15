@@ -8,6 +8,8 @@ tags: [expo, react-native, three.js, webgl, cloudflare-workers]
 
 # Bachepolis
 
+![Pantalla inicial de Bachepolis con el Tsuru rojo, las Torres Bicentenario y el Nevado de Toluca](/images/bachepolis--screenshot_title.webp)
+
 [Bachepolis](https://bachepolis.cesargdm.com) es un juego arcade sobre el acto ordinario de cruzar Toluca en coche. Manejas un Tsuru rojo por una sola carretera infinita, saltas baches y alcantarillas sin tapa, y disparas a los topes que no alcanzas a librar. El chiste se cuenta solo: el viaje se parece tanto a _Moon Patrol_ que el juego de 1982 sirve de plantilla casi sin cambiarle nada. Los cráteres son baches, las rocas lunares son topes, y la superficie de la luna es Paseo Tollocan.
 
 La carretera recorre cuatro avenidas reales — Tollocan, Las Torres, Tecnológico, Hidalgo — y regresa a Tollocan sin detenerse. Cada una tiene su paleta, su vocabulario de obstáculos y su subtítulo con cara seria: Tecnológico está clasificada como _ingeniería de suspensión_, y su advertencia dice "ese tope tiene código postal".
@@ -27,6 +29,8 @@ Esa separación es lo que lo hace testeable, y las pruebas son la parte interesa
 Los obstáculos tampoco son aleatorios. Cada avenida tiene un puñado de frases cortas escritas a mano — `patchwork`, `missing-covers`, `jump-or-shoot`, `last-block` — y el motor elige una, la toca completa y deja un tramo de recuperación deliberado antes de la siguiente. El azar vive en la elección y en el ancho de los baches, no en el ritmo. El clima corre en su propio calendario, ajeno a los obstáculos: la lluvia empieza a los 24 segundos y se vuelve más larga y más frecuente por avenida, y el día se desliza hacia la noche sobre una curva de distancia, donde los faros y una docena de luminarias que se apagan por momentos sostienen la escena.
 
 ## Todo está dibujado, nada se carga
+
+![Partida de Bachepolis en Paseo Tollocan con el Tsuru saltando un bache](/images/bachepolis--screenshot_gameplay.webp)
 
 No hay texturas, sprites ni modelos en tiempo de ejecución. `scene.ts` construye sus 620 líneas de mundo con geometría plana de Three.js bajo una cámara ortográfica: el Tsuru, sus ruedas girando y el recorrido de la suspensión, la ciudad en paralaje, el corte de tierra poco profundo bajo la calle con sus huesos dispersos y bolsas de agua, y el Nevado de Toluca en la capa más lejana. Los monumentos aparecen como cameos estilizados detrás de los edificios comunes — Torres Bicentenario, la Catedral y Los Portales, el Cosmovitral, el Teatro Morelos, el Nemesio Díez. Es un panorama comprimido, no un mapa de calles; en el repositorio hay un Tsuru de Blender que sirve de referencia de forma y nunca se publica.
 

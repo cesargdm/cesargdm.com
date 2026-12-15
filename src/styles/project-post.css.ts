@@ -67,3 +67,11 @@ globalStyle(`${entryContainer} article ul li`, {
 	listStyle: 'inside',
 	paddingLeft: vars.space.large,
 })
+
+globalStyle(`${entryContainer} article img`, {
+	maxWidth: '100%',
+	height: 'auto',
+	display: 'block',
+	borderRadius: '12px',
+	margin: `${vars.space.large} 0`,
+})
