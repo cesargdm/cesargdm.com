@@ -30,7 +30,16 @@ export const GET: APIRoute = ({ params }) => {
 	const locale = params.locale as Locale
 	const t = getTranslate(locale)
 
-	const items = getPosts(locale)
+	const posts = getPosts(locale)
+	const newestTimestamp = posts.reduce((latest, post) => {
+		const ts = toTimestamp(post.data.updated ?? post.data.date)
+		return ts && ts > latest ? ts : latest
+	}, 0)
+	const lastBuildDate = newestTimestamp
+		? `<lastBuildDate>${new Date(newestTimestamp).toUTCString()}</lastBuildDate>`
+		: ''
+
+	const items = posts
 		.map((post) => {
 			const url = `${BASE_URL}/${locale}/blog/${post.slug}`
 			const timestamp = toTimestamp(post.data.date)
@@ -38,11 +47,11 @@ export const GET: APIRoute = ({ params }) => {
 				? `<pubDate>${new Date(timestamp).toUTCString()}</pubDate>`
 				: ''
 
-			return `<item><title>${escape(text(post.data.title, post.slug))}</title><link>${url}</link><guid>${url}</guid>${pubDate}<description>${escape(text(post.data.extract))}</description></item>`
+			return `<item><title>${escape(text(post.data.title, post.slug))}</title><link>${url}</link><guid isPermaLink="true">${url}</guid>${pubDate}<description>${escape(text(post.data.extract))}</description></item>`
 		})
 		.join('')
 
-	const body = `<?xml version="1.0" encoding="UTF-8"?><rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom"><channel><title>${escape(t('blog.feedTitle'))}</title><link>${BASE_URL}/${locale}/blog</link><description>${escape(t('blog.description'))}</description><language>${locale}</language><atom:link href="${BASE_URL}/${locale}/rss.xml" rel="self" type="application/rss+xml" />${items}</channel></rss>`
+	const body = `<?xml version="1.0" encoding="UTF-8"?><rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom"><channel><title>${escape(t('blog.feedTitle'))}</title><link>${BASE_URL}/${locale}/blog</link><description>${escape(t('blog.description'))}</description><language>${locale}</language>${lastBuildDate}<atom:link href="${BASE_URL}/${locale}/rss.xml" rel="self" type="application/rss+xml" />${items}</channel></rss>`
 
 	return new Response(body, {
 		headers: {

@@ -86,6 +86,7 @@ export default function NftList({ data }: Props) {
 											width={100}
 											height={100}
 											loading="lazy"
+											decoding="async"
 											className={nftImage}
 											alt={nft.name || ''}
 										/>

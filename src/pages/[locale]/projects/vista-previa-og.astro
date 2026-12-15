@@ -1,9 +1,11 @@
 ---
 import OgPreview from '@/modules/OgPreview'
 
-import { OG_PREVIEW_COPY } from '@/lib/og-preview-copy'
+import { buildWebAppJsonLd } from '@/lib/json-ld'
 import { getMetadata } from '@/lib/metadata'
+import { OG_PREVIEW_COPY } from '@/lib/og-preview-copy'
 import { TOOL_PATHS } from '@/lib/tools'
+import { getTranslate } from '@/lib/translate'
 
 import Layout from '@/layouts/Layout.astro'
 import { entryContainer } from '@/styles/project-post.css'
@@ -17,16 +19,31 @@ export function getStaticPaths() {
 
 const locale = 'es' as const
 const copy = OG_PREVIEW_COPY[locale]
+const t = getTranslate(locale)
+const path = `/projects/${TOOL_PATHS.ogPreview[locale]}`
 
 const meta = getMetadata({
 	locale,
-	title: `${copy.title} - Proyectos`,
+	title: `${copy.title} — ${t('projects.title')}`,
 	description: copy.description,
-	canonicalPath: `/projects/${TOOL_PATHS.ogPreview[locale]}`,
+	canonicalPath: path,
+})
+
+const jsonLd = buildWebAppJsonLd({
+	locale,
+	name: copy.title,
+	description: copy.description,
+	canonical: meta.canonical,
+	applicationCategory: 'DeveloperApplication',
+	breadcrumbs: [
+		{ name: t('nav.about'), path: `/${locale}` },
+		{ name: t('projects.title'), path: `/${locale}/projects` },
+		{ name: copy.title, path: `/${locale}${path}` },
+	],
 })
 ---
 
-<Layout locale={locale} meta={meta}>
+<Layout locale={locale} meta={meta} jsonLd={jsonLd}>
 	<div class={entryContainer}>
 		<h1>{copy.title}</h1>
 		<p>{copy.intro}</p>

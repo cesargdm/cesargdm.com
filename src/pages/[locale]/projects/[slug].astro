@@ -2,11 +2,12 @@
 import ChessBoard from '@/modules/ChessBoard'
 import EditPageBanner from '@/modules/EditPageBanner/EditPageBanner.astro'
 
-import { AUTHOR, BASE_URL } from '@/lib/constants'
+import { BASE_URL } from '@/lib/constants'
 import { toIsoDate } from '@/lib/date'
 import { text } from '@/lib/frontmatter'
 import type { Locale } from '@/lib/i18n'
 import { LOCALES } from '@/lib/i18n'
+import { buildProjectJsonLd } from '@/lib/json-ld'
 import { getMetadata } from '@/lib/metadata'
 import { getProject, getProjects } from '@/lib/projects'
 import { getTranslate } from '@/lib/translate'
@@ -36,35 +37,48 @@ if (!post) {
 	Astro.response.status = 404
 }
 
+const tags = Array.isArray(post?.data.tags)
+	? (post.data.tags as string[])
+	: undefined
+
 const meta = post
 	? getMetadata({
 			locale,
-			title: `${post.data.title as string} - Projects`,
+			title: `${post.data.title as string} — ${t('projects.title')}`,
 			description: post.data.description as string,
-			keywords: post.data.keywords as string[] | undefined,
+			keywords: tags,
 			canonicalPath: `/projects/${post.slug}`,
 			images: [
 				`${BASE_URL}/${locale}/projects/${post.slug}/opengraph-image.png`,
 			],
+			imageAlt: post.data.title as string,
 		})
 	: getMetadata({ locale, title: t('notFound.title'), noindex: true })
 
 const dateCreated = post ? toIsoDate(post.data.date) : null
 const projectUrl = post ? text(post.data.url) : ''
+const repository = post?.data.repository as { url?: string } | undefined
 
 const jsonLd = post
-	? {
-			'@context': 'https://schema.org',
-			'@type': 'CreativeWork',
+	? buildProjectJsonLd({
+			locale,
 			name: text(post.data.title, post.slug),
 			description: text(post.data.description),
-			url: meta.canonical,
+			canonical: meta.canonical,
 			image: meta.images[0],
-			inLanguage: locale,
-			author: { '@type': 'Person', ...AUTHOR },
-			...(dateCreated ? { dateCreated } : {}),
-			...(projectUrl ? { sameAs: projectUrl } : {}),
-		}
+			dateCreated,
+			url: projectUrl || undefined,
+			repositoryUrl: repository?.url,
+			tags,
+			breadcrumbs: [
+				{ name: t('nav.about'), path: `/${locale}` },
+				{ name: t('projects.title'), path: `/${locale}/projects` },
+				{
+					name: text(post.data.title, post.slug),
+					path: `/${locale}/projects/${post.slug}`,
+				},
+			],
+		})
 	: undefined
 ---
 

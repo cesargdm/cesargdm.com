@@ -1,4 +1,6 @@
 ---
+import NftModal from '@/modules/NftModal/NftModal.tsx'
+
 import { isLocale, LOCALES } from '@/lib/i18n'
 import { getMetadata } from '@/lib/metadata'
 import { getNfts } from '@/lib/open-sea'
@@ -69,6 +71,10 @@ const meta = getMetadata({
 					<div class={nftImageWrapper}>
 						<img
 							src={nft.image_url}
+							width={300}
+							height={300}
+							loading="lazy"
+							decoding="async"
 							alt=""
 							style={{
 								width: '100%',
@@ -85,4 +91,5 @@ const meta = getMetadata({
 			</li>
 		))}
 	</ul>
+	<NftModal client:idle locale={locale} />
 </Layout>
