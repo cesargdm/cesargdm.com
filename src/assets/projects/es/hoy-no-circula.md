@@ -11,9 +11,13 @@ tags: [expo, react-native, cloudflare-workers, trpc, d1]
 
 # Hoy No Circula
 
+![Página principal de Hoy No Circula con consulta interactiva de placa](/images/hoy-no-circula--screenshot_home.webp)
+
 [Hoy No Circula](https://hoynocircula.cesargdm.com) responde una sola pregunta para quien maneja en el Valle de México: ¿hoy sale mi coche? El programa detrás de esa pregunta no es una regla sino un montón de ellas — el día de la semana según el último dígito de la placa, el programa sabatino según el holograma, un trato aparte para placas foráneas, las exenciones, y una contingencia ambiental que puede reescribir todo eso a media tarde. La app está en la [App Store](https://apps.apple.com/mx/app/hoy-no-circula-mx/id6760785520) y en [Google Play](https://play.google.com/store/apps/details?id=com.cesargdm.hoynocircula), y deja un vehículo gratis.
 
 ## Las reglas son el producto
+
+![Calendario semanal de Hoy No Circula por terminación de placa y engomado](/images/hoy-no-circula--screenshot_calendar.webp)
 
 Todo el programa vive en un solo archivo de 448 líneas de funciones puras, sin efectos secundarios, compartido entre la app y el Worker para que nunca puedan contradecirse. Cubre justo lo que otras apps se saltan. El holograma 2 no circula ningún sábado; el holograma 1 descansa el primer y tercer sábado con placa non y el segundo y cuarto con placa par, así que un quinto sábado deja libre a todo holograma 1. Las placas foráneas están restringidas todos los sábados sin importar el holograma, y entre semana, en los días en que su dígito _no_ está restringido, todavía cargan una ventana matutina de 05:00 a 11:00. Las placas de discapacidad y de auto antiguo quedan exentas incluso durante una contingencia, igual que el holograma E — la exención de eléctricos e híbridos que sobrevive a todas las fases.
 

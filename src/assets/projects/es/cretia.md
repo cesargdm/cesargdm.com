@@ -11,11 +11,13 @@ tags: [react-native, nodejs, graphql, mongodb]
 
 # Cretia
 
+![Página principal de Cretia](/images/cretia--screenshot_home.webp)
+
 Cretia ha sido mi proyecto más grande de todos, he aprendido en este proyecto como en ningún otro.
 
 ## Aplicación Web
 
-![Página de inicio de sesión](https://user-images.githubusercontent.com/10179494/171282225-07fdd1e1-6c8c-4f01-9e6f-a443142f18ef.png)
+![Página de inicio de sesión](/images/cretia--screenshot_signin.webp)
 
 > Página de inicio de sesión
 
@@ -31,7 +33,7 @@ Algunos de sus puntos destacados son:
 - Soporte multilenguaje
 - Aplicación móvil lista para funcionar sin conexión que sincroniza datos cuando hay red disponible
 
-![Vista del panel de control](https://user-images.githubusercontent.com/10179494/171282289-f483a0f2-8ce0-445c-94e1-b8eb2687de2f.png)
+![Vista del panel de control](/images/cretia--screenshot_dashboard.webp)
 
 > Vista del panel de control
 

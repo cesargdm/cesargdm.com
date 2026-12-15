@@ -8,6 +8,8 @@ tags: [expo, react-native, three.js, webgl, cloudflare-workers]
 
 # Bachepolis
 
+![Bachepolis title screen showing the red Tsuru, Torres Bicentenario and Nevado de Toluca](/images/bachepolis--screenshot_title.webp)
+
 [Bachepolis](https://bachepolis.cesargdm.com) is an arcade game about the ordinary act of driving across Toluca. You steer a red Tsuru down one endless road, jump potholes and uncovered drains, and shoot the oversized topes you can't clear. The joke writes itself: the trip is close enough to _Moon Patrol_ that the 1982 game works as the template with almost nothing changed. Craters become baches, moon rocks become topes, and the lunar surface becomes Paseo Tollocan.
 
 The road cycles through four real avenues — Tollocan, Las Torres, Tecnológico, Hidalgo — and then loops back to Tollocan without stopping. Each has its own palette, hazard vocabulary and deadpan subtitle: Tecnológico is filed under _ingeniería de suspensión_, and its warning reads "ese tope tiene código postal."
@@ -27,6 +29,8 @@ That separation is what makes the game testable, and the tests are the interesti
 Hazards themselves aren't random. Each avenue has a handful of short authored phrases — `patchwork`, `missing-covers`, `jump-or-shoot`, `last-block` — and the engine picks one, plays it out, then leaves a deliberate recovery stretch before the next. Randomness sits in the choice and in pothole widths, not in the rhythm. Weather runs on its own schedule, ignoring hazards entirely: rain starts at 24 seconds and grows longer and more frequent per avenue, and daylight slides into night on a distance curve, where headlights and a dozen periodically-dying streetlamps carry the scene.
 
 ## Everything is drawn, nothing is loaded
+
+![Bachepolis gameplay on Paseo Tollocan with the Tsuru jumping over a pothole](/images/bachepolis--screenshot_gameplay.webp)
 
 There are no textures, sprites or models at runtime. `scene.ts` builds all 620 lines of the world out of flat Three.js geometry under an orthographic camera: the Tsuru, its rotating wheels and suspension travel, the parallax city, the shallow dirt cutaway under the road with its sparse bones and water pockets, and the Nevado de Toluca on the far layer. Landmarks appear as stylized cameos behind the ordinary buildings — Torres Bicentenario, the Cathedral and Los Portales, the Cosmovitral, Teatro Morelos, the Nemesio Díez. It's a compressed panorama, not a street map; a Blender Tsuru exists in the repository as a shape reference and never ships.
 

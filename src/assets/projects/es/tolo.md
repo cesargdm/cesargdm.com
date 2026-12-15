@@ -11,6 +11,8 @@ tags: [expo, stripe, mcp]
 
 # TOLO
 
+![Página principal de TOLO Buen Café](/images/tolo--screenshot_home.webp)
+
 [TOLO](https://tolo.cafe) es una cafetería de especialidad con dos ubicaciones en el Valle de Toluca, México. Lo que comenzó como un proyecto de cafetería en septiembre de 2025 rápidamente evolucionó en la construcción de una plataforma digital completa para operar cada aspecto del negocio — desde operaciones de punto de venta y pedidos móviles hasta gestión empresarial asistida por IA.
 
 La plataforma es un monorepo con Bun que contiene 6 aplicaciones y 4 paquetes compartidos, todo escrito en TypeScript y desplegado principalmente en la infraestructura edge de Cloudflare.
@@ -41,6 +43,8 @@ Los clientes pueden pagar con Stripe (tarjeta) o con un sistema de monedero elec
 El servidor MCP es posiblemente la pieza más interesante. Convierte todo el negocio en un conjunto de herramientas que agentes de IA pueden invocar: consultar la base de datos Neon para analíticas de ventas, gestionar el perfil de Google Business, moderar comentarios de Instagram, rastrear gasto en anuncios de TikTok, sincronizar con el CRM en Notion, e incluso colocar pedidos. El servidor se autentica vía OAuth 2.0 y separa el acceso a herramientas de nivel cliente y administrador. Corre sobre Cloudflare Durable Objects para manejo de sesiones con estado.
 
 ### Flujo de Pedidos en Línea
+
+![Tienda en línea de TOLO con café en grano de especialidad, matcha y equipo](/images/tolo--screenshot_store.webp)
 
 La app de Expo soporta pedidos en múltiples ubicaciones con modos para comer aquí y para llevar. Los clientes navegan un menú en tiempo real (sincronizado desde el POS), personalizan bebidas con modificadores, aplican códigos promocionales y pagan con Stripe o monedero electrónico. Los pedidos fluyen desde la app hacia la Workers API, que coordina la captura del pago, la creación del ticket en el POS y el envío de notificaciones push para confirmar la entrega.
 
