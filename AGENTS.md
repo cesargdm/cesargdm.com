@@ -7,6 +7,8 @@ styles, Lingui i18n (`en`, `es`). Single app: no backend service or database to 
 
 Package manager is **Bun** (`bun install`, matches `bun.lockb`). Never npm/yarn/pnpm. In a
 non-interactive shell where `bun` is not on PATH (e.g. Cursor Cloud), call `~/.bun/bin/bun`.
+`bunfig.toml` sets `[install] minimumReleaseAge = 259200` (3 days) so brand-new registry versions
+are skipped during install (requires Bun ≥1.3; CI pins 1.4.4).
 
 ```bash
 bun dev                  # workerd-backed dev server on localhost:4321 (/ redirects to /en or /es)
