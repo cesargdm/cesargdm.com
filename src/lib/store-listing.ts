@@ -89,7 +89,11 @@ export function parseAppTarget(input: string): AppTarget | undefined {
 	const appleId = APPLE_ID.exec(value)?.[1]
 	if (appleId) return { store: 'apple', id: appleId }
 
-	if (!value.includes('/') && PACKAGE_NAME.test(value)) {
+	if (
+		!value.includes('/') &&
+		PACKAGE_NAME.test(value) &&
+		!/(^|\.)(apple|google)\.com$/i.test(value)
+	) {
 		return { store: 'google', id: value }
 	}
 
@@ -379,7 +383,7 @@ export function parsePlayStorePage(
 
 	return {
 		store: 'google',
-		language,
+		language: $('html').attr('lang') || language,
 		url: pageUrl,
 		title,
 		developer: str(at(app, 68, 0)),

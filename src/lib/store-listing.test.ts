@@ -26,6 +26,8 @@ describe('parseAppTarget', () => {
 	test.each([
 		'',
 		'facebook',
+		'apps.apple.com',
+		'play.google.com',
 		'https://apps.apple.com/mx/app/facebook',
 		'https://play.google.com/store/apps/details',
 		'https://example.com/id284882215',
