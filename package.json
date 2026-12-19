@@ -54,7 +54,7 @@
 		"@lingui/cli": "^6.12.0",
 		"@lingui/format-po": "^6.12.0",
 		"@lingui/vite-plugin": "^6.12.0",
-		"@types/bun": "^1.4.4",
+		"@types/bun": "^1.5.0",
 		"@types/d3-drag": "^3.0.7",
 		"@types/d3-selection": "^3.0.12",
 		"@types/d3-zoom": "^3.0.9",
@@ -74,5 +74,5 @@
 		"typescript-eslint": "8.73.0",
 		"wrangler": "^4.163.0"
 	},
-	"packageManager": "bun@1.4.4"
+	"packageManager": "bun@1.5.0"
 }
