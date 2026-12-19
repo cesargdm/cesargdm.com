@@ -1,7 +1,7 @@
 /// <reference path="../.astro/types.d.ts" />
 /// <reference path="../worker-configuration.d.ts" />
 // `bun:test` is a virtual module, so the *.test.ts files have nothing to
-// resolve without this. tsgo does not pick @types/bun up on its own here.
+// resolve without this. The type checker does not pick @types/bun up on its own here.
 /// <reference types="bun" />
 
 import type { Theme } from '@/modules/Nav/ToggleTheme/ThemeButton'
