@@ -14,8 +14,8 @@ bun run build            # Worker + static assets into dist/; needs no Cloudflar
 bun run preview          # serve the production build (also workerd)
 bun test                 # bun:test, *.test.ts next to the code
 bun test src/lib/i18n.test.ts   # single file
-bun run typecheck        # astro sync, then tsgo (.ts/.tsx), then astro check (.astro)
-bun run lint             # oxlint --type-aware (.ts/.tsx) + eslint (.astro only)
+bun run typecheck        # astro sync, then bun check (.ts/.tsx), then astro check (.astro)
+bun run lint             # bun lint --type-aware (.oxlintrc.json, .ts/.tsx) + bun lint with eslint.config.mjs (.astro only)
 bun run format:check     # bun fmt + prettier (.astro only); `bun run format` fixes
 bun run i18n:check       # fails if src/locales/*.po and src/lib/message-ids.ts disagree
 
@@ -93,7 +93,7 @@ bunx wrangler ai models     # check the chat model id in src/lib/assistant.ts st
 
 ## Code style (beyond what the linters report)
 
-- oxc tools cover `.ts`/`.tsx`; ESLint (`eslint-plugin-astro`, a11y), Prettier and `astro check` exist
+- `.oxlintrc.json` covers `.ts`/`.tsx`; `eslint.config.mjs` (`eslint-plugin-astro`, a11y, run by `bun lint --config`), Prettier and `astro check` exist
   only because oxc cannot handle `.astro`. Do not delete those configs: dropping them fails silently.
 - Separate type imports: `import type { X }`, never inline `import { type X }`.
 - Import order comes from bun fmt `experimentalSortImports`; run `bun run format` instead of hand-sorting.
