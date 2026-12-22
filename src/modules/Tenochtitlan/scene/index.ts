@@ -333,6 +333,7 @@ export async function createScene(
 	renderer.setAnimationLoop((now) => {
 		const seconds = Math.min(0.1, (now - last) / 1000)
 		last = now
+		if (canvas.getBoundingClientRect().bottom <= 0) return
 		if (flight) {
 			flight.t = Math.min(1, flight.t + seconds / 2.2)
 			const ease = MathUtils.smootherstep(flight.t, 0, 1)
@@ -359,12 +360,10 @@ export async function createScene(
 			camera.updateProjectionMatrix()
 		}
 
-		if (!options.still) {
-			time.value += seconds
-			for (const { mesh, step } of traffic) {
-				mesh.visible = altitude < 1500
-				if (mesh.visible) step(seconds)
-			}
+		if (!options.still) time.value += seconds
+		for (const { mesh, step } of traffic) {
+			mesh.visible = altitude < 1500
+			if (mesh.visible && !options.still) step(seconds)
 		}
 		environment.dome.position.copy(camera.position)
 		for (const mesh of city.greenery) mesh.visible = altitude < 9000
@@ -389,8 +388,6 @@ export async function createScene(
 	})
 
 	return {
-		world,
-		renderer,
 		pick,
 		select,
 		flyTo,

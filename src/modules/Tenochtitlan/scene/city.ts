@@ -12,6 +12,7 @@ import type { Material, Object3D } from 'three'
 import { random, TOP } from '@/lib/tenochtitlan/city'
 import { LANDMARKS } from '@/lib/tenochtitlan/data'
 import type { Building, World } from '@/lib/tenochtitlan/world'
+import { overlaps } from '@/lib/tenochtitlan/world'
 
 import { landmarkGeometry, linesGeometry } from './landmarks'
 import { BUILDING_MODELS, GROUND_MODELS, TREE, WILLOW } from './models'
@@ -129,7 +130,8 @@ export function createCityView(
 			for (let i = 0; i < 5; i++) {
 				const tx = x + (rand() - 0.5) * (w - 4)
 				const tz = z + (rand() - 0.5) * (d - 4)
-				if (world.near(tx, tz, 8).length === 0)
+				const crown = { x: tx, z: tz, w: 4, d: 4, angle: 0 }
+				if (!world.near(tx, tz, 30).some((b) => overlaps(b, crown)))
 					plant('tree', tx, top, tz, 0.6 + rand() * 0.5)
 			}
 	}

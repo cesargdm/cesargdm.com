@@ -47,7 +47,7 @@ export const TLATELOLCO_PRECINCT: Box = {
 	x1: -690,
 	z1: -1570,
 }
-export const PLAZA_MAYOR: Box = { x0: -255, z0: 170, x1: -8, z1: 386 }
+const PLAZA_MAYOR: Box = { x0: -255, z0: 170, x1: -8, z1: 386 }
 
 function footprint(id: string, margin: number): Box {
 	const mark = LANDMARKS.find((item) => item.id === id)!
@@ -87,7 +87,7 @@ const RESERVED: Box[] = [
 ]
 
 /** The canal between Tenochtitlan and Tlatelolco, along today's Eje 1 Norte. */
-export const TEZONTLALLI = -1075
+const TEZONTLALLI = -1075
 
 type Way = {
 	/** Centre of the way on its axis. */

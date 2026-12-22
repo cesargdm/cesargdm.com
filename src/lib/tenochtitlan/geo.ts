@@ -44,20 +44,3 @@ export function inPolygon([x, z]: Vec2, polygon: readonly Vec2[]) {
 	}
 	return inside
 }
-
-/** Distance from a point to a polyline. */
-export function distanceToPath([x, z]: Vec2, path: readonly Vec2[]) {
-	let best = Infinity
-	for (let i = 1; i < path.length; i++) {
-		const [ax, az] = path[i - 1]!
-		const [bx, bz] = path[i]!
-		const dx = bx - ax
-		const dz = bz - az
-		const t = Math.max(
-			0,
-			Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1)),
-		)
-		best = Math.min(best, Math.hypot(x - ax - t * dx, z - az - t * dz))
-	}
-	return best
-}
