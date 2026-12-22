@@ -214,6 +214,11 @@ export class World {
 				if (!ground || ground.top !== top) return false
 				if (ground.kind !== 'lot' && ground.kind !== 'chinampa') return false
 			}
+		return this.isClear(rect)
+	}
+
+	/** True when no building stands on any part of the rectangle. */
+	isClear(rect: Rect) {
 		for (const other of this.buildingIndex.query(rect))
 			if (overlaps(rect, other)) return false
 		return true

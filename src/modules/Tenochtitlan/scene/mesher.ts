@@ -1,4 +1,14 @@
-import { BufferAttribute, BufferGeometry, Color } from 'three'
+import {
+	BufferAttribute,
+	BufferGeometry,
+	Color,
+	Euler,
+	Matrix4,
+	Quaternion,
+	Vector3,
+} from 'three'
+
+import { PAINT } from './kit'
 
 type Point = readonly [x: number, y: number, z: number]
 type BoxOptions = {
@@ -18,11 +28,53 @@ function rgb(color: string) {
 	return value
 }
 
+export const SURFACES = [
+	'stucco',
+	'stone',
+	'timber',
+	'thatch',
+	'earth',
+	'plant',
+] as const
+export type Surface = (typeof SURFACES)[number]
+
+/** What a colour is made of when `made` does not say; stucco otherwise. */
+const MADE_OF: Record<string, Surface> = {
+	[PAINT.stone]: 'stone',
+	[PAINT.timber]: 'timber',
+	[PAINT.thatch]: 'thatch',
+	[PAINT.adobe]: 'earth',
+	[PAINT.earth]: 'earth',
+}
+
+class Buffers {
+	readonly position: number[] = []
+	readonly normal: number[] = []
+	readonly color: number[] = []
+	readonly surface: number[] = []
+
+	geometry() {
+		const geometry = new BufferGeometry()
+		for (const [name, values, size] of [
+			['position', this.position, 3],
+			['normal', this.normal, 3],
+			['color', this.color, 3],
+			['surface', this.surface, 1],
+		] as const)
+			geometry.setAttribute(
+				name,
+				new BufferAttribute(new Float32Array(values), size),
+			)
+		return geometry
+	}
+}
+
 /** Collects flat-shaded, vertex-coloured solids into one geometry. */
 export class Mesher {
-	private readonly positions: number[] = []
-	private readonly normals: number[] = []
-	private readonly colors: number[] = []
+	private readonly base = new Buffers()
+	private readonly fine = new Buffers()
+	private out = this.base
+	private surface: Surface | undefined
 
 	private frame = { x: 0, y: 0, z: 0, cos: 1, sin: 0 }
 
@@ -61,12 +113,78 @@ export class Mesher {
 		] as const
 		const length = Math.hypot(...n) || 1
 		const { r, g, b: blue } = rgb(color)
+		const { out } = this
+		const surface = this.surfaceOf(color)
 		for (let i = 2; i < p.length; i++)
 			for (const point of [a, p[i - 1]!, p[i]!]) {
-				this.positions.push(...point)
-				this.normals.push(n[0] / length, n[1] / length, n[2] / length)
-				this.colors.push(r, g, blue)
+				out.position.push(...point)
+				out.normal.push(n[0] / length, n[1] / length, n[2] / length)
+				out.color.push(r, g, blue)
+				out.surface.push(surface)
 			}
+	}
+
+	private surfaceOf(color: string) {
+		return SURFACES.indexOf(this.surface ?? MADE_OF[color] ?? 'stucco')
+	}
+
+	/** Everything `draw` adds is made of `surface`, whatever its colour. */
+	made(surface: Surface, draw: () => void) {
+		const saved = this.surface
+		this.surface = surface
+		draw()
+		this.surface = saved
+	}
+
+	/** Small things, drawn only when the camera is close. */
+	detail(draw: () => void) {
+		const saved = this.out
+		this.out = this.fine
+		draw()
+		this.out = saved
+	}
+
+	/** Any three.js geometry, for rounded or sculpted shapes. */
+	add(
+		source: BufferGeometry,
+		[x, y, z]: Point,
+		color: string,
+		{
+			turn = [0, 0, 0],
+			scale = [1, 1, 1],
+		}: { turn?: Point; scale?: Point } = {},
+	) {
+		const geometry = source.index ? source.toNonIndexed() : source.clone()
+		geometry.applyMatrix4(
+			new Matrix4().compose(
+				new Vector3(x, y, z),
+				new Quaternion().setFromEuler(new Euler(...turn)),
+				new Vector3(...scale),
+			),
+		)
+		const { r, g, b } = rgb(color)
+		const surface = this.surfaceOf(color)
+		const { position, normal } = geometry.attributes
+		const { cos, sin } = this.frame
+		for (let i = 0; i < position!.count; i++) {
+			this.out.position.push(
+				...this.toWorld([
+					position!.getX(i),
+					position!.getY(i),
+					position!.getZ(i),
+				]),
+			)
+			const nx = normal!.getX(i)
+			const nz = normal!.getZ(i)
+			this.out.normal.push(
+				nx * cos + nz * sin,
+				normal!.getY(i),
+				nz * cos - nx * sin,
+			)
+			this.out.color.push(r, g, b)
+			this.out.surface.push(surface)
+		}
+		geometry.dispose()
 	}
 
 	/** Joins two rings of equal length, listed clockwise seen from above. */
@@ -121,16 +239,10 @@ export class Mesher {
 	}
 
 	build() {
-		const geometry = new BufferGeometry()
-		for (const [name, values] of [
-			['position', this.positions],
-			['normal', this.normals],
-			['color', this.colors],
-		] as const)
-			geometry.setAttribute(
-				name,
-				new BufferAttribute(new Float32Array(values), 3),
-			)
-		return geometry
+		return this.base.geometry()
+	}
+
+	buildDetail() {
+		return this.fine.geometry()
 	}
 }

@@ -17,15 +17,18 @@ import {
 import { MapControls } from 'three/addons/controls/MapControls.js'
 
 import type { City } from '@/lib/tenochtitlan/city'
+import { buildCrowd } from '@/lib/tenochtitlan/crowd'
 import { LANDMARKS } from '@/lib/tenochtitlan/data'
 import { TERRAIN } from '@/lib/tenochtitlan/terrain'
 import type { Building } from '@/lib/tenochtitlan/world'
 
 import { createCityView } from './city'
+import { createCrowd } from './crowd'
 import { createEnvironment, createWater } from './environment'
 import { heightSampler, loadHeights, terrainMesh } from './ground'
+import { HOUSE_MODELS } from './houses'
+import { LANDMARK_MODELS } from './landmarks'
 import { createMatte } from './materials'
-import { createTraffic } from './traffic'
 
 export type Label = {
 	element: HTMLElement
@@ -103,11 +106,19 @@ export async function createScene(
 	)
 	const city = createCityView(world, materials, heightAt)
 	scene.add(city.root)
-	const traffic = [
-		createTraffic(world, 'walk', 2600, materials.building),
-		createTraffic(world, 'canoe', 900, materials.building),
-	]
-	for (const { mesh } of traffic) scene.add(mesh)
+	const crowd = createCrowd(
+		buildCrowd(
+			world,
+			Object.fromEntries(
+				Object.entries({ ...LANDMARK_MODELS, ...HOUSE_MODELS }).map(
+					([id, { zones }]) => [id, zones],
+				),
+			),
+		),
+		time,
+		environment.sky.uniforms['uSun'] as { value: Vector3 },
+	)
+	scene.add(crowd.root)
 
 	const outline = new LineSegments(
 		new EdgesGeometry(new BoxGeometry(1, 1, 1)),
@@ -327,6 +338,14 @@ export async function createScene(
 	observer.observe(canvas)
 	resize()
 
+	if (import.meta.env.DEV)
+		(globalThis as Record<string, unknown>)['__t'] = {
+			renderer,
+			scene,
+			camera,
+			controls,
+			place,
+		} // TEMP-HOOK
 	const shadowEye = new Vector3()
 	let shadowStale = true
 	let last = performance.now()
@@ -361,12 +380,9 @@ export async function createScene(
 		}
 
 		if (!options.still) time.value += seconds
-		for (const { mesh, step } of traffic) {
-			mesh.visible = altitude < 1500
-			if (mesh.visible && !options.still) step(seconds)
-		}
 		environment.dome.position.copy(camera.position)
-		for (const mesh of city.greenery) mesh.visible = altitude < 9000
+		crowd.update(camera)
+		city.update(camera)
 
 		if (city.refresh()) shadowStale = true
 		const distance = camera.position.distanceTo(controls.target)
@@ -405,7 +421,7 @@ export async function createScene(
 			scene.traverse((object) => {
 				if (object instanceof Mesh) object.geometry.dispose()
 			})
-			for (const { mesh } of traffic) mesh.dispose()
+			crowd.dispose()
 			for (const material of [...Object.values(materials), water.material])
 				material.dispose()
 			renderer.dispose()

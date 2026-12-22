@@ -7,18 +7,24 @@ import {
 	Quaternion,
 	Vector3,
 } from 'three'
-import type { Material, Object3D } from 'three'
+import type { Camera, Material, Object3D } from 'three'
 
 import { random, TOP } from '@/lib/tenochtitlan/city'
 import { LANDMARKS } from '@/lib/tenochtitlan/data'
 import type { Building, World } from '@/lib/tenochtitlan/world'
 import { overlaps } from '@/lib/tenochtitlan/world'
 
-import { landmarkGeometry, linesGeometry } from './landmarks'
-import { BUILDING_MODELS, GROUND_MODELS, TREE, WILLOW } from './models'
+import { HOUSE_MODELS } from './houses'
+import { LANDMARK_MODELS } from './landmarks'
+import { linesGeometry } from './lines'
+import { Mesher } from './mesher'
+import { GROUND_MODELS, model, TREE, WILLOW } from './models'
 import type { Model } from './models'
 
-const CHUNK = 900
+const CHUNK = 450
+/** Metres from a chunk at which its plainer models take over. */
+const NEAR = { building: 260, ground: 500, foliage: 180 }
+const DETAIL = 420
 const UP = new Vector3(0, 1, 0)
 
 const TINTS = {
@@ -41,6 +47,13 @@ type Item = {
 	building?: number
 }
 
+const drawHouses = () =>
+	Object.entries(HOUSE_MODELS).flatMap(([kind, { w, d, variants, plain }]) =>
+		variants.map(
+			(draw, i) => [`${kind}|${i}`, model(w, d, draw, plain)] as const,
+		),
+	)
+
 const chunkKey = (x: number, z: number) =>
 	`${Math.floor(x / CHUNK)},${Math.floor(z / CHUNK)}`
 
@@ -54,9 +67,19 @@ export function createCityView(
 	heightAt: (x: number, z: number) => number,
 ) {
 	const root = new Group()
-	const greenery: Object3D[] = []
+	const houses = new Map<string, Model>(drawHouses())
+	const levels = new Map<
+		InstancedMesh,
+		{ plain: InstancedMesh; near: number }
+	>()
 
-	const instance = (model: Model, items: Item[], material: Material) => {
+	/** Fine and plain meshes on the same instances; `update` shows one. */
+	const instance = (
+		model: Model,
+		items: Item[],
+		material: Material,
+		near: number,
+	) => {
 		const mesh = new InstancedMesh(model.geometry, material, items.length)
 		const matrix = new Matrix4()
 		const position = new Vector3()
@@ -75,7 +98,18 @@ export function createCityView(
 			mesh.setColorAt(i, color.set(item.tint))
 		}
 		mesh.receiveShadow = true
-		return mesh
+		mesh.castShadow = true
+		const plain = new InstancedMesh(model.plain, material, 0)
+		plain.count = items.length
+		plain.instanceMatrix = mesh.instanceMatrix
+		plain.instanceColor = mesh.instanceColor
+		plain.receiveShadow = true
+		plain.castShadow = true
+		plain.visible = false
+		mesh.computeBoundingSphere()
+		plain.boundingSphere = mesh.boundingSphere
+		levels.set(mesh, { plain, near })
+		return [mesh, plain] as const
 	}
 
 	const pick = (list: string[], rand: () => number) =>
@@ -137,16 +171,19 @@ export function createCityView(
 	}
 	for (const [key, items] of groundItems) {
 		const kind = key.split('|')[0] as keyof typeof GROUND_MODELS
-		const mesh = instance(GROUND_MODELS[kind], items, materials.ground)
-		mesh.castShadow = kind !== 'chinampa'
-		root.add(mesh)
+		root.add(
+			...instance(GROUND_MODELS[kind], items, materials.ground, NEAR.ground),
+		)
 	}
 
 	const chunks = new Map<string, Group>()
 	const drawChunk = (key: string, buildings: Building[]) => {
 		const old = chunks.get(key)
 		if (old) {
-			for (const child of old.children) (child as InstancedMesh).dispose()
+			for (const child of old.children) {
+				levels.delete(child as InstancedMesh)
+				;(child as InstancedMesh).dispose()
+			}
 			root.remove(old)
 		}
 		const group = new Group()
@@ -156,7 +193,8 @@ export function createCityView(
 		for (const building of buildings) {
 			if (building.kind === 'landmark') continue
 			const tint = random(building.id)
-			push(byKind, building.kind, {
+			const { variants } = HOUSE_MODELS[building.kind]
+			push(byKind, `${building.kind}|${building.id % variants.length}`, {
 				...building,
 				y:
 					building.district === 'mainland'
@@ -168,14 +206,15 @@ export function createCityView(
 			})
 		}
 		for (const [kind, items] of byKind) {
-			const mesh = instance(
-				BUILDING_MODELS[kind as keyof typeof BUILDING_MODELS],
+			const pair = instance(
+				houses.get(kind)!,
 				items,
 				materials.building,
+				NEAR.building,
 			)
-			mesh.castShadow = true
-			mesh.userData['buildings'] = items.map((item) => item.building)
-			group.add(mesh)
+			const ids = items.map((item) => item.building)
+			for (const mesh of pair) mesh.userData['buildings'] = ids
+			group.add(...pair)
 		}
 	}
 	const buildingsIn = (key?: string) => {
@@ -197,16 +236,25 @@ export function createCityView(
 	})
 
 	const landmarkMeshes: Mesh[] = []
+	const details: { mesh: Mesh; reach: number }[] = []
 	for (const building of world.buildings.values()) {
 		const mark = LANDMARKS.find((item) => item.id === building.landmark)
 		if (!mark) continue
-		const mesh = new Mesh(landmarkGeometry(mark), materials.building)
-		mesh.position.set(building.x, building.base, building.z)
-		mesh.castShadow = true
-		mesh.receiveShadow = true
-		mesh.userData['building'] = building.id
-		landmarkMeshes.push(mesh)
-		root.add(mesh)
+		const mesher = new Mesher()
+		LANDMARK_MODELS[mark.id]?.draw(mesher, mark)
+		const [body, detail] = [mesher.build(), mesher.buildDetail()].map(
+			(geometry) => {
+				const mesh = new Mesh(geometry, materials.building)
+				mesh.position.set(building.x, building.base, building.z)
+				mesh.castShadow = true
+				mesh.receiveShadow = true
+				mesh.userData['building'] = building.id
+				root.add(mesh)
+				return mesh
+			},
+		) as [Mesh, Mesh]
+		landmarkMeshes.push(body)
+		details.push({ mesh: detail, reach: Math.max(mark.w, mark.d) / 2 })
 		if (mark.id === 'totocalli' || mark.id === 'moctezuma')
 			for (let i = 0; i < 26; i++) {
 				const side = i % 2 ? 1 : -1
@@ -221,14 +269,14 @@ export function createCityView(
 			}
 	}
 	for (const [key, items] of trees) {
-		const mesh = instance(
-			key.startsWith('willow') ? WILLOW : TREE,
-			items,
-			materials.foliage,
+		root.add(
+			...instance(
+				key.startsWith('willow') ? WILLOW : TREE,
+				items,
+				materials.foliage,
+				NEAR.foliage,
+			),
 		)
-		mesh.castShadow = true
-		greenery.push(mesh)
-		root.add(mesh)
 	}
 	const lines = new Mesh(linesGeometry(), materials.building)
 	lines.castShadow = true
@@ -237,11 +285,23 @@ export function createCityView(
 
 	return {
 		root,
-		greenery,
 		pickable: () => [
 			...landmarkMeshes,
-			...[...chunks.values()].flatMap((group) => group.children),
+			...[...chunks.values()].flatMap((group) =>
+				group.children.filter((mesh) => mesh.visible),
+			),
 		],
+		/** Swaps far chunks to plainer models. */
+		update(camera: Camera) {
+			for (const [mesh, { plain, near }] of levels) {
+				const { center, radius } = mesh.boundingSphere!
+				mesh.visible = center.distanceTo(camera.position) - radius < near
+				plain.visible = !mesh.visible
+			}
+			for (const { mesh, reach } of details)
+				mesh.visible =
+					mesh.position.distanceTo(camera.position) - reach < DETAIL
+		},
 		/** Redraws changed chunks; true when anything changed. */
 		refresh() {
 			if (!dirty.size) return false

@@ -216,9 +216,9 @@ export const LANDMARKS: Landmark[] = [
 		sources: ['ptm'],
 		x: 36,
 		z: 106,
-		w: 44,
-		d: 40,
-		h: 25,
+		w: 28,
+		d: 44,
+		h: 30,
 	},
 	{
 		id: 'sun-temple',
