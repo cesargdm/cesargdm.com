@@ -15,18 +15,18 @@ tags: [expo, stripe, mcp]
 
 [TOLO](https://tolo.cafe) is a specialty coffee shop with two locations in the Toluca Valley, Mexico. What started as a cafe project in September 2025 quickly evolved into building a complete digital platform to power every aspect of the business — from point-of-sale operations and mobile ordering to AI-assisted business management.
 
-The platform is a Bun monorepo with 6 applications and 4 shared packages, all written in TypeScript and deployed primarily on Cloudflare's edge infrastructure.
+The platform is a Bun monorepo with 8 active applications and 4 shared packages, all written in TypeScript and deployed primarily on Cloudflare's edge infrastructure.
 
 ## Platform Architecture
 
-The system is composed of six interconnected applications:
+The system is composed of interconnected applications:
 
-- **Expo App** — Customer-facing mobile application (iOS, Android, web) built with Expo SDK 55, React Native, and React 19. Handles ordering, loyalty wallet, Stripe payments, push notifications, and offline caching via MMKV. Internationalized with Lingui across 6 languages.
-- **Workers API** — The core backend, built with Hono running on Cloudflare Workers. Exposes a RESTful API for authentication (OTP + JWT), order management, POS synchronization, Stripe payment flows, WhatsApp broadcast messaging, and Apple/Google wallet pass generation. Uses Drizzle ORM against Neon PostgreSQL via Cloudflare Hyperdrive for connection pooling.
+- **Expo App** — Customer-facing mobile application (iOS, Android, web) built with Expo, React Native, and React 19 (5.0★ on the App Store). Handles ordering, delivery, loyalty wallet, Stripe payments, push notifications, and offline caching via MMKV. Internationalized with Lingui across 7 languages.
+- **Workers API** — The core backend, built with Hono running on Cloudflare Workers. Exposes a versioned REST API for authentication (OTP + JWT), order management, POS synchronization, Stripe payment flows, WhatsApp broadcast messaging, and Apple/Google wallet pass generation. Uses Drizzle ORM against Neon PostgreSQL via Cloudflare Hyperdrive for connection pooling.
 - **Website** — Marketing site and storefront built with React Router 7 (SSR on Cloudflare Workers) and styled with Vanilla Extract. Renders content from Sanity CMS including blog posts, coffee origins, and location information.
 - **Sanity Studio** — Headless CMS for managing all content: blog posts, product listings, coffee bean profiles with origin and tasting notes, events, and promotions. Fully localized with structured content blocks.
-- **MCP Server** — A Model Context Protocol server deployed on Cloudflare Durable Objects. Exposes 12 tool categories that allow AI agents (like Claude) to query sales data, manage inventory, post to social media, monitor analytics, and operate the business through natural language. This is the layer that powers all the TOLO tools I use daily to run operations.
-- **POS Plugin** — A React application embedded as an iframe inside the Poster POS system used by baristas. Extends the point-of-sale with TOLO-specific features and staff-facing overlays.
+- **MCP Server** — A Model Context Protocol server deployed on Cloudflare Durable Objects. Exposes 34 tool modules that allow AI agents (like Claude) to query sales and P&L data, manage inventory, monitor delivery platforms (Rappi, Uber Eats), run Shopify/Stripe/ads workflows, post to social media, inspect Search Console and PostHog analytics, and operate the business through natural language.
+- **Docs, Tutorials & Autonomous Agent** — A Docusaurus documentation site, interactive tutorials, and a Railway-hosted `hermes-agent` container for scheduled operational workflows. Meanwhile, the legacy Poster POS plugin has been retired as [Cretia](/en/projects/cretia) progressively replaces Poster as the underlying POS.
 
 ## Key Systems
 
@@ -62,13 +62,13 @@ The entire platform runs on Cloudflare's edge:
 
 ## Business Impact
 
-The platform currently powers daily operations across two locations:
+The platform powers daily café operations, mobile ordering, and brand growth:
 
-- **~1,400 orders/month** processed through the POS sync pipeline
-- **59 menu items** across 9 categories managed in real-time between POS and app
-- **66% card / 34% cash** payment split, with Stripe handling all digital transactions
-- **Loyalty program** with active members, the most engaged customer placing 77 orders
-- **6-language** support across the mobile app and website (Spanish, English, German, French, Japanese, Portuguese)
-- **12 MCP tool categories** enabling AI-first business operations — from sales analytics to social media management
+- **97 menu items** across **12 categories** synced in real time between POS, app, and web
+- **5.6× Google Search clicks** and **7.1× impressions** across compared 3-month windows (with **891 ms p50 LCP**)
+- **~1,400 orders/month** processed through the POS sync pipeline, with a **66% card / 34% cash** payment split via Stripe
+- **Loyalty program** with active members (most engaged customer at **77 orders**) and a **5.0★** rating on the App Store
+- **7-language** support across the mobile app and website (English, Spanish, German, French, Japanese, Portuguese, Korean)
+- **34 MCP tool modules** enabling AI-first business operations — from P&L and inventory to delivery platforms, ads, and social media
 
 The platform eliminates the need for separate tools for analytics, social media management, CRM, and customer communications by consolidating everything into a single system with an AI-accessible interface.

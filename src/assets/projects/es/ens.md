@@ -5,7 +5,7 @@ date: 2021
 url: https://ens.cesargdm.xyz
 repository:
   url: https://github.com/cesargdm/ens-app
-  stars: 11
+  stars: 12
 tags: [development, open source, web3]
 ---
 
