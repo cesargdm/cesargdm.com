@@ -11,7 +11,6 @@ import {
 	CHAPTERS,
 	CLASSES,
 	DIFFICULTIES,
-	GAME_BUILDINGS,
 	GOODS,
 	LABOUR,
 	OPENS,
@@ -286,6 +285,8 @@ export class Game {
 		this.land = new Land(plan)
 		if (!state.blocks.length) state.blocks = this.founding()
 		for (const [index, use] of state.blocks) this.land.claim(index, use)
+		if (this.land.claimed.has(COMPOUND.tlatelolco))
+			this.world.addFeature('tlatelolco')
 		for (const [id, work] of entries(state.works)) this.raise(id, work)
 		for (const building of state.buildings) this.raiseBuilding(building)
 		if (state.chapter >= 2) this.land.pave()
@@ -595,11 +596,7 @@ export class Game {
 		const site = this.site(id)
 		if (site) {
 			const block = this.land.blockAt(site.x, site.z)
-			if (block >= 0) {
-				if (block === COMPOUND.tlatelolco && !world.features.has('tlatelolco'))
-					world.addFeature('tlatelolco')
-				this.land.claim(block)
-			}
+			if (block >= 0) this.land.claim(block)
 			const size =
 				id === 'templo-mayor'
 					? TEMPLE_STAGES[Math.max(0, stage - (progress === undefined ? 1 : 0))]
@@ -1589,11 +1586,11 @@ export class Game {
 		}
 		this.tell('won', expedition.to)
 		if (expedition.to === 'tlatelolco') {
-			this.land.claim(COMPOUND.tlatelolco)
-			if (!this.world.features.has('tlatelolco'))
+			if (!this.land.claimed.has(COMPOUND.tlatelolco)) {
+				state.blocks.push([COMPOUND.tlatelolco, 'lots'])
+				this.land.claim(COMPOUND.tlatelolco)
 				this.world.addFeature('tlatelolco')
+			}
 		}
 	}
 }
-
-export const HOME_KINDS = GAME_BUILDINGS.filter((kind) => rule(kind).home)

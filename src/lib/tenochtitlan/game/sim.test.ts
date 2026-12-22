@@ -54,6 +54,18 @@ describe('the game', () => {
 		expect(loaded.state).toEqual(copy(game.state))
 	})
 
+	test('Tlatelolco, once won, is still there after loading', () => {
+		const game = start()
+		game.raid(2)
+		for (const squad of game.state.squads) squad.men = 9999
+		const squads = game.state.squads.map(({ id }) => id)
+		game.arrive({ to: 'tlatelolco', squads, arrives: 0, returns: 0 })
+		const loaded = start(copy(game.state))
+		expect(game.tlatelolco).toBe(true)
+		expect([...loaded.land.claimed]).toEqual([...game.land.claimed])
+		expect([...loaded.world.features]).toEqual([...game.world.features])
+	})
+
 	test('stocks stay between nothing and the size of the stores', () => {
 		const game = start()
 		for (let i = 0; i < 6; i++) {

@@ -15,8 +15,17 @@ export default function Tenochtitlan({ locale }: { locale: Locale }) {
 	const [game, setGame] = useState<State>()
 
 	// Phones without the full screen API still get the whole window.
-	const enter = () => {
-		void root.current?.requestFullscreen?.().catch(() => undefined)
+	const enter = async () => {
+		try {
+			await root.current?.requestFullscreen?.()
+			// Where it exists, Escape puts a tool down instead of leaving full screen.
+			const { keyboard } = navigator as {
+				keyboard?: { lock?: (keys: string[]) => Promise<void> }
+			}
+			await keyboard?.lock?.(['Escape'])
+		} catch {
+			// The game plays the same in the window.
+		}
 	}
 	const playing = Boolean(game)
 	useEffect(() => {
@@ -36,7 +45,7 @@ export default function Tenochtitlan({ locale }: { locale: Locale }) {
 						state={game}
 						onFullscreen={() => {
 							if (document.fullscreenElement) void document.exitFullscreen()
-							else enter()
+							else void enter()
 						}}
 						onLeave={() => {
 							if (document.fullscreenElement) void document.exitFullscreen()
@@ -57,7 +66,7 @@ export default function Tenochtitlan({ locale }: { locale: Locale }) {
 					<Start
 						locale={locale}
 						onStart={(state) => {
-							enter()
+							void enter()
 							setChoosing(false)
 							setGame(state)
 						}}

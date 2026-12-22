@@ -244,32 +244,6 @@ export function merlons(
 	}
 }
 
-export function singleTemple(
-	m: Mesher,
-	w: number,
-	d: number,
-	h: number,
-	accent: string,
-	band: string,
-) {
-	const top = pyramid(m, {
-		w,
-		d,
-		h: h * 0.6,
-		tiers: 4,
-		stairs: [{ z: 0, width: d * 0.3, rail: PAINT.stucco }],
-		band,
-	})
-	shrine(
-		m,
-		{ x: top.x1 - 5, y: top.y, z: 0 },
-		[8, top.d * 0.6],
-		h * 0.4,
-		accent,
-		PAINT.stucco,
-	)
-}
-
 /** A flat-roofed block with a painted base band and a dark doorway. */
 export function room(
 	m: Mesher,
