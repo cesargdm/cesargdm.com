@@ -752,7 +752,7 @@ export class Game {
 
 	checkTech(id: Tech): Refusal | undefined {
 		const { chapter, after, staffed, work, held, pays = {} } = techRule(id)
-		const { buildings, works, provinces } = this.state
+		const { buildings, works, provinces, research } = this.state
 		if (this.has(id)) return 'done'
 		if (chapter > this.state.chapter) return 'chapter'
 		if (after?.some((tech) => !this.has(tech))) return 'tech'
@@ -763,7 +763,13 @@ export class Game {
 			if (!shops.length) return 'works'
 			if (!shops.some((b) => b.staff)) return 'people'
 		}
-		return this.affords(pays) ? undefined : 'cost'
+		// Leaving a study gives its goods back.
+		const back = research ? (techRule(research.id).pays ?? {}) : {}
+		const short = entries(pays).some(
+			([good, amount]) =>
+				this.state.stocks[good] + (back[good] ?? 0) < (amount ?? 0),
+		)
+		return short ? 'cost' : undefined
 	}
 
 	study(id: Tech) {
@@ -1076,7 +1082,7 @@ export class Game {
 	/** True once, when a year and day of the annals come. */
 	private due({ year, day }: { year: number; day: number }, id: string) {
 		if (this.year !== year || this.dayOfYear < day) return false
-		return this.once(`${year}-${id}`)
+		return this.first(`${year}-${id}`)
 	}
 
 	answer(choice: 0 | 1): Refusal | undefined {
@@ -1285,6 +1291,7 @@ export class Game {
 		// The few past a full squad go home.
 		this.move('macehualtin', Math.max(0, squad.men - men))
 		squad.unit = 'eagle'
+		squad.risen = true
 		squad.men = Math.min(squad.men, men)
 		squad.health = squad.men * hp
 		return undefined
@@ -1294,7 +1301,10 @@ export class Game {
 		const squad = this.state.squads.find((s) => s.id === id)
 		if (!squad || squad.side !== 'mexica') return
 		this.state.squads = this.state.squads.filter((s) => s !== squad)
-		this.move(unitRule(squad.unit).class, squad.men)
+		this.move(
+			squad.risen ? 'macehualtin' : unitRule(squad.unit).class,
+			squad.men,
+		)
 	}
 
 	checkMarch(ids: number[], to: Province): Refusal | undefined {
@@ -1758,7 +1768,7 @@ export class Game {
 				const moved = Math.min(
 					load,
 					Math.max(0, capacity - stocks[good]),
-					Math.max(0, stocks.cacao / price),
+					Math.max(0, (stocks.cacao * thrift) / price),
 				)
 				stocks[good] += moved
 				stocks.cacao -= (moved * price) / thrift
@@ -2033,9 +2043,13 @@ export class Game {
 	// The story
 
 	private once(id: string, after = 0) {
-		const { events, day, since, chapter } = this.state
-		const key = `${chapter}-${id}`
-		if (day - since < after || events.includes(key)) return false
+		const { day, since, chapter } = this.state
+		return day - since >= after && this.first(`${chapter}-${id}`)
+	}
+
+	private first(key: string) {
+		const { events } = this.state
+		if (events.includes(key)) return false
 		events.push(key)
 		return true
 	}

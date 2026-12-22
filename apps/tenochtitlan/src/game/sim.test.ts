@@ -243,6 +243,7 @@ describe('the game', () => {
 
 	test('commoners with enough captives rise to eagle warriors', () => {
 		const game = start()
+		place(game, 'hut')
 		const squad = {
 			id: 9,
 			side: 'mexica' as const,
@@ -269,6 +270,11 @@ describe('the game', () => {
 		expect(game.rise(squad)).toBeUndefined()
 		expect(squad).toMatchObject({ unit: 'eagle', men: 16, health: 320 })
 		expect(game.checkRise(squad)).toBe('done')
+		for (const home of game.state.buildings)
+			Object.assign(home, { built: 1, people: 0 })
+		const before = game.peopleOf('macehualtin')
+		game.disband(squad.id)
+		expect(game.peopleOf('macehualtin')).toBeGreaterThan(before)
 	})
 
 	test('a kept feast is paid for on its day and pleases its god', () => {

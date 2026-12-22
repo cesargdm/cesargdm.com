@@ -26,6 +26,8 @@ export type Squad = {
 	away?: boolean
 	/** Turned towards, radians, for whoever draws it. */
 	facing?: number
+	/** Commoners who rose to the eagles: they go home as commoners. */
+	risen?: true
 }
 export type Expedition = {
 	to: Province
