@@ -1,7 +1,7 @@
 import type { TenochtitlanScene } from '@city/scene'
 import { createTroops } from '@city/scene/crowd'
 import type { Trooper } from '@city/scene/crowd'
-import type { Rect, World } from '@city/world'
+import type { World } from '@city/world'
 import {
 	AdditiveBlending,
 	BufferAttribute,
@@ -21,19 +21,16 @@ import {
 } from 'three'
 
 import { unitRule } from '../game/rules'
-import type { GameBuilding } from '../game/rules'
-import type { Squad } from '../game/war'
+import type { Unit } from '../game/rules'
+
+import type { Circle, Ghost, Rank, Tile } from './protocol'
 
 const TILES = 6000
 const FIRES = 40
 const SPARKS = 90
 const UP = new Vector3(0, 1, 0)
 
-/** A flat patch of colour, seen through whatever stands on it. */
-export type Tile = Rect & { y: number; color: string }
-export type Ghost = Rect & { kind: GameBuilding; y: number; allowed: boolean }
-
-const DRESS: Record<Squad['unit'], [cloth: string, trim: string]> = {
+const DRESS: Record<Unit, [cloth: string, trim: string]> = {
 	levy: ['#d8c8a6', '#b98a4a'],
 	slinger: ['#c9a86a', '#8a5a34'],
 	spear: ['#f0e6cf', '#b8402c'],
@@ -173,7 +170,7 @@ export function createOverlay(
 			tiles.instanceMatrix.needsUpdate = true
 			if (tiles.instanceColor) tiles.instanceColor.needsUpdate = true
 		},
-		setGhost(site: Ghost | undefined) {
+		setGhost(site: Ghost | null) {
 			ghost.visible = Boolean(site)
 			footprint.visible = ghost.visible
 			if (!site) return
@@ -188,7 +185,7 @@ export function createOverlay(
 			footprint.scale.set(w + 1, 1, d + 1)
 			footprint.material.color.set(allowed ? '#58c26a' : '#e0402c')
 		},
-		setRing(circle: { x: number; z: number; radius: number } | undefined) {
+		setRing(circle: Circle | null) {
 			ring.visible = Boolean(circle)
 			if (!circle) return
 			ring.position.set(circle.x, 2.5, circle.z)
@@ -204,16 +201,15 @@ export function createOverlay(
 			sparks.setDrawRange(0, count * SPARKS)
 		},
 		/** Ranks each squad on the ground it holds. */
-		drawSquads(squads: Squad[]) {
+		drawRanks(ranks: Rank[]) {
 			const men: Trooper[] = []
 			const canoes: Trooper[] = []
-			for (const squad of squads) {
-				if (squad.away) continue
+			for (const squad of ranks) {
 				const afloat = unitRule(squad.unit).mode === 'canoe'
 				const count = afloat ? Math.ceil(squad.men / 6) : squad.men
 				const files = afloat ? 2 : 5
 				const pace = afloat ? 7 : 1.25
-				const facing = squad.facing ?? 0
+				const { facing } = squad
 				const [cos, sin] = [Math.cos(facing), Math.sin(facing)]
 				const [cloth, trim] = squad.side === 'enemy' ? FOE : DRESS[squad.unit]
 				const y = afloat ? 0 : (world.groundAt(squad.x, squad.z)?.top ?? 1.5)
@@ -225,7 +221,7 @@ export function createOverlay(
 						y,
 						z: squad.z - back * sin + aside * cos,
 						facing,
-						marching: squad.path.length > 0,
+						marching: squad.marching,
 						cloth: dye(cloth),
 						trim: dye(trim),
 					})

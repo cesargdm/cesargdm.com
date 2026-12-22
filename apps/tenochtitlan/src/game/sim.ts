@@ -452,6 +452,11 @@ export class Game {
 		for (const [id, count] of entries(cost)) this.state.stocks[id] -= count
 	}
 
+	/** Takes in bought goods, past what the stores hold, so none are lost. */
+	receive(goods: Amounts) {
+		for (const [id, count] of entries(goods)) this.state.stocks[id] += count
+	}
+
 	// Land and buildings
 
 	get claimCost(): Amounts {

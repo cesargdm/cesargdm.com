@@ -22,6 +22,7 @@ import type { City } from '../city'
 import { buildCrowd } from '../crowd'
 import { LANDMARKS } from '../data'
 import type { Vec2 } from '../geo'
+import type { View } from '../places'
 import { TERRAIN } from '../terrain'
 import type { Building } from '../world'
 
@@ -46,18 +47,6 @@ export type Label = {
 	major: boolean
 }
 
-export type View = {
-	x: number
-	z: number
-	/** Metres from the eye to the point looked at. */
-	distance: number
-	/** Compass heading in the city's grid: 0 looks north. */
-	heading: number
-	/** Degrees down from the horizon. */
-	pitch: number
-}
-
-/** What the host reads from the network, or from the app's own files. */
 export type Assets = {
 	near: Float32Array
 	far: Float32Array
@@ -78,8 +67,6 @@ const RANGE = 14_000
 const CROWD_REST = 12
 /** Seconds between redraws of the shadows while the camera moves. */
 const SHADOW_REST = 0.08
-/** Height of the site's floating navigation, which labels keep clear of. */
-const NAV = 64
 
 export async function createScene(
 	canvas: HTMLCanvasElement,
@@ -94,10 +81,8 @@ export async function createScene(
 		onOrder?: (pick: Pick) => void
 		/** Runs before each frame is drawn. */
 		onFrame?: (seconds: number) => void
-		/** Runs after each frame is drawn. */
-		onDrawn?: () => void
-		/** Pixels for each point of the screen, for a host that cannot change them as it draws. */
-		pixelRatio?: number
+		/** Height at the top that labels keep clear of. */
+		headroom: number
 		debug?: boolean
 		assets: Assets
 	},
@@ -111,11 +96,9 @@ export async function createScene(
 		antialias: true,
 		powerPreference: 'high-performance',
 	})
-	const sharpest = options.pixelRatio ?? Math.min(devicePixelRatio, 2)
+	const sharpest = Math.min(devicePixelRatio, 2)
 	renderer.setPixelRatio(sharpest)
-	const resolution = options.pixelRatio
-		? () => sharpest
-		: createResolution(sharpest)
+	const resolution = createResolution(sharpest)
 	// Asking whether a shader failed makes the page wait for the graphics card.
 	renderer.debug.checkShaderErrors = options.debug ?? false
 	renderer.toneMapping = ACESFilmicToneMapping
@@ -364,7 +347,7 @@ export async function createScene(
 				point.z < 1 &&
 				Math.abs(point.x) < 1 &&
 				Math.abs(point.y) < 1 &&
-				sy > NAV + 28 &&
+				sy > options.headroom + 28 &&
 				distance < (major ? Math.max(1_600, camera.position.y * 40) : 1_600) &&
 				taken.every(
 					(other) =>
@@ -481,7 +464,6 @@ export async function createScene(
 		}
 		renderer.render(scene, camera)
 		placeLabels(width, height)
-		options.onDrawn?.()
 	})
 
 	return {

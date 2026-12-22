@@ -290,6 +290,7 @@ export async function createCityView(
 	const dirtyLandmarks = new Set<Building>()
 	let dirtyLines = false
 	const stop = world.onChange((change) => {
+		if (change.type === 'way') return
 		if (change.type === 'feature') dirtyLines = true
 		else if (change.type === 'ground')
 			dirty.add(chunkKey(change.ground.x, change.ground.z))

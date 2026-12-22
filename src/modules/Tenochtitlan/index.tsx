@@ -1,52 +1,22 @@
 import { IconX } from '@tabler/icons-react'
 import { TENOCHTITLAN_COPY } from '@tenochtitlan/copy'
-import { LANDMARKS, ROUTE_LABELS, SOURCES, TOWNS } from '@tenochtitlan/data'
-import { project } from '@tenochtitlan/geo'
+import { SOURCES, TOWNS } from '@tenochtitlan/data'
 import { HOUSE_NOTES } from '@tenochtitlan/house-notes'
-import type { TenochtitlanScene, View } from '@tenochtitlan/scene'
+import { CITY, LABELS, PLACES, START_HOUR, viewOf } from '@tenochtitlan/places'
+import type { Place, View } from '@tenochtitlan/places'
+import type { TenochtitlanScene } from '@tenochtitlan/scene'
+import { loadAssets } from '@tenochtitlan/scene/assets'
 import type { Building } from '@tenochtitlan/world'
 import { useEffect, useRef, useState } from 'react'
 
 import Slider from '@/components/Slider'
 import type { Locale } from '@/lib/i18n'
 
-import { loadAssets } from './assets'
 import * as s from './styles.css'
 
-const CITY: View = { x: -120, z: -120, distance: 1250, heading: 62, pitch: 24 }
 const STREET: View = { x: -330, z: 13, distance: 75, heading: 90, pitch: 7 }
 const LAKE: View = { x: 600, z: 900, distance: 7200, heading: 118, pitch: 11 }
 const VIEWS: Record<string, View> = { city: CITY, street: STREET, lake: LAKE }
-
-const PLACES = [
-	...LANDMARKS,
-	...ROUTE_LABELS.map((route) => {
-		const [x, z] = project(route.at)
-		return { ...route, x, z, w: 260, d: 260, h: 6, major: true }
-	}),
-]
-type Place = (typeof PLACES)[number]
-
-function viewOf(place: Place): View {
-	return {
-		x: place.x,
-		z: place.z,
-		distance: Math.max(130, Math.max(place.w, place.d) * 2.6),
-		// Most temples face west, so arrive from the south-west.
-		heading: place.id === 'ehecatl' ? -50 : 52,
-		pitch: 27,
-	}
-}
-
-const LABELS = [
-	...PLACES.map(({ id, x, z, h, major }) => ({ id, x, y: h + 8, z, major })),
-	...TOWNS.map(({ id, at }) => {
-		const [x, z] = project(at)
-		return { id: `town-${id}`, x, y: 45, z, major: true }
-	}),
-].toSorted((a, b) => Number(b.major ?? false) - Number(a.major ?? false))
-
-const START_HOUR = 15.6
 
 /** The city of 1519 to look round. */
 export default function Tenochtitlan({ locale }: { locale: Locale }) {
@@ -67,12 +37,18 @@ export default function Tenochtitlan({ locale }: { locale: Locale }) {
 				const [{ createScene }, { buildCity }, assets] = await Promise.all([
 					import('@tenochtitlan/scene'),
 					import('@tenochtitlan/city'),
-					loadAssets(signal),
+					loadAssets(async (name) => {
+						const response = await fetch(`/tenochtitlan/${name}`, { signal })
+						if (!response.ok) throw new Error(`${name}: ${response.status}`)
+						return response
+					}),
 				])
 				if (signal.aborted || !canvas.current) return
 				const created = await createScene(canvas.current, buildCity(), {
 					hour: START_HOUR,
 					view: CITY,
+					// The site's floating navigation.
+					headroom: 64,
 					still: matchMedia('(prefers-reduced-motion: reduce)').matches,
 					labels: LABELS.flatMap((label) => {
 						const element = labels.current.get(label.id)

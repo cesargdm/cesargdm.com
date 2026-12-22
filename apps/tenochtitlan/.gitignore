@@ -39,3 +39,6 @@ yarn-error.*
 # generated native folders
 /ios
 /android
+
+# packed by scripts/city.ts
+/assets/city.html

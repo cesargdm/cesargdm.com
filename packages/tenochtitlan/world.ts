@@ -98,7 +98,8 @@ export type Feature = 'precinct' | 'tlatelolco' | 'aqueduct'
 export type WorldChange =
 	| { type: 'add' | 'remove' | 'change'; building: Building }
 	| { type: 'ground'; ground: Ground }
-	| { type: 'feature' }
+	| { type: 'feature'; feature: Feature }
+	| { type: 'way'; from: number; to: number; lanes: Lanes }
 
 const CELL = 64
 
@@ -213,7 +214,7 @@ export class World {
 
 	addFeature(feature: Feature) {
 		this.features.add(feature)
-		this.emit({ type: 'feature' })
+		this.emit({ type: 'feature', feature })
 	}
 
 	private emit(change: WorldChange) {
@@ -329,6 +330,7 @@ export class World {
 		const length = Math.hypot(from.x - to.x, from.z - to.z)
 		this.edges[a]!.push({ to: b, length, lanes })
 		this.edges[b]!.push({ to: a, length, lanes })
+		this.emit({ type: 'way', from: a, to: b, lanes })
 	}
 
 	nearestNode(x: number, z: number, mode: TravelMode) {
