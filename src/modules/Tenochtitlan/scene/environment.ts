@@ -93,7 +93,8 @@ export function createEnvironment(renderer: WebGLRenderer, scene: Scene) {
 	const dome = new Mesh(domeGeometry, sky)
 	dome.scale.setScalar(1000)
 	dome.frustumCulled = false
-	dome.renderOrder = -1
+	// Last of the solid things, so only the sky that shows is worked out.
+	dome.renderOrder = 1
 	scene.add(dome)
 
 	const probeScene = new Scene()
@@ -103,7 +104,7 @@ export function createEnvironment(renderer: WebGLRenderer, scene: Scene) {
 	const sun = new DirectionalLight()
 	sun.castShadow = true
 	sun.shadow.mapSize.setScalar(
-		renderer.capabilities.maxTextureSize >= 8192 ? 4096 : 2048,
+		matchMedia('(pointer: coarse)').matches ? 2048 : 4096,
 	)
 	scene.add(sun, sun.target)
 	scene.fog = new FogExp2('white', 2.7e-5)
@@ -147,7 +148,7 @@ export function createEnvironment(renderer: WebGLRenderer, scene: Scene) {
 			scene.environment = probe.texture
 			scene.environmentIntensity = 0.75 + (1 - day) * 1.1
 		},
-		/** Fits the shadow map to what the camera is looking at. */
+		/** Fits the shadow map to what the camera is looking at; returns its view. */
 		aimSun(target: Vector3, reach: number) {
 			const camera = sun.shadow.camera
 			const texel = (reach * 2) / sun.shadow.mapSize.x
@@ -172,6 +173,9 @@ export function createEnvironment(renderer: WebGLRenderer, scene: Scene) {
 				sun.shadow.normalBias = texel * 1.4
 				sun.shadow.bias = -0.0002
 			}
+			sun.updateMatrixWorld()
+			sun.shadow.updateMatrices(sun)
+			return sun.shadow.getFrustum()
 		},
 		dispose() {
 			probe?.dispose()

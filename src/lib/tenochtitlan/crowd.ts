@@ -1,4 +1,5 @@
 /* oxlint-disable no-bitwise -- figure kinds are bit flags */
+import { breathe } from './breathe'
 import { PRECINCT, random, TLATELOLCO_PRECINCT } from './city'
 import type { Vec2 } from './geo'
 import type { Building, TravelMode, World } from './world'
@@ -83,7 +84,7 @@ export const SPAN = 90
 const inBox = (box: typeof PRECINCT, x: number, z: number) =>
 	x > box.x0 && x < box.x1 && z > box.z0 && z < box.z1
 
-export function buildCrowd(
+export async function buildCrowd(
 	world: World,
 	/** Where people gather in each landmark, by id, and each kind of house. */
 	zones: Partial<Record<string, Zone[]>> = {},
@@ -135,11 +136,12 @@ export function buildCrowd(
 		return true
 	}
 
-	const along = (
+	const along = async (
 		mode: TravelMode,
 		density: (x: number, z: number) => number,
 	) => {
-		for (const [a, edges] of world.edges.entries())
+		for (const [a, edges] of world.edges.entries()) {
+			await breathe()
 			for (const { to, length, lanes } of edges) {
 				const lane = lanes[mode]
 				if (!lane || to < a) continue
@@ -180,16 +182,18 @@ export function buildCrowd(
 					}
 				}
 			}
+		}
 	}
 	const near = (x: number, z: number, reach: number) =>
 		Math.exp(
 			-Math.min(Math.hypot(x + 75, z + 20), Math.hypot(x + 690, z + 1570)) /
 				reach,
 		)
-	along('walk', (x, z) => 0.03 + 0.42 * near(x, z, 900))
-	along('canoe', (x, z) => 0.014 * near(x, z, 1900))
+	await along('walk', (x, z) => 0.03 + 0.42 * near(x, z, 900))
+	await along('canoe', (x, z) => 0.014 * near(x, z, 1900))
 
 	for (const { kind, x, z, w, d, angle } of world.ground) {
+		await breathe()
 		const within = (margin: number): Vec2 => {
 			const u = (rand() - 0.5) * (w - margin)
 			const v = (rand() - 0.5) * (d - margin)
@@ -259,6 +263,7 @@ export function buildCrowd(
 		}
 	}
 	for (const building of world.buildings.values()) {
+		await breathe()
 		if (building.district === 'mainland') continue
 		if (building.built !== undefined) {
 			const { w, d } = building

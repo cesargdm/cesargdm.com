@@ -53,18 +53,28 @@ class Buffers {
 	readonly color: number[] = []
 	readonly surface: number[] = []
 
+	/** Small integers, a third less for the graphics card to read. */
 	geometry() {
 		const geometry = new BufferGeometry()
-		for (const [name, values, size] of [
-			['position', this.position, 3],
-			['normal', this.normal, 3],
-			['color', this.color, 3],
-			['surface', this.surface, 1],
-		] as const)
-			geometry.setAttribute(
-				name,
-				new BufferAttribute(new Float32Array(values), size),
-			)
+		const count = this.surface.length
+		// Metal reads attributes in steps of four bytes, hence the fourth values.
+		const normal = new Int8Array(count * 4)
+		const color = new Uint16Array(count * 4).fill(65_535)
+		const surface = new Uint8Array(count * 4)
+		for (let i = 0; i < count; i++) {
+			for (let axis = 0; axis < 3; axis++) {
+				normal[i * 4 + axis] = Math.round(this.normal[i * 3 + axis]! * 127)
+				color[i * 4 + axis] = Math.round(this.color[i * 3 + axis]! * 65_535)
+			}
+			surface[i * 4] = this.surface[i]!
+		}
+		geometry.setAttribute(
+			'position',
+			new BufferAttribute(new Float32Array(this.position), 3),
+		)
+		geometry.setAttribute('normal', new BufferAttribute(normal, 4, true))
+		geometry.setAttribute('color', new BufferAttribute(color, 4, true))
+		geometry.setAttribute('surface', new BufferAttribute(surface, 4))
 		return geometry
 	}
 }

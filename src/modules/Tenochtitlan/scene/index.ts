@@ -2,9 +2,11 @@ import {
 	ACESFilmicToneMapping,
 	BoxGeometry,
 	EdgesGeometry,
+	Frustum,
 	LineBasicMaterial,
 	LineSegments,
 	MathUtils,
+	Matrix4,
 	Mesh,
 	PerspectiveCamera,
 	Plane,
@@ -30,6 +32,7 @@ import { heightSampler, loadHeights, terrainMesh } from './ground'
 import { HOUSE_MODELS } from './houses'
 import { LANDMARK_MODELS } from './landmarks'
 import { createMatte, loadSurfaces } from './materials'
+import { createResolution } from './resolution'
 
 export type Label = {
 	element: HTMLElement
@@ -62,6 +65,8 @@ export type Pick = {
 const RANGE = 14_000
 /** Seconds between redraws of the people of a growing city. */
 const CROWD_REST = 12
+/** Seconds between redraws of the shadows while the camera moves. */
+const SHADOW_REST = 0.08
 /** Height of the site's floating navigation, which labels keep clear of. */
 const NAV = 64
 
@@ -94,7 +99,11 @@ export async function createScene(
 		antialias: true,
 		powerPreference: 'high-performance',
 	})
-	renderer.setPixelRatio(Math.min(devicePixelRatio, 2))
+	const sharpest = Math.min(devicePixelRatio, 2)
+	renderer.setPixelRatio(sharpest)
+	const resolution = createResolution(sharpest)
+	// Asking whether a shader failed makes the page wait for the graphics card.
+	renderer.debug.checkShaderErrors = import.meta.env.DEV
 	renderer.toneMapping = ACESFilmicToneMapping
 	renderer.toneMappingExposure = 0.85
 	renderer.shadowMap.enabled = true
@@ -118,7 +127,7 @@ export async function createScene(
 		terrainMesh(TERRAIN.near, nearHeights, materials.terrain),
 		terrainMesh(TERRAIN.far, farHeights, materials.terrain, TERRAIN.near),
 	)
-	const city = createCityView(world, materials, heightAt)
+	const city = await createCityView(world, materials, heightAt)
 	scene.add(city.root)
 	const sun = environment.sky.uniforms['uSun'] as { value: Vector3 }
 	const zones = Object.fromEntries(
@@ -126,12 +135,10 @@ export async function createScene(
 			([id, model]) => [id, model.zones],
 		),
 	)
-	const gather = () => {
-		const people = createCrowd(buildCrowd(world, zones), time, sun)
-		scene.add(people.root)
-		return people
-	}
-	let crowd = gather()
+	const gather = async () =>
+		createCrowd(await buildCrowd(world, zones), time, sun)
+	let crowd = await gather()
+	scene.add(crowd.root)
 	let crowdStale = false
 	let crowdRest = CROWD_REST
 	const stopCrowd = world.onChange(({ type }) => {
@@ -331,7 +338,6 @@ export async function createScene(
 
 	const point = new Vector3()
 	const placeLabels = (width: number, height: number) => {
-		camera.updateMatrixWorld()
 		const taken: { x: number; y: number; w: number }[] = []
 		for (const { element, x, y, z, major } of options.labels) {
 			point.set(x, y, z)
@@ -373,11 +379,20 @@ export async function createScene(
 
 	const shadowEye = new Vector3()
 	let shadowStale = true
+	let shadowRest = 0
+	const view = new Frustum()
+	const looking = new Matrix4()
+	const looked = new Matrix4()
+	environment.aimSun(controls.target, 1.5 ** 18)
+	await renderer.compileAsync(scene, camera)
 	let last = performance.now()
 	renderer.setAnimationLoop((now) => {
-		const seconds = Math.min(0.1, (now - last) / 1000)
+		const elapsed = now - last
+		const seconds = Math.min(0.1, elapsed / 1000)
 		last = now
 		if (canvas.getBoundingClientRect().bottom <= 0) return
+		const ratio = resolution(elapsed)
+		if (ratio !== renderer.getPixelRatio()) renderer.setPixelRatio(ratio)
 		if (flight) {
 			flight.t = Math.min(1, flight.t + seconds / 2.2)
 			const ease = MathUtils.smootherstep(flight.t, 0, 1)
@@ -410,28 +425,45 @@ export async function createScene(
 		if (crowdStale && crowdRest < 0) {
 			crowdStale = false
 			crowdRest = CROWD_REST
-			scene.remove(crowd.root)
-			crowd.dispose()
-			crowd = gather()
+			void gather().then((people) => {
+				if (events.signal.aborted) {
+					people.dispose()
+					return
+				}
+				scene.remove(crowd.root)
+				crowd.dispose()
+				crowd = people
+				scene.add(crowd.root)
+				shadowStale = true
+			})
 		}
 		environment.dome.position.copy(camera.position)
-		crowd.update(camera)
-		city.update(camera)
+		camera.updateMatrixWorld()
 
 		if (city.refresh()) shadowStale = true
 		const distance = camera.position.distanceTo(controls.target)
+		shadowRest -= seconds
+		let light: Frustum | undefined
 		if (
-			shadowStale ||
-			shadowEye.distanceTo(camera.position) > distance * 0.04
+			shadowRest < 0 &&
+			(shadowStale || shadowEye.distanceTo(camera.position) > distance * 0.04)
 		) {
+			shadowRest = SHADOW_REST
 			shadowEye.copy(camera.position)
 			shadowStale = false
 			// Powers of 1.5, so zooming does not make the shadows crawl.
 			const reach =
 				1.5 **
 				Math.ceil(Math.log(MathUtils.clamp(distance, 90, 2600)) / Math.log(1.5))
-			environment.aimSun(controls.target, reach)
+			light = environment.aimSun(controls.target, reach)
 			renderer.shadowMap.needsUpdate = true
+		}
+		looking.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
+		if (light || !looking.equals(looked)) {
+			looked.copy(looking)
+			view.setFromProjectionMatrix(looking)
+			crowd.update(camera, view)
+			city.update(camera, view, light)
 		}
 		renderer.render(scene, camera)
 		placeLabels(width, height)

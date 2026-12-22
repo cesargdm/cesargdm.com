@@ -5,9 +5,12 @@ import {
 	Color,
 	CylinderGeometry,
 	DoubleSide,
+	DynamicDrawUsage,
 	Group,
 	InstancedBufferAttribute,
 	InstancedBufferGeometry,
+	InstancedInterleavedBuffer,
+	InterleavedBufferAttribute,
 	LatheGeometry,
 	Mesh,
 	MeshStandardMaterial,
@@ -18,8 +21,9 @@ import {
 	Vector2,
 	Vector3,
 } from 'three'
-import type { BufferGeometry, Camera } from 'three'
+import type { BufferGeometry, Camera, Frustum } from 'three'
 
+import { breathe } from '@/lib/tenochtitlan/breathe'
 import { random } from '@/lib/tenochtitlan/city'
 import { KIND, SPAN } from '@/lib/tenochtitlan/crowd'
 import type { Walker } from '@/lib/tenochtitlan/crowd'
@@ -29,6 +33,8 @@ import { PAINT } from './kit'
 const CELL = 150
 /** Metres within which people are drawn limb by limb, and at all. */
 const CLOSE = 90
+/** Metres beyond which a person is a few pixels tall. */
+const SPECK = 260
 const FAR = 1300
 const FAR_CANOE = 3200
 
@@ -351,6 +357,15 @@ const PERSON_FAR = new Figure((f) => {
 	f.add(seller, block(1, 0.1, 1.2, 0.85, 0, 0), PAINTED, '#b58a48')
 })
 
+const PERSON_SPECK = new Figure((f) => {
+	f.add(PEOPLE, tube(0.09, 0.09, 1.38, 1.62, 0, 0, 3), PAINTED, '#38241a')
+	f.add(
+		PEOPLE,
+		new CylinderGeometry(0.15, 0.24, 1.38, 4, 1, true).translate(0, 0.69, 0),
+		CLOTH,
+	)
+})
+
 /** A dugout: flat bottom, square raised ends. */
 const hull = (inner: number, sections: number) => {
 	const geometry = new BoxGeometry(5.6, 0.5, 0.95, sections, 1, 1)
@@ -418,6 +433,7 @@ const CANOE_FAR = new Figure((f) => {
 /** Undyed maguey for commoners; the law kept cotton and colour for lords. */
 const DYES = {
 	plain: ['#d8c8a6', '#c8b48e', '#e2d6bb', '#b9a27a', '#cfc0a0'],
+	priest: ['#2b2723'],
 	fine: ['#f7f1e3', '#b8402c', '#2f7f93', '#e2b23f', '#f1e3c8', '#7f3550'],
 	blouse: ['#f1e8d4', '#e3d3b3', '#f6efe0', '#d5bd92'],
 	skirt: ['#a5452d', '#3a5674', '#e0d0ac', '#74462b', '#c28b3b', '#efe5cf'],
@@ -552,7 +568,19 @@ function shadowMaterial(time: { value: number }, sun: { value: Vector3 }) {
 	})
 }
 
-export function createCrowd(
+/** How the numbers of a walker follow one another in a flock's buffer. */
+const FIELDS = [
+	['way', 4],
+	['gait', 4],
+	['rise', 3],
+	['cloth', 3],
+	['trim', 3],
+] as const
+const STRIDE = 17
+
+type Span = { data: Float32Array; from: number; to: number }
+
+export async function createCrowd(
 	walkers: Walker[],
 	time: { value: number },
 	sun: { value: Vector3 },
@@ -563,21 +591,52 @@ export function createCrowd(
 	const root = new Group()
 	const materials = [crowdMaterial(time), shadowMaterial(time, sun)] as const
 	const shade = new PlaneGeometry(1, 1)
-	const closeUps = new Map<number, ReturnType<Figure['attributes']>>()
-	const closeUp = (kind: number) => {
-		let found = closeUps.get(kind)
-		if (!found) {
-			found = (kind & CANOES ? CANOE : PERSON).attributes(kind)
-			closeUps.set(kind, found)
+
+	/** All who are drawn with one figure, in one call. */
+	const flock = (
+		figure: readonly (readonly [string, BufferAttribute])[],
+		material: MeshStandardMaterial | ShaderMaterial,
+		most: number,
+	) => {
+		const geometry = new InstancedBufferGeometry()
+		for (const [name, attribute] of figure)
+			geometry.setAttribute(name, attribute)
+		const buffer = new InstancedInterleavedBuffer(
+			new Float32Array(most * STRIDE),
+			STRIDE,
+		).setUsage(DynamicDrawUsage)
+		let offset = 0
+		for (const [name, size] of FIELDS) {
+			geometry.setAttribute(
+				name,
+				new InterleavedBufferAttribute(buffer, size, offset),
+			)
+			offset += size
 		}
-		return found
-	}
-	const distant = {
-		people: PERSON_FAR.attributes(PEOPLE | seller),
-		canoes: CANOE_FAR.attributes(CANOES),
+		const mesh = new Mesh(geometry, material)
+		mesh.frustumCulled = false
+		mesh.matrixAutoUpdate = false
+		mesh.visible = false
+		root.add(mesh)
+		return {
+			mesh,
+			pack(spans: Span[]) {
+				let at = 0
+				for (const { data, from, to } of spans) {
+					buffer.array.set(data.subarray(from * STRIDE, to * STRIDE), at)
+					at += (to - from) * STRIDE
+				}
+				buffer.clearUpdateRanges()
+				buffer.addUpdateRange(0, at)
+				buffer.needsUpdate = true
+				geometry.instanceCount = at / STRIDE
+				mesh.visible = at > 0
+			},
+		}
 	}
 
 	const cells = new Map<string, Walker[]>()
+	const totals = new Map<number, number>()
 	for (const walker of walkers) {
 		const x = (walker.from[0] + walker.to[0]) / 2
 		const z = (walker.from[1] + walker.to[1]) / 2
@@ -587,94 +646,104 @@ export function createCrowd(
 		const list = cells.get(key)
 		if (list) list.push(walker)
 		else cells.set(key, [walker])
+		totals.set(walker.kind, (totals.get(walker.kind) ?? 0) + 1)
+	}
+	const canoes = [...totals]
+		.filter(([kind]) => kind & CANOES)
+		.reduce((sum, [, count]) => sum + count, 0)
+	const people = walkers.length - canoes
+
+	const shadows = flock(
+		[['position', shade.attributes['position'] as BufferAttribute]],
+		materials[1],
+		walkers.length,
+	)
+	shadows.mesh.geometry.setIndex(shade.index)
+	const closeUps = new Map(
+		[...totals].map(([kind, count]) => {
+			const figure = (kind & CANOES ? CANOE : PERSON).attributes(kind)
+			const bodies = flock(figure, materials[0], count)
+			bodies.mesh.receiveShadow = true
+			return [kind, bodies] as const
+		}),
+	)
+	const distant = {
+		far: flock(PERSON_FAR.attributes(PEOPLE | seller), materials[0], people),
+		speck: flock(PERSON_SPECK.attributes(PEOPLE), materials[0], people),
+		canoe: flock(CANOE_FAR.attributes(CANOES), materials[0], canoes),
 	}
 
-	const views = [...cells].map(([key, list]) => {
-		const group = key.startsWith('canoes') ? 'canoes' : 'people'
+	const group = ([key, list]: [string, Walker[]]) => {
+		const afloat = key.startsWith('canoes')
 		list.sort((a, b) => a.kind - b.kind)
-		const way = new Float32Array(list.length * 4)
-		const gait = new Float32Array(list.length * 4)
-		const rise = new Float32Array(list.length * 3)
-		const cloth = new Float32Array(list.length * 3)
-		const trim = new Float32Array(list.length * 3)
+		const data = new Float32Array(list.length * STRIDE)
 		const middle = new Vector3()
+		const kinds = new Map<number, Span>()
 		for (const [i, { from, to, lift, speed, phase, kind }] of list.entries()) {
-			way.set([...from, ...to], i * 4)
-			gait.set([speed, phase, kind, rand()], i * 4)
-			rise.set(lift, i * 3)
+			const at = i * STRIDE
+			data.set([...from, ...to, speed, phase, kind, rand(), ...lift, 0], at)
 			const worn =
-				kind & woman ? DYES.blouse : kind & noble ? DYES.fine : DYES.plain
+				kind & woman
+					? DYES.blouse
+					: kind & noble
+						? DYES.fine
+						: kind & priest
+							? DYES.priest
+							: DYES.plain
 			const second =
 				kind & woman ? DYES.skirt : kind & CANOES ? DYES.load : DYES.fine
-			pick(worn).toArray(cloth, i * 3)
-			pick(second).toArray(trim, i * 3)
+			pick(worn).toArray(data, at + 11)
+			pick(second).toArray(data, at + 14)
 			middle.x += (from[0] + to[0]) / 2 / list.length
 			middle.z += (from[1] + to[1]) / 2 / list.length
-		}
-		const reach = (group === 'canoes' ? CELL * 3 : CELL) * 1.42 + SPAN / 2
-		const instanced = (
-			figure: readonly (readonly [string, BufferAttribute])[],
-			material: MeshStandardMaterial | ShaderMaterial,
-			from = 0,
-			to = list.length,
-		) => {
-			const geometry = new InstancedBufferGeometry()
-			for (const [name, attribute] of figure)
-				geometry.setAttribute(name, attribute)
-			for (const [name, values, size] of [
-				['way', way, 4],
-				['gait', gait, 4],
-				['rise', rise, 3],
-				['cloth', cloth, 3],
-				['trim', trim, 3],
-			] as const)
-				geometry.setAttribute(
-					name,
-					new InstancedBufferAttribute(
-						values.subarray(from * size, to * size),
-						size,
-					),
-				)
-			geometry.instanceCount = to - from
-			geometry.boundingSphere = new Sphere(middle, reach)
-			const mesh = new Mesh(geometry, material)
-			mesh.visible = false
-			root.add(mesh)
-			return mesh
-		}
-		const shadow = instanced(
-			[['position', shade.attributes['position'] as BufferAttribute]],
-			materials[1],
-		)
-		shadow.geometry.setIndex(shade.index)
-		const close = [shadow]
-		for (let from = 0; from < list.length;) {
-			const { kind } = list[from]!
-			let to = from
-			while (list[to]?.kind === kind) to++
-			const bodies = instanced(closeUp(kind), materials[0], from, to)
-			bodies.receiveShadow = true
-			close.push(bodies)
-			from = to
+			const span = kinds.get(kind)
+			if (span) span.to = i + 1
+			else kinds.set(kind, { data, from: i, to: i + 1 })
 		}
 		return {
-			middle,
-			reach,
-			limit: group === 'canoes' ? FAR_CANOE : FAR,
-			close,
-			far: instanced(distant[group], materials[0]),
+			all: { data, from: 0, to: list.length },
+			kinds,
+			sphere: new Sphere(middle, (afloat ? CELL * 3 : CELL) * 1.42 + SPAN / 2),
+			afloat,
+			level: 'hidden' as 'hidden' | 'close' | keyof typeof distant,
 		}
-	})
+	}
+	const groups: ReturnType<typeof group>[] = []
+	for (const cell of cells) {
+		groups.push(group(cell))
+		await breathe()
+	}
+
+	const levelOf = (afloat: boolean, gap: number) => {
+		if (gap < CLOSE) return 'close'
+		if (afloat) return gap < FAR_CANOE ? 'canoe' : 'hidden'
+		if (gap < SPECK) return 'far'
+		return gap < FAR ? 'speck' : 'hidden'
+	}
 
 	return {
 		root,
 		/** Picks who is drawn, and how finely, for where the camera stands. */
-		update(camera: Camera) {
-			for (const { middle, reach, limit, close, far } of views) {
-				const gap = middle.distanceTo(camera.position) - reach
-				for (const mesh of close) mesh.visible = gap < CLOSE
-				far.visible = gap >= CLOSE && gap < limit
+		update(camera: Camera, view: Frustum) {
+			let changed = false
+			for (const cell of groups) {
+				const { sphere, afloat, level } = cell
+				cell.level = view.intersectsSphere(sphere)
+					? levelOf(
+							afloat,
+							sphere.center.distanceTo(camera.position) - sphere.radius,
+						)
+					: 'hidden'
+				if (cell.level !== level) changed = true
 			}
+			if (!changed) return
+			const at = Map.groupBy(groups, ({ level }) => level)
+			const close = at.get('close') ?? []
+			shadows.pack(close.map(({ all }) => all))
+			for (const [kind, bodies] of closeUps)
+				bodies.pack(close.flatMap(({ kinds }) => kinds.get(kind) ?? []))
+			for (const level of ['far', 'speck', 'canoe'] as const)
+				distant[level].pack((at.get(level) ?? []).map(({ all }) => all))
 		},
 		dispose() {
 			for (const child of root.children) (child as Mesh).geometry.dispose()

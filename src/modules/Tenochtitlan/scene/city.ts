@@ -1,14 +1,7 @@
-import {
-	Color,
-	Group,
-	InstancedMesh,
-	Matrix4,
-	Mesh,
-	Quaternion,
-	Vector3,
-} from 'three'
-import type { Camera, Material, Object3D } from 'three'
+import { Group, Mesh } from 'three'
+import type { Camera, Frustum, Material } from 'three'
 
+import { breathe } from '@/lib/tenochtitlan/breathe'
 import { random } from '@/lib/tenochtitlan/city'
 import { LANDMARKS } from '@/lib/tenochtitlan/data'
 import type {
@@ -24,12 +17,13 @@ import { drawWorks, linesGeometry } from './lines'
 import { Mesher } from './mesher'
 import { GROUND_MODELS, model, TREE, WILLOW } from './models'
 import type { Model } from './models'
+import { createPool } from './pool'
+import type { Item } from './pool'
 
 const CHUNK = 450
 /** Metres from a chunk at which its plainer models take over. */
-const NEAR = { building: 260, ground: 500, foliage: 180 }
+const NEAR = { building: 380, ground: 500, foliage: 180 }
 const DETAIL = 420
-const UP = new Vector3(0, 1, 0)
 
 const TINTS = {
 	house: ['#ffffff', '#fbf1e2', '#f3e2cb', '#ecd3b4', '#f7ecdf', '#e6c9a6'],
@@ -39,24 +33,22 @@ const TINTS = {
 	plain: ['#ffffff'],
 }
 
-type Item = {
-	x: number
-	y: number
-	z: number
-	angle: number
-	w: number
-	h: number
-	d: number
-	tint: string
-	building?: number
+async function drawHouses() {
+	const houses = new Map<string, Model>()
+	for (const [kind, { w, d, variants, plain }] of Object.entries(HOUSE_MODELS))
+		for (const [i, draw] of variants.entries()) {
+			houses.set(`${kind}|${i}`, model(w, d, draw, plain))
+			await breathe()
+		}
+	return houses
 }
 
-const drawHouses = () =>
-	Object.entries(HOUSE_MODELS).flatMap(([kind, { w, d, variants, plain }]) =>
-		variants.map(
-			(draw, i) => [`${kind}|${i}`, model(w, d, draw, plain)] as const,
-		),
-	)
+/** Nothing here moves by itself, so no frame need work out where it is. */
+const settle = (mesh: Mesh) => {
+	mesh.matrixAutoUpdate = false
+	mesh.updateMatrix()
+	mesh.updateMatrixWorld()
+}
 
 const chunkKey = (x: number, z: number) =>
 	`${Math.floor(x / CHUNK)},${Math.floor(z / CHUNK)}`
@@ -68,59 +60,42 @@ function push<K>(map: Map<K, Item[]>, key: K, item: Item) {
 }
 
 /**
- * Draws a `World`: one instanced mesh per model and chunk. A change redraws
- * only the chunk it falls in.
+ * Draws a `World`: one pool per model, and one mesh of odd pieces per chunk. A
+ * change redraws only the chunk it falls in.
  */
-export function createCityView(
+export async function createCityView(
 	world: World,
 	materials: { building: Material; ground: Material; foliage: Material },
 	heightAt: (x: number, z: number) => number,
 ) {
 	const root = new Group()
-	const houses = new Map<string, Model>(drawHouses())
-	const levels = new Map<
-		InstancedMesh,
-		{ plain: InstancedMesh; near: number }
-	>()
-
-	/** Fine and plain meshes on the same instances; `update` shows one. */
-	const instance = (
-		model: Model,
-		items: Item[],
+	const houses = await drawHouses()
+	const poolsOf = <K>(
+		models: Iterable<readonly [K, Model]>,
 		material: Material,
 		near: number,
-	) => {
-		const mesh = new InstancedMesh(model.geometry, material, items.length)
-		const matrix = new Matrix4()
-		const position = new Vector3()
-		const turn = new Quaternion()
-		const scale = new Vector3()
-		const color = new Color()
-		for (const [i, item] of items.entries()) {
-			mesh.setMatrixAt(
-				i,
-				matrix.compose(
-					position.set(item.x, item.y, item.z),
-					turn.setFromAxisAngle(UP, item.angle),
-					scale.set(item.w / model.w, item.h, item.d / model.d),
-				),
-			)
-			mesh.setColorAt(i, color.set(item.tint))
-		}
-		mesh.receiveShadow = true
-		mesh.castShadow = true
-		const plain = new InstancedMesh(model.plain, material, 0)
-		plain.count = items.length
-		plain.instanceMatrix = mesh.instanceMatrix
-		plain.instanceColor = mesh.instanceColor
-		plain.receiveShadow = true
-		plain.castShadow = true
-		plain.visible = false
-		mesh.computeBoundingSphere()
-		plain.boundingSphere = mesh.boundingSphere
-		levels.set(mesh, { plain, near })
-		return [mesh, plain] as const
-	}
+	) =>
+		new Map(
+			[...models].map(([key, item]) => {
+				const pool = createPool(item, material, near)
+				root.add(...pool.meshes)
+				return [key, pool] as const
+			}),
+		)
+	const housePools = poolsOf(houses, materials.building, NEAR.building)
+	const groundPools = poolsOf(
+		Object.entries(GROUND_MODELS) as [GroundKind, Model][],
+		materials.ground,
+		NEAR.ground,
+	)
+	const treePools = poolsOf(
+		[TREE, WILLOW].map((tree) => [tree, tree] as const),
+		materials.foliage,
+		NEAR.foliage,
+	)
+	const pools = [housePools, groundPools, treePools].flatMap((map) => [
+		...map.values(),
+	])
 
 	const pick = (list: string[], rand: () => number) =>
 		list[Math.floor(rand() * list.length)]!
@@ -177,28 +152,18 @@ export function createCityView(
 	}
 
 	const chunks = new Map<string, Group>()
-	const erase = (group: Group, meshes: Object3D[]) => {
-		for (const child of meshes) {
-			if (child instanceof InstancedMesh) {
-				levels.delete(child)
-				child.dispose()
-			} else if (child instanceof Mesh) child.geometry.dispose()
-			group.remove(child)
-		}
-	}
 	const drawChunk = (key: string, { ground, buildings }: Chunk) => {
 		const group = chunks.get(key) ?? new Group()
-		erase(group, [...group.children])
+		for (const mesh of [...group.children] as Mesh[]) {
+			mesh.geometry.dispose()
+			group.remove(mesh)
+		}
 		chunks.set(key, group)
 		root.add(group)
 
 		const land = groundIn(ground)
-		for (const [kind, items] of land.ground)
-			group.add(
-				...instance(GROUND_MODELS[kind], items, materials.ground, NEAR.ground),
-			)
-		for (const [tree, items] of land.trees)
-			group.add(...instance(tree, items, materials.foliage, NEAR.foliage))
+		for (const [kind, pool] of groundPools) pool.set(key, land.ground.get(kind))
+		for (const [tree, pool] of treePools) pool.set(key, land.trees.get(tree))
 
 		const mesher = new Mesher()
 		drawWorks(mesher, world, ground)
@@ -212,11 +177,12 @@ export function createCityView(
 			mesh.receiveShadow = true
 			geometry.computeBoundingSphere()
 			mesh.userData['detail'] = detail
+			settle(mesh)
 			group.add(mesh)
 		}
-		drawBuildings(group, buildings)
+		drawBuildings(key, buildings)
 	}
-	const drawBuildings = (group: Group, buildings: Building[]) => {
+	const drawBuildings = (key: string, buildings: Building[]) => {
 		const byKind = new Map<string, Item[]>()
 		for (const building of buildings) {
 			if (building.kind === 'landmark') continue
@@ -233,17 +199,7 @@ export function createCityView(
 				building: building.id,
 			})
 		}
-		for (const [kind, items] of byKind) {
-			const pair = instance(
-				houses.get(kind)!,
-				items,
-				materials.building,
-				NEAR.building,
-			)
-			const ids = items.map((item) => item.building)
-			for (const mesh of pair) mesh.userData['buildings'] = ids
-			group.add(...pair)
-		}
+		for (const [kind, pool] of housePools) pool.set(key, byKind.get(kind))
 	}
 	const chunksOf = (only?: Set<string>) => {
 		const found = new Map<string, Chunk>()
@@ -303,8 +259,10 @@ export function createCityView(
 			landmarks.set(building.id, shown)
 		}
 		const { size = 1, built = 1 } = building
-		for (const mesh of [shown.body, shown.detail])
+		for (const mesh of [shown.body, shown.detail]) {
 			mesh.scale.set(size, size * Math.max(0.04, built), size)
+			settle(mesh)
+		}
 	}
 
 	let lines: Mesh | undefined
@@ -316,11 +274,19 @@ export function createCityView(
 		lines = new Mesh(linesGeometry(world.features), materials.building)
 		lines.castShadow = true
 		lines.receiveShadow = true
+		settle(lines)
 		root.add(lines)
 	}
 
-	for (const [key, chunk] of chunksOf()) drawChunk(key, chunk)
-	for (const building of world.buildings.values()) drawLandmark(building)
+	for (const [key, chunk] of chunksOf()) {
+		drawChunk(key, chunk)
+		await breathe()
+	}
+	for (const building of world.buildings.values()) {
+		if (!building.landmark) continue
+		drawLandmark(building)
+		await breathe()
+	}
 	drawLines()
 
 	const dirty = new Set<string>()
@@ -349,19 +315,16 @@ export function createCityView(
 		modelOf: (kind: string) => houses.get(`${kind}|0`)!,
 		pickable: () => [
 			...[...landmarks.values()].map(({ body }) => body),
-			...[...chunks.values()].flatMap((group) =>
-				group.children.filter(
-					(mesh) => mesh.visible && mesh.userData['buildings'],
-				),
+			...[...housePools.values()].flatMap(({ meshes }) =>
+				meshes.filter((mesh) => mesh.count),
 			),
 		],
-		/** Swaps far chunks to plainer models. */
-		update(camera: Camera) {
-			for (const [mesh, { plain, near }] of levels) {
-				const { center, radius } = mesh.boundingSphere!
-				mesh.visible = center.distanceTo(camera.position) - radius < near
-				plain.visible = !mesh.visible
-			}
+		/**
+		 * Picks what is drawn, and how finely. `light` is what the shadow map
+		 * covers, when it is about to be drawn.
+		 */
+		update(camera: Camera, view: Frustum, light?: Frustum) {
+			for (const pool of pools) pool.update(camera.position, view, light)
 			for (const { detail, reach } of landmarks.values())
 				detail.visible =
 					detail.position.distanceTo(camera.position) - reach < DETAIL
@@ -381,14 +344,8 @@ export function createCityView(
 			if (dirty.size)
 				for (const [key, chunk] of chunksOf(dirty)) drawChunk(key, chunk)
 			if (growing.size)
-				for (const [key, { buildings }] of chunksOf(growing)) {
-					const group = chunks.get(key)!
-					erase(
-						group,
-						group.children.filter((mesh) => mesh.userData['buildings']),
-					)
-					drawBuildings(group, buildings)
-				}
+				for (const [key, { buildings }] of chunksOf(growing))
+					drawBuildings(key, buildings)
 			growing.clear()
 			for (const building of dirtyLandmarks) drawLandmark(building)
 			if (dirtyLines) drawLines()
@@ -399,9 +356,9 @@ export function createCityView(
 		},
 		dispose() {
 			stop()
+			for (const pool of pools) pool.dispose()
 			root.traverse((object) => {
-				if (object instanceof InstancedMesh) object.dispose()
-				else if (object instanceof Mesh) object.geometry.dispose()
+				if (object instanceof Mesh) object.geometry.dispose()
 			})
 		},
 	}
