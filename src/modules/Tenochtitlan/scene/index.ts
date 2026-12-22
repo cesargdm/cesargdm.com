@@ -331,6 +331,7 @@ export async function createScene(
 
 	const point = new Vector3()
 	const placeLabels = (width: number, height: number) => {
+		camera.updateMatrixWorld()
 		const taken: { x: number; y: number; w: number }[] = []
 		for (const { element, x, y, z, major } of options.labels) {
 			point.set(x, y, z)
