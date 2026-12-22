@@ -1,5 +1,6 @@
 import type { APIRoute } from 'astro'
 
+import { parseAppTarget } from '@/lib/app-target'
 import {
 	cacheControl,
 	cached,
@@ -10,7 +11,6 @@ import { logIntegrationFailure } from '@/lib/log'
 import {
 	appStoreUrl,
 	parseAppStorePage,
-	parseAppTarget,
 	parsePlayStorePage,
 	playStoreUrl,
 } from '@/lib/store-listing'

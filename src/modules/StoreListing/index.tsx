@@ -9,9 +9,9 @@ import {
 import type { SubmitEvent } from 'react'
 
 import TextInput from '@/components/TextInput'
+import { parseAppTarget } from '@/lib/app-target'
 import type { Locale } from '@/lib/i18n'
 import { readJson } from '@/lib/json'
-import { parseAppTarget } from '@/lib/store-listing'
 import type { StoreListing as Listing } from '@/lib/store-listing'
 import type { StoreListingCopy } from '@/lib/store-listing-copy'
 
@@ -68,6 +68,7 @@ export default function StoreListing({
 	const [country, setCountry] = useState(initial.country)
 	const [language, setLanguage] = useState(initial.language)
 	const request = useRef<AbortController>(undefined)
+	const submittedApp = useRef<string>(undefined)
 	const [status, setStatus] = useState<Status>('idle')
 	const [listing, setListing] = useState<Listing>()
 
@@ -92,12 +93,13 @@ export default function StoreListing({
 		nextCountry: string,
 		nextLanguage: string,
 	) {
+		request.current?.abort()
 		if (!parseAppTarget(input)) {
 			setStatus('invalid')
 			return
 		}
 
-		request.current?.abort()
+		submittedApp.current = input
 		const controller = new AbortController()
 		request.current = controller
 		setStatus('loading')
@@ -145,12 +147,13 @@ export default function StoreListing({
 		const nextLanguage = defaultLanguage(next)
 		setCountry(next)
 		setLanguage(nextLanguage)
-		if (listing) void load(app, next, nextLanguage)
+		if (submittedApp.current)
+			void load(submittedApp.current, next, nextLanguage)
 	}
 
 	function changeLanguage(next: string) {
 		setLanguage(next)
-		if (listing) void load(app, country, next)
+		if (submittedApp.current) void load(submittedApp.current, country, next)
 	}
 
 	const message =

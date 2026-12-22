@@ -133,11 +133,8 @@ export default function PlayStorePage({
 						</div>
 					</div>
 
-					{listing.reviews.map((review) => (
-						<article
-							className={s.review}
-							key={`${review.author}${review.date}`}
-						>
+					{listing.reviews.map((review, index) => (
+						<div className={s.review} key={index}>
 							<div className={s.reviewAuthor}>
 								{review.avatar && (
 									<img
@@ -157,7 +154,7 @@ export default function PlayStorePage({
 							{review.helpful && (
 								<span className={s.helpful}>{review.helpful}</span>
 							)}
-						</article>
+						</div>
 					))}
 				</section>
 			)}

@@ -159,11 +159,8 @@ export default function AppStorePage({
 					</div>
 					{listing.reviews.length > 0 && (
 						<div className={s.reviews}>
-							{listing.reviews.map((review) => (
-								<article
-									className={s.review}
-									key={`${review.author}${review.date}`}
-								>
+							{listing.reviews.map((review, index) => (
+								<div className={s.review} key={index}>
 									<strong className={s.reviewTitle}>{review.title}</strong>
 									<div className={s.reviewMeta}>
 										<Stars value={review.rating} className={s.reviewStars} />
@@ -173,7 +170,7 @@ export default function AppStorePage({
 										</span>
 									</div>
 									<p className={s.reviewBody}>{review.body}</p>
-								</article>
+								</div>
 							))}
 						</div>
 					)}

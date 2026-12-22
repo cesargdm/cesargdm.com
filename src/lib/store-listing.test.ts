@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 
-import { parseAppTarget } from './store-listing'
+import { parseAppTarget } from './app-target'
+import { parsePlayStorePage } from './store-listing'
 
 describe('parseAppTarget', () => {
 	test.each([
@@ -35,4 +36,15 @@ describe('parseAppTarget', () => {
 	])('rejects %p', (input) => {
 		expect(parseAppTarget(input)).toBeUndefined()
 	})
+})
+
+test('Play screenshots keep their orientation: the page stores [height, width]', () => {
+	const app: unknown[] = []
+	app[0] = ['WhatsApp']
+	app[78] = [[[null, null, [1920, 1080], [null, null, 'https://img/shot']]]]
+	const html = `<script>AF_initDataCallback({key: 'ds:5', hash: '1', data:${JSON.stringify([null, [null, null, app]])}, sideChannel: {}});</script>`
+
+	expect(parsePlayStorePage(html, '', 'en').screenshots).toEqual([
+		{ url: 'https://img/shot=h720-rw', width: 1080, height: 1920 },
+	])
 })
