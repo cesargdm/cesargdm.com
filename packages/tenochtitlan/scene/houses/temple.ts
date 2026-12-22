@@ -1,15 +1,14 @@
 import {
 	CylinderGeometry,
 	IcosahedronGeometry,
-	LatheGeometry,
 	SphereGeometry,
 	TorusGeometry,
-	Vector2,
 } from 'three'
 
 import { PAINT } from '../kit'
 import type { HouseModel } from '../kit'
 import type { Mesher } from '../mesher'
+import { brazier, pot } from '../pottery'
 
 const RED = '#96382a'
 const BLUE = '#3f7f93'
@@ -27,12 +26,6 @@ const TIER = 1.5
 const TOP = FLOOR + TIER * 3
 
 type XZ = readonly [x: number, z: number]
-
-const turned = (profile: [number, number][], sides: number) =>
-	new LatheGeometry(
-		profile.map(([r, y]) => new Vector2(r, y)),
-		sides,
-	)
 
 /** Walled, paved court with its gate to the west. */
 function court(m: Mesher, merlon: string) {
@@ -131,26 +124,6 @@ function stair(m: Mesher, edge: number, rail: string, cap: string) {
 	}
 }
 
-/** Hourglass brazier with its fire. */
-function brazier(m: Mesher, x: number, y: number, z: number, color = WHITE) {
-	m.add(
-		turned(
-			[
-				[0.36, 0],
-				[0.2, 0.42],
-				[0.24, 0.55],
-				[0.46, 0.95],
-				[0.34, 0.95],
-			],
-			8,
-		),
-		[x, y, z],
-		color,
-	)
-	m.round([x, y + 0.82, z], 0.38, 0.36, 0.06, BLACK, { sides: 8 })
-	m.round([x, y + 0.88, z], 0.22, 0, 0.5, '#d9762c', { sides: 5 })
-}
-
 /** Pole with a feather tuft and hanging paper. */
 function banner(m: Mesher, x: number, z: number, h: number, paper: string) {
 	m.made('timber', () =>
@@ -180,36 +153,6 @@ function tree(m: Mesher, x: number, z: number) {
 				scale: [1, 0.8, 1],
 			})
 	})
-}
-
-/** Flat-roofed house of the priests: a real doorway north onto the court. */
-function priests(m: Mesher, paint: string) {
-	const back = 9.35
-	const front = 7
-	const mid = (back + front) / 2
-	m.box([-3, FLOOR, mid], [5.9, 0.2, back - front - 0.1], PAINT.stone)
-	m.box([-3, FLOOR, back - 0.2], [6, 2.5, 0.4], WHITE)
-	for (const x of [-5.8, -0.2])
-		m.box([x, FLOOR, mid - 0.2], [0.4, 2.5, back - front - 0.4], WHITE)
-	m.box([-5.05, FLOOR, front + 0.2], [1.1, 2.5, 0.4], WHITE)
-	m.box([-1.85, FLOOR, front + 0.2], [2.9, 2.5, 0.4], WHITE)
-	m.box([-3, FLOOR + 0.2, back - 0.42], [5.2, 2.2, 0.04], DARK)
-	m.made('timber', () => {
-		m.box([-3.9, FLOOR + 1.95, front + 0.18], [1.5, 0.22, 0.48], PAINT.timber)
-		for (let i = 0; i < 6; i++)
-			m.box(
-				[-5.5 + i, FLOOR + 2.2, front - 0.05],
-				[0.18, 0.18, 0.5],
-				PAINT.timber,
-			)
-	})
-	m.box([-3, FLOOR + 2.5, mid], [6.2, 0.22, back - front + 0.1], paint, {
-		top: PAINT.roof,
-	})
-	for (const z of [front + 0.1, back - 0.15])
-		m.box([-3, FLOOR + 2.72, z], [6.2, 0.28, 0.25], WHITE)
-	for (const x of [-5.95, -0.05])
-		m.box([x, FLOOR + 2.72, mid], [0.25, 0.28, back - front - 0.45], WHITE)
 }
 
 /** Square sanctuary: open doorway west, painted walls, tall sloping crest. */
@@ -281,8 +224,8 @@ function huitzilopochtli(m: Mesher) {
 	m.made('stone', () =>
 		m.frustum([0.3, TOP, 0], [0.55, 0.8], [0.3, 0.55], 0.6, '#6f685e'),
 	)
-	for (const z of [-3.2, 3.2]) brazier(m, 0, TOP, z)
-	for (const z of [-3, 3]) brazier(m, -7.2, FLOOR, z * 1.6)
+	for (const z of [-3.2, 3.2]) brazier(m, [0, TOP, z], 1, { sides: 8 })
+	for (const z of [-3, 3]) brazier(m, [-7.2, FLOOR, z * 1.6], 1, { sides: 8 })
 	for (const z of [-3.6, 3.6]) banner(m, 7, z, TOP + 4.5, RED)
 	// A small skull rack in the north yard.
 	m.made('timber', () => {
@@ -295,7 +238,6 @@ function huitzilopochtli(m: Mesher) {
 		}
 	})
 	m.box([5, 0, -8], [4.6, 0.35, 0.9], PAINT.stone)
-	priests(m, RED)
 	tree(m, -7.6, -7.6)
 }
 
@@ -333,32 +275,7 @@ function tlaloc(m: Mesher) {
 			},
 		)
 	// Rain-god jars at the foot of the stair.
-	for (const z of [-3.2, 3.2]) {
-		const x = -5
-		m.add(
-			turned(
-				[
-					[0.34, 0],
-					[0.62, 0.45],
-					[0.55, 0.9],
-					[0.32, 1.1],
-					[0.46, 1.38],
-					[0.34, 1.38],
-				],
-				9,
-			),
-			[x, FLOOR, z],
-			BLUE,
-		)
-		for (const side of [-0.22, 0.22])
-			m.add(
-				new TorusGeometry(0.15, 0.05, 3, 8),
-				[x - 0.57, FLOOR + 0.82, z + side],
-				WHITE,
-				{ turn: [0, Math.PI / 2, 0] },
-			)
-		m.box([x - 0.6, FLOOR + 0.48, z], [0.1, 0.14, 0.5], WHITE)
-	}
+	for (const z of [-3.2, 3.2]) pot(m, 'tlaloc', [-5, FLOOR, z], { h: 1.38 })
 	// Reclining offering figure on the landing.
 	m.made('stone', () => {
 		const stone = '#8c8272'
@@ -369,9 +286,9 @@ function tlaloc(m: Mesher) {
 		m.box([0.5, TOP + 0.16, -0.7], [0.4, 0.5, 0.3], stone)
 		m.round([0.45, TOP + 0.44, 0.1], 0.2, 0.24, 0.12, RED, { sides: 8 })
 	})
-	for (const z of [-3.2, 3.2]) brazier(m, 0, TOP, z, BLUE)
+	for (const z of [-3.2, 3.2])
+		brazier(m, [0, TOP, z], 1, { sides: 8, color: BLUE })
 	for (const z of [-4.8, 4.8]) banner(m, -8.3, z, 5, BLUE)
-	priests(m, BLUE)
 	tree(m, 6.8, -7.8)
 	tree(m, -7.6, -7.6)
 }
@@ -452,11 +369,10 @@ function ehecatl(m: Mesher) {
 	m.round([cx, y + h + 3.95, 0], 0.34, 0.2, 0.45, RED, { sides: 8 })
 	m.round([cx, y + h + 4.4, 0], 0.2, 0, 0.7, BONE, { sides: 6 })
 
-	for (const z of [-2.9, 2.9]) brazier(m, -0.3, TOP, z)
-	for (const z of [-4.6, 4.6]) brazier(m, -6.8, FLOOR, z)
+	for (const z of [-2.9, 2.9]) brazier(m, [-0.3, TOP, z], 1, { sides: 8 })
+	for (const z of [-4.6, 4.6]) brazier(m, [-6.8, FLOOR, z], 1, { sides: 8 })
 	banner(m, -7.4, 7.8, 5.5, BLACK)
 	banner(m, -8.3, -4.8, 5, RED)
-	priests(m, BLACK)
 	tree(m, -7.6, -7.6)
 }
 

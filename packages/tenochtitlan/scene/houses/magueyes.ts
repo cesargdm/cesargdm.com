@@ -6,6 +6,8 @@ import type { HouseModel } from '../kit'
 import type { Mesher } from '../mesher'
 import { limb } from '../models'
 
+import { ware } from './wares'
+
 type Spot = readonly [x: number, z: number]
 
 const C = {
@@ -74,14 +76,6 @@ function scraping(m: Mesher, x: number, z: number, angle: number) {
 				limb(m, [s * 0.35, 0, 0.3], [0, 0.95, 0.1], 0.05, 0.05, PAINT.timber)
 		})
 		m.box([0, 0.5, -0.5], [0.16, 0.06, 0.8], C.leaves[1]!)
-		for (const s of [-0.11, 0.11])
-			m.box([s, 0, 0.62], [0.12, 0.6, 0.14], C.skin)
-		m.box([0, 0.55, 0.6], [0.36, 0.2, 0.24], C.cloth)
-		m.frustum([0, 0.72, 0.52], [0.32, 0.24], [0.42, 0.26], 0.5, C.skin)
-		m.box([0, 1.24, 0.38], [0.22, 0.24, 0.22], C.skin)
-		m.box([0, 1.41, 0.4], [0.25, 0.11, 0.25], PAINT.black)
-		for (const s of [-0.22, 0.22])
-			m.box([s, 0.92, 0.2], [0.09, 0.1, 0.5], C.skin)
 	})
 }
 
@@ -102,12 +96,6 @@ function hanks(m: Mesher, x: number, z: number, angle: number) {
 				C.fibre,
 			)
 	})
-}
-
-/** A jar of aguamiel. */
-function jar(m: Mesher, x: number, z: number) {
-	m.round([x, 0, z], 0.16, 0.3, 0.28, C.clay, { sides: 9 })
-	m.round([x, 0.28, z], 0.3, 0.17, 0.24, C.clay, { sides: 9, top: C.honey })
 }
 
 const yard = (m: Mesher) =>
@@ -136,7 +124,8 @@ export const magueyes: HouseModel = {
 			rows(m, 3, [3, 3])
 			scraping(m, 2.2, 2.4, 0.6)
 			hanks(m, 3.4, 4.9, 0)
-			for (const x of [4.4, 5.1]) jar(m, x, 2.6)
+			for (const x of [4.4, 5.1])
+				ware(m, 'cantaro', [x, 0, 2.6], { fill: C.honey })
 		},
 		(m) => {
 			yard(m)
@@ -144,7 +133,8 @@ export const magueyes: HouseModel = {
 			quiote(m, [4.4, -4.4])
 			scraping(m, -2.6, 2.2, -0.5)
 			hanks(m, -4.9, 3, Math.PI / 2)
-			for (const z of [4.6, 5.2]) jar(m, -2.4, z)
+			for (const z of [4.6, 5.2])
+				ware(m, 'cantaro', [-2.4, 0, z], { fill: C.honey })
 		},
 	],
 	plain(m) {

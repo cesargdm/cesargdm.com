@@ -1,9 +1,8 @@
-import { LatheGeometry, Vector2 } from 'three'
-
 import { random } from '../../city'
 import { PAINT } from '../kit'
 import type { LandmarkModel } from '../kit'
 import type { Mesher } from '../mesher'
+import { brazier } from '../pottery'
 
 type Point = [number, number, number]
 type Facing = readonly [x: number, z: number]
@@ -233,32 +232,13 @@ function tower(m: Mesher, z: number, seed: number) {
 		}
 }
 
-function brazier(m: Mesher, x: number, z: number) {
-	const lathe = new LatheGeometry(
-		[
-			[0, 0],
-			[0.34, 0],
-			[0.2, 0.34],
-			[0.24, 0.55],
-			[0.46, 0.95],
-			[0.4, 0.95],
-			[0, 0.82],
-		].map(([r, y]) => new Vector2(r, y)),
-		10,
-	)
-	m.add(lathe, [x, FLOOR, z], PLASTER)
-	lathe.dispose()
-	m.round([x, FLOOR + 0.6, z], 0.33, 0.38, 0.09, RED, { sides: 10 })
-	m.round([x, FLOOR + 0.84, z], 0.34, 0.18, 0.08, SOCKET, { sides: 10 })
-}
-
 export const tzompantli: LandmarkModel = {
 	draw(m, { w, d }) {
 		platform(m, w, d)
 		rack(m)
 		tower(m, -TOWER.z, 7)
 		tower(m, TOWER.z, 13)
-		for (const z of [-9, 9]) brazier(m, 4.8, z)
+		for (const z of [-9, 9]) brazier(m, [4.8, FLOOR, z], 0.95)
 	},
 	zones: [
 		// Temple servants tending the rack; not a place open to passers-by.

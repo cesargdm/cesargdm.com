@@ -1,5 +1,5 @@
 import {
-	ACESFilmicToneMapping,
+	AgXToneMapping,
 	BasicShadowMap,
 	BoxGeometry,
 	ConeGeometry,
@@ -33,11 +33,13 @@ import type { Building } from '../world'
 
 import { createCityView } from './city'
 import { createCrowd, createPeople } from './crowd'
+import { SMALL } from './device'
 import { createEnvironment, createWater } from './environment'
+import { createFilm } from './film'
 import { heightSampler, terrainMesh } from './ground'
 import { HOUSE_MODELS } from './houses'
 import { LANDMARK_MODELS } from './landmarks'
-import { createMatte, createSurfaces } from './materials'
+import { createLeaves, createMatte, createSurfaces } from './materials'
 import { createResolution } from './resolution'
 
 export type Label = {
@@ -57,6 +59,8 @@ export type Assets = {
 	far: Float32Array
 	/** RGBA pixels of the layers of `surfaces.webp`, one after another. */
 	surfaces: Uint8Array
+	leaves: ImageBitmap
+	clouds: ImageBitmap
 }
 
 export type TenochtitlanScene = Awaited<ReturnType<typeof createScene>>
@@ -72,7 +76,9 @@ const RANGE = 14_000
 /** Seconds between redraws of the people of a growing city. */
 const CROWD_REST = 12
 /** Seconds between redraws of the shadows while the camera moves. */
-const SHADOW_REST = 0.08
+const SHADOW_REST = SMALL ? 0.2 : 0.08
+/** The most pixels worth drawing. */
+const PIXELS = SMALL ? 1_300_000 : 5_000_000
 /** Metres round the view within which citizens are followed one by one. */
 const LIVING = 170
 /** Height of the camera above which they are too small to tell apart. */
@@ -109,6 +115,8 @@ export async function createScene(
 		hardShadows?: boolean
 		debug?: boolean
 		assets: Assets
+		/** Runs `carver.worker.ts`; without it sculptures are carved between frames. */
+		carver?: Worker
 	},
 ) {
 	const { near: nearHeights, far: farHeights } = options.assets
@@ -117,32 +125,39 @@ export async function createScene(
 
 	const renderer = new WebGLRenderer({
 		canvas,
-		antialias: true,
 		powerPreference: 'high-performance',
 	})
-	const sharpest = Math.min(devicePixelRatio, 2)
+	const sharpest = Math.min(
+		devicePixelRatio,
+		2,
+		Math.sqrt(PIXELS / (canvas.clientWidth * canvas.clientHeight || 1)),
+	)
 	renderer.setPixelRatio(sharpest)
 	const resolution = createResolution(sharpest)
 	// Asking whether a shader failed makes the page wait for the graphics card.
 	renderer.debug.checkShaderErrors = options.debug ?? false
-	renderer.toneMapping = ACESFilmicToneMapping
-	renderer.toneMappingExposure = 0.85
+	renderer.toneMapping = AgXToneMapping
+	renderer.toneMappingExposure = 1.15
 	renderer.shadowMap.enabled = true
 	if (options.hardShadows) renderer.shadowMap.type = BasicShadowMap
 	renderer.shadowMap.autoUpdate = false
 
+	const film = createFilm(renderer)
 	const scene = new Scene()
 	let shadowStale = true
 	const camera = new PerspectiveCamera(42, 1, 1, 180_000)
-	const environment = createEnvironment(renderer, scene)
+	const environment = createEnvironment(renderer, scene, options.assets.clouds)
 	environment.setHour(options.hour)
 
 	const time = environment.sky.uniforms['uTime'] as { value: number }
-	const water = createWater(time, matchMedia('(pointer: fine)').matches)
+	const water = createWater(time)
 	const materials = {
 		building: createMatte(surfaces, 0.3),
 		ground: createMatte(surfaces, 0.45),
-		foliage: createMatte(surfaces, 0.5, 'plant'),
+		foliage: createMatte(surfaces, 0.5, undefined, {
+			leaves: createLeaves(options.assets.leaves),
+			time,
+		}),
 		terrain: createMatte(surfaces, 0.45, 'plant'),
 	}
 	scene.add(
@@ -150,7 +165,7 @@ export async function createScene(
 		terrainMesh(TERRAIN.near, nearHeights, materials.terrain),
 		terrainMesh(TERRAIN.far, farHeights, materials.terrain, TERRAIN.near),
 	)
-	const city = await createCityView(world, materials, heightAt)
+	const city = await createCityView(world, materials, heightAt, options.carver)
 	scene.add(city.root)
 	const sun = environment.sky.uniforms['uSun'] as { value: Vector3 }
 	const zones = Object.fromEntries(
@@ -195,7 +210,7 @@ export async function createScene(
 	const controls = new MapControls(camera, canvas)
 	controls.enableDamping = !options.still
 	controls.dampingFactor = 0.08
-	controls.minDistance = 25
+	controls.minDistance = 12
 	controls.maxDistance = 18_000
 	controls.maxPolarAngle = MathUtils.degToRad(87.5)
 	controls.zoomToCursor = true
@@ -303,7 +318,7 @@ export async function createScene(
 			chest.set(person.x, person.y + 0.9, person.z)
 			const away = chest.distanceTo(eye)
 			if (away > farthest) continue
-			const gap = ray.distanceToPoint(chest) / Math.max(0.9, away * 0.018)
+			const gap = ray.distanceToPoint(chest) / Math.max(0.9, away * 0.03)
 			if (gap < least) {
 				least = gap
 				best = person
@@ -438,7 +453,8 @@ export async function createScene(
 				sx < width - w / 2 &&
 				Math.abs(point.y) < 1 &&
 				sy > options.headroom + 28 &&
-				distance < (major ? Math.max(1_600, camera.position.y * 40) : 1_600) &&
+				distance < (major ? Math.max(1_600, camera.position.y * 40) : 450) &&
+				taken.length < 6 &&
 				taken.every(
 					(other) =>
 						Math.abs(other.x - sx) > (other.w + w) / 2 + 6 ||
@@ -470,6 +486,8 @@ export async function createScene(
 	const looking = new Matrix4()
 	const looked = new Matrix4()
 	environment.aimSun(controls.target, 1.5 ** 18)
+	// What is drawn to the screen itself needs other shaders.
+	renderer.setRenderTarget(film.picture)
 	await renderer.compileAsync(scene, camera)
 	let last = performance.now()
 	renderer.setAnimationLoop((now) => {
@@ -499,7 +517,7 @@ export async function createScene(
 		if (camera.position.y < floor) camera.position.y = floor
 
 		const altitude = camera.position.y - floor + 3
-		const near = MathUtils.clamp(altitude * 0.1, 0.5, 50)
+		const near = MathUtils.clamp(altitude * 0.1, 0.8, 50)
 		if (Math.abs(near - camera.near) > camera.near * 0.05) {
 			camera.near = near
 			camera.updateProjectionMatrix()
@@ -556,7 +574,7 @@ export async function createScene(
 		environment.dome.position.copy(camera.position)
 		camera.updateMatrixWorld()
 
-		if (city.refresh()) shadowStale = true
+		if (city.refresh(camera.position)) shadowStale = true
 		const distance = camera.position.distanceTo(controls.target)
 		shadowRest -= seconds
 		let lamp: Frustum | undefined
@@ -581,7 +599,12 @@ export async function createScene(
 			crowd.update(camera, view)
 			city.update(camera, view, lamp)
 		}
-		renderer.render(scene, camera)
+		water.reflect(renderer, scene, camera, [
+			crowd.root,
+			people.root,
+			...city.foliage,
+		])
+		film.render(scene, camera, sun.value)
 		placeLabels(width, height)
 	})
 
@@ -599,6 +622,9 @@ export async function createScene(
 		setHour(hour: number) {
 			life.setHour(hour)
 			light(hour)
+		},
+		setYear(year: number) {
+			life.setYear(year)
 		},
 		/** How fast people live; at nought everyone stands still. */
 		setPace(next: number) {
@@ -620,6 +646,7 @@ export async function createScene(
 			controls.dispose()
 			stopCrowd()
 			city.dispose()
+			film.dispose()
 			environment.dispose()
 			scene.traverse((object) => {
 				if (object instanceof Mesh) object.geometry.dispose()

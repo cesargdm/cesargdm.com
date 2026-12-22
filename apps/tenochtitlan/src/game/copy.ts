@@ -37,6 +37,7 @@ export type Step =
 	| 'faith'
 	| 'water'
 	| 'market'
+	| 'meet'
 	| 'land'
 	| 'temple'
 
@@ -60,7 +61,8 @@ type GameCopy = {
 	difficulties: Record<Difficulty, string>
 	refusals: Record<Refusal, string>
 	uses: Record<Use, { name: string; about: string }>
-	techs: Record<Tech, { name: string; about: string }>
+	/** `note` tells what the record says of an invention. */
+	techs: Record<Tech, { name: string; about: string; note?: string }>
 	units: Record<Unit, string>
 	skills: Record<UnitRule['skill'], { name: string; about: string }>
 	ranks: string[]
@@ -139,6 +141,9 @@ type GameCopy = {
 		| 'study'
 		| 'studying'
 		| 'learned'
+		| 'requires'
+		| 'inventions'
+		| 'knowledge'
 		| 'points'
 		| 'tradeHint'
 		| 'buy'
@@ -162,6 +167,7 @@ type GameCopy = {
 		| 'noSquads'
 		| 'selectAll'
 		| 'disband'
+		| 'rise'
 		| 'away'
 		| 'morale'
 		| 'orderHint'
@@ -353,12 +359,14 @@ export const GAME_COPY: Record<Locale, GameCopy> = {
 			chapter: 'Opens in a later reign',
 			tech: 'Needs more knowledge first',
 			works: 'Needs another building first',
+			province: 'Needs a province you do not hold',
 			tlatelolco: 'Belongs to Tlatelolco',
 			room: 'No room for another squad',
 			people: 'Not enough people',
 			done: 'Done',
 			wait: 'Already under way',
 			prestige: 'Needs more prestige',
+			calm: 'No unrest',
 		},
 		uses: {
 			lots: { name: 'House lots', about: 'The most room to build' },
@@ -368,28 +376,88 @@ export const GAME_COPY: Record<Locale, GameCopy> = {
 			},
 		},
 		techs: {
-			seedbeds: { name: 'Seedbeds', about: 'Farms yield 30% more' },
 			nets: { name: 'Fine nets', about: 'Fishing and salt yield 30% more' },
-			piles: { name: 'Pile foundations', about: 'New land costs 25% less' },
 			kilns: { name: 'Better kilns', about: 'Potters make 40% more' },
 			calendar: { name: 'Count of days', about: 'Temples win 25% more favour' },
 			slings: { name: 'Spear and shield', about: 'Opens spearmen' },
 			stewards: { name: 'Stewards', about: 'Ward tribute brings 20% more' },
-			porters: { name: 'Porters’ relays', about: 'Routes carry 50% more' },
-			hydraulics: { name: 'Water works', about: 'Opens the dike and aqueduct' },
 			armour: {
 				name: 'Quilted armour',
 				about: 'Squads last longer; opens eagle and jaguar warriors',
 			},
 			atlatl: { name: 'Dart throwers', about: 'Squads hit 20% harder' },
-			masonry: { name: 'Fine masonry', about: 'Great works rise 30% faster' },
-			healers: { name: 'Healers', about: 'Sickness passes much sooner' },
 			law: { name: 'Courts of law', about: 'Unrest grows a third slower' },
 			shorn: { name: 'The shorn ones', about: 'Opens the cuachicque' },
 			garrisons: { name: 'Garrisons', about: 'Provinces grow more loyal' },
+			seedbeds: {
+				name: 'Seedbeds',
+				about: 'Farms yield 30% more',
+				note: 'Seedlings started in squares of canal mud, then moved to the field. The lake towns knew raised fields by about 1100, as digs at Culhuacan show.',
+			},
+			piles: {
+				name: 'Pile foundations',
+				about: 'New land costs 25% less',
+				note: 'Fir stakes driven into the lakebed at set distances to bear heavy walls. INAH studied 176 of them, from before and after the conquest.',
+			},
+			porters: {
+				name: 'Porters’ relays',
+				about: 'Routes carry 50% more',
+				note: 'Tlamemes bore about 23 kg and were relieved after 21 to 25 km. The custom is older than the Mexica; no one here had pack animals.',
+			},
+			hydraulics: {
+				name: 'Water works',
+				about: 'Opens the dike and aqueduct',
+				note: 'After the flood of 1449 Nezahualcoyotl of Texcoco planned a dike some 16 km long that kept salt water off. A first aqueduct, of clay, dates from about 1418.',
+			},
+			chinampas: {
+				name: 'Fields of Xochimilco',
+				about: 'A block of raised fields feeds a fifth farm',
+				note: 'Plots held by living willows, learned from the older lake towns. Xochimilco fell about 1430, and some scholars credit the state with the great spread that followed.',
+			},
+			lists: {
+				name: 'Tribute books',
+				about: 'Provinces send 20% more',
+				note: 'Painted books, an art older than the Mexica, set down on fig-bark paper what each town owed. The Matrícula de Tributos is one.',
+			},
+			masonry: {
+				name: 'Tezontle walls',
+				about: 'Great works rise 30% faster',
+				note: 'A light volcanic stone that sinks less in the lakebed. Motecuhzoma I called for it, with lime, to enlarge the Templo Mayor about 1447.',
+			},
+			healers: {
+				name: 'Garden of Huaxtepec',
+				about: 'Sickness passes in half the time',
+				note: 'Motecuhzoma I (1440–1469) had plants brought roots and all from Cuetlaxtlan to a garden at Huaxtepec. It later supplied a hospital.',
+			},
+			schools: {
+				name: 'Ward schools',
+				about: 'Schools teach 50% more',
+				note: 'Durán credits Motecuhzoma I (1440–1469) with a law that every ward keep a school for its young men.',
+			},
+			axes: {
+				name: 'Bronze axes',
+				about: 'Timber landings yield 30% more',
+				note: 'Metalworking came from the south to West Mexico by about 800. The Mexica took axes as tribute, as the Codex Mendoza shows.',
+			},
+			goldwork: {
+				name: 'Lost-wax gold',
+				about: 'Featherwork set with gold sells for 30% more',
+				note: 'Goldsmiths from Oaxaca, masters of casting over wax, worked in Mexica workshops. Florentine Codex, book 9, describes the art.',
+			},
+			channels: {
+				name: 'Twin channels',
+				about: 'Fountains reach 30% further',
+				note: 'Two masonry channels from Chapultepec, credited to Nezahualcoyotl and finished about 1466. One ran while the other was cleaned, as Cortés wrote.',
+			},
 			featherwork: {
 				name: 'Royal featherwork',
 				about: 'Featherworkers make 40% more',
+				note: 'The amanteca of Amantlan tied and glued feathers into shields and cloaks. Florentine Codex, book 9, tells how.',
+			},
+			sweeping: {
+				name: 'Swept streets',
+				about: 'Sickness strikes half as often',
+				note: 'Bernal Díaz, there in 1519, tells of canoes kept as latrines; the waste likely fed the fields. Streets were swept; since when is not known.',
 			},
 		},
 		units: {
@@ -711,6 +779,7 @@ export const GAME_COPY: Record<Locale, GameCopy> = {
 			unrest: 'Unrest',
 			sick: 'Sickness',
 			fire: 'Fire',
+			care: 'Your gift',
 		},
 		flows: {
 			meals: 'Eaten',
@@ -751,13 +820,14 @@ export const GAME_COPY: Record<Locale, GameCopy> = {
 			},
 		],
 		steps: {
-			homes: 'Build five thatched houses so families can settle.',
-			food: 'Build a fishers’ landing by the water and a farm on the chinampas.',
-			wood: 'Build a timber landing and a stone yard by the water.',
-			water: 'Build a water basin near the houses.',
-			faith: 'Build a neighbourhood temple near the houses.',
-			market: 'Build a ward market near the houses.',
-			land: 'Reclaim another block from the lake.',
+			homes: 'Place 3 thatched houses: tap ground, then ✓.',
+			food: 'Add a fishers’ landing by water, then a farm.',
+			wood: 'Add a timber landing and stone yard by water.',
+			water: 'Place a water basin near your homes.',
+			faith: 'Place a neighbourhood temple near your homes.',
+			market: 'Place a ward market near your homes.',
+			meet: 'Tap a person to see what they need.',
+			land: 'Claim a golden block for more room.',
 			temple: 'Begin the Templo Mayor.',
 		},
 		taxes: ['None', 'Fair', 'Double'],
@@ -841,7 +911,7 @@ export const GAME_COPY: Record<Locale, GameCopy> = {
 			onFire: 'On fire',
 			sick: 'Sickness',
 			place: 'Click to build · X turns · Esc stops',
-			placeTouch: 'Tap where to build',
+			placeTouch: 'Tap ground, then ✓',
 			claim: 'Claim',
 			claimHint: 'Choose a golden block next to your land.',
 			cancel: 'Cancel',
@@ -863,6 +933,9 @@ export const GAME_COPY: Record<Locale, GameCopy> = {
 			study: 'Study',
 			studying: 'Studying',
 			learned: 'Learned',
+			requires: 'Needs',
+			inventions: 'Inventions',
+			knowledge: 'Other knowledge',
 			points: '{n} learning a month',
 			tradeHint: 'Each route moves {n} a month. Routes in use: {x}',
 			buy: 'Buy',
@@ -886,6 +959,7 @@ export const GAME_COPY: Record<Locale, GameCopy> = {
 			noSquads: 'No squads yet. A youths’ house trains the first ones.',
 			selectAll: 'Select all',
 			disband: 'Send home',
+			rise: 'Raise to eagle warriors',
 			away: 'On campaign',
 			morale: 'Morale',
 			orderHint: 'Click the ground to move, or an enemy to attack.',
@@ -903,7 +977,7 @@ export const GAME_COPY: Record<Locale, GameCopy> = {
 			grant: 'Give',
 			dedicated: 'Temple of',
 			brackish: 'Salt water from the lake: 20% less until the dike stands',
-			quachtli: '{n} quachtli of cloth money, at 100 beans',
+			quachtli: '{n} quachtli of cloth money, at about 100 beans',
 			embassy: 'Send envoys · {n} days',
 			envoysOut: 'Envoys on the road · {n} days',
 			needsPrestige: 'Listens from {n} prestige',
@@ -1031,12 +1105,14 @@ export const GAME_COPY: Record<Locale, GameCopy> = {
 			chapter: 'Se abre en otro reinado',
 			tech: 'Primero hace falta otro saber',
 			works: 'Primero hace falta otro edificio',
+			province: 'Falta una provincia',
 			tlatelolco: 'Pertenece a Tlatelolco',
 			room: 'No cabe otro escuadrón',
 			people: 'Falta gente',
 			done: 'Hecho',
 			wait: 'Ya está en marcha',
 			prestige: 'Falta prestigio',
+			calm: 'Sin descontento',
 		},
 		uses: {
 			lots: { name: 'Solares', about: 'El mayor espacio para construir' },
@@ -1047,12 +1123,7 @@ export const GAME_COPY: Record<Locale, GameCopy> = {
 			},
 		},
 		techs: {
-			seedbeds: { name: 'Almácigos', about: 'Las chinampas rinden 30% más' },
 			nets: { name: 'Redes finas', about: 'La pesca y la sal rinden 30% más' },
-			piles: {
-				name: 'Cimientos de pilotes',
-				about: 'La tierra nueva cuesta 25% menos',
-			},
 			kilns: {
 				name: 'Mejores hornos',
 				about: 'Los alfareros hacen 40% más',
@@ -1066,27 +1137,11 @@ export const GAME_COPY: Record<Locale, GameCopy> = {
 				name: 'Calpixques',
 				about: 'El tributo de los barrios da 20% más',
 			},
-			porters: {
-				name: 'Relevos de tamemes',
-				about: 'Las rutas llevan 50% más',
-			},
-			hydraulics: {
-				name: 'Obras de agua',
-				about: 'Abre el albarradón y el acueducto',
-			},
 			armour: {
 				name: 'Ichcahuipilli',
 				about: 'Los escuadrones aguantan más; abre guerreros águila y jaguar',
 			},
 			atlatl: { name: 'Átlatl', about: 'Los escuadrones pegan 20% más' },
-			masonry: {
-				name: 'Cantería fina',
-				about: 'Las grandes obras avanzan 30% más rápido',
-			},
-			healers: {
-				name: 'Curanderos',
-				about: 'La enfermedad pasa mucho antes',
-			},
 			law: {
 				name: 'Tribunales',
 				about: 'El descontento crece un tercio más lento',
@@ -1096,9 +1151,75 @@ export const GAME_COPY: Record<Locale, GameCopy> = {
 				name: 'Guarniciones',
 				about: 'Las provincias son más leales',
 			},
+			seedbeds: {
+				name: 'Almácigos',
+				about: 'Las chinampas rinden 30% más',
+				note: 'Plántulas criadas en cuadros de lodo del canal y luego trasplantadas. Los pueblos del lago ya tenían chinampas hacia 1100, según las excavaciones de Culhuacan.',
+			},
+			piles: {
+				name: 'Cimientos de pilotes',
+				about: 'La tierra nueva cuesta 25% menos',
+				note: 'Estacas de oyamel clavadas en el lecho del lago a distancias fijas para sostener muros pesados. El INAH estudió 176, de antes y después de la conquista.',
+			},
+			porters: {
+				name: 'Relevos de tamemes',
+				about: 'Las rutas llevan 50% más',
+				note: 'Los tamemes cargaban unos 23 kg y los relevaban a los 21 a 25 km. La costumbre es anterior a los mexicas; aquí nadie tenía bestias de carga.',
+			},
+			hydraulics: {
+				name: 'Obras de agua',
+				about: 'Abre el albarradón y el acueducto',
+				note: 'Tras la inundación de 1449, Nezahualcóyotl de Texcoco ideó un albarradón de unos 16 km que detenía el agua salada. Un primer acueducto, de barro, es de hacia 1418.',
+			},
+			chinampas: {
+				name: 'Chinampas de Xochimilco',
+				about: 'Cada manzana de chinampas da para una quinta casa',
+				note: 'Parcelas sujetas con ahuejotes, aprendidas de los pueblos más antiguos del lago. Xochimilco cayó hacia 1430, y algunos estudiosos atribuyen al Estado la gran expansión posterior.',
+			},
+			lists: {
+				name: 'Libros de tributos',
+				about: 'Las provincias mandan 20% más',
+				note: 'Libros pintados, arte anterior a los mexicas, que anotaban en papel amate lo que debía cada pueblo. La Matrícula de Tributos es uno.',
+			},
+			masonry: {
+				name: 'Muros de tezontle',
+				about: 'Las grandes obras avanzan 30% más rápido',
+				note: 'Piedra volcánica ligera que se hunde menos en el lecho del lago. Motecuhzoma I la pidió, con cal, para agrandar el Templo Mayor hacia 1447.',
+			},
+			healers: {
+				name: 'Jardín de Huaxtepec',
+				about: 'La enfermedad pasa en la mitad del tiempo',
+				note: 'Motecuhzoma I (1440–1469) hizo llevar plantas con todo y raíz desde Cuetlaxtlan a un jardín en Huaxtepec. Después surtió a un hospital.',
+			},
+			schools: {
+				name: 'Escuelas de barrio',
+				about: 'Las escuelas enseñan 50% más',
+				note: 'Durán atribuye a Motecuhzoma I (1440–1469) la ley de que cada barrio tuviera escuela para sus jóvenes.',
+			},
+			axes: {
+				name: 'Hachas de bronce',
+				about: 'Los embarcaderos de madera rinden 30% más',
+				note: 'La metalurgia llegó del sur al occidente de México hacia el año 800. Los mexicas cobraban hachas como tributo, según el Códice Mendoza.',
+			},
+			goldwork: {
+				name: 'Oro a la cera perdida',
+				about: 'El arte plumario con oro se vende 30% más caro',
+				note: 'Orfebres de Oaxaca, maestros del vaciado sobre cera, trabajaron en talleres mexicas. El Códice Florentino, libro 9, describe el arte.',
+			},
+			channels: {
+				name: 'Doble caño',
+				about: 'Las fuentes llegan 30% más lejos',
+				note: 'Dos caños de mampostería desde Chapultepec, atribuidos a Nezahualcóyotl y terminados hacia 1466. Uno corría mientras limpiaban el otro, como escribió Cortés.',
+			},
 			featherwork: {
 				name: 'Plumaria real',
 				about: 'Los amantecas hacen 40% más',
+				note: 'Los amantecas de Amantlan ataban y pegaban plumas en escudos y mantos. El Códice Florentino, libro 9, cuenta cómo.',
+			},
+			sweeping: {
+				name: 'Calles barridas',
+				about: 'La enfermedad llega la mitad de veces',
+				note: 'Bernal Díaz, que estuvo en 1519, cuenta de canoas usadas como letrinas; quizá abonaban las chinampas. Las calles se barrían; no se sabe desde cuándo.',
 			},
 		},
 		units: {
@@ -1428,6 +1549,7 @@ export const GAME_COPY: Record<Locale, GameCopy> = {
 			unrest: 'Malestar',
 			sick: 'Enfermedad',
 			fire: 'Fuego',
+			care: 'Tu regalo',
 		},
 		flows: {
 			meals: 'Se come',
@@ -1468,14 +1590,14 @@ export const GAME_COPY: Record<Locale, GameCopy> = {
 			},
 		],
 		steps: {
-			homes:
-				'Construye cinco casas de techo de palma para que lleguen familias.',
-			food: 'Construye un embarcadero de pescadores junto al agua y una casa de chinamperos en las chinampas.',
-			wood: 'Construye un embarcadero de madera y un patio de cantería junto al agua.',
-			water: 'Construye una fuente cerca de las casas.',
-			faith: 'Construye un templo de barrio cerca de las casas.',
-			market: 'Construye un mercado de barrio cerca de las casas.',
-			land: 'Gana otra manzana al lago.',
+			homes: 'Pon 3 casas de paja: toca el suelo y ✓.',
+			food: 'Pon un embarcadero junto al agua y chinamperos.',
+			wood: 'Pon embarcadero de madera y cantería junto al agua.',
+			water: 'Pon una fuente cerca de tus casas.',
+			faith: 'Pon un templo de barrio cerca de tus casas.',
+			market: 'Pon un mercado de barrio cerca de tus casas.',
+			meet: 'Toca a una persona y mira qué necesita.',
+			land: 'Reclama una manzana dorada para crecer.',
 			temple: 'Empieza el Templo Mayor.',
 		},
 		taxes: ['Ninguno', 'Justo', 'Doble'],
@@ -1559,7 +1681,7 @@ export const GAME_COPY: Record<Locale, GameCopy> = {
 			onFire: 'En llamas',
 			sick: 'Enfermedad',
 			place: 'Clic para construir · X gira · Esc termina',
-			placeTouch: 'Toca dónde construir',
+			placeTouch: 'Toca el suelo y luego ✓',
 			claim: 'Ganar',
 			claimHint: 'Elige una manzana dorada junto a tu tierra.',
 			cancel: 'Cancelar',
@@ -1581,6 +1703,9 @@ export const GAME_COPY: Record<Locale, GameCopy> = {
 			study: 'Estudiar',
 			studying: 'En estudio',
 			learned: 'Aprendido',
+			requires: 'Necesita',
+			inventions: 'Inventos',
+			knowledge: 'Otros saberes',
 			points: '{n} de saber al mes',
 			tradeHint: 'Cada ruta mueve {n} al mes. Rutas en uso: {x}',
 			buy: 'Comprar',
@@ -1605,6 +1730,7 @@ export const GAME_COPY: Record<Locale, GameCopy> = {
 				'Aún no hay escuadrones. Una casa de jóvenes entrena a los primeros.',
 			selectAll: 'Elegir todos',
 			disband: 'Mandar a casa',
+			rise: 'Ascender a guerreros águila',
 			away: 'En campaña',
 			morale: 'Moral',
 			orderHint: 'Haz clic en el suelo para mover o en un enemigo para atacar.',
@@ -1622,7 +1748,7 @@ export const GAME_COPY: Record<Locale, GameCopy> = {
 			grant: 'Dar',
 			dedicated: 'Templo de',
 			brackish: 'Agua salada del lago: 20% menos hasta que haya albarradón',
-			quachtli: '{n} quachtli, mantas de moneda de 100 cacaos',
+			quachtli: '{n} quachtli, mantas de moneda de unos 100 cacaos',
 			embassy: 'Enviar embajadores · {n} días',
 			envoysOut: 'Embajadores en camino · {n} días',
 			needsPrestige: 'Escucha desde {n} de prestigio',

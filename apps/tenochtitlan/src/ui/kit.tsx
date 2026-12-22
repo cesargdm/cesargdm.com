@@ -134,6 +134,7 @@ export function Round({
 	on = false,
 	main = false,
 	badge = false,
+	hint = false,
 	disabled = false,
 }: {
 	icon: IconId
@@ -145,6 +146,8 @@ export function Round({
 	on?: boolean
 	main?: boolean
 	badge?: boolean
+	/** Ringed as the next thing to press in the tutorial. */
+	hint?: boolean
 	disabled?: boolean
 }) {
 	const color = on || main ? COLOR.ink : COLOR.paper
@@ -159,6 +162,7 @@ export function Round({
 				s.round,
 				{ width: size, height: size },
 				(on || main) && s.main,
+				hint && s.hint,
 				disabled && s.off,
 				pressed && s.pressed,
 			]}
@@ -179,11 +183,17 @@ export function Tabs<T extends string>({
 	tabs,
 	at,
 	onChange,
+	compact = false,
+	hint,
 	children,
 }: {
 	tabs: readonly { id: T; label: string; icon: IconId }[]
 	at: T
 	onChange: (id: T) => void
+	/** Names only the open tab. */
+	compact?: boolean
+	/** Ringed as the next one to press in the tutorial. */
+	hint?: T | undefined
 	/** Stands at the end, such as the button that closes. */
 	children?: ReactNode
 }) {
@@ -204,16 +214,22 @@ export function Tabs<T extends string>({
 						onPress={() => {
 							onChange(id)
 						}}
-						style={[s.tab, id === at && s.tabOn]}
+						style={[
+							s.tab,
+							id === at && s.tabOn,
+							id === hint && id !== at && s.hint,
+						]}
 					>
 						<Icon
 							id={icon}
 							size={18}
 							color={id === at ? COLOR.gold : COLOR.faint}
 						/>
-						<Say as="small" color={id === at ? COLOR.gold : COLOR.faint}>
-							{label}
-						</Say>
+						{compact && id !== at ? null : (
+							<Say as="small" color={id === at ? COLOR.gold : COLOR.faint}>
+								{label}
+							</Say>
+						)}
 					</Pressable>
 				))}
 			</ScrollView>
@@ -339,9 +355,11 @@ export const Heading = ({ children }: { children: string }) => (
 
 /** The numbers behind one kind of building. */
 export function Facts({
+	game,
 	kind,
 	locale,
 }: {
+	game: Game
 	kind: GameBuilding
 	locale: Locale
 }) {
@@ -360,7 +378,7 @@ export function Facts({
 	if (serves)
 		rows.push([
 			copy.ui.serves,
-			`${copy.needs[serves.need]} · ${serves.radius} m`,
+			`${copy.needs[serves.need]} · ${Math.round(game.reach(kind)!)} m`,
 		])
 	if (stores) rows.push([copy.ui.stores, `+${stores}`])
 	if (routes) rows.push([copy.ui.routes, `+${routes}`])
@@ -401,6 +419,7 @@ export const s = StyleSheet.create({
 		gap: 8,
 	},
 	main: { backgroundColor: COLOR.gold },
+	hint: { borderWidth: 3, borderColor: COLOR.paper, borderRadius: 999 },
 	off: { opacity: 0.4 },
 	pressed: { opacity: 0.7 },
 	round: {

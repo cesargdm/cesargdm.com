@@ -46,6 +46,7 @@ export type Order =
 	| { type: 'select'; id: number | null }
 	| { type: 'follow'; id: string | null }
 	| { type: 'pace'; pace: number }
+	| { type: 'year'; year: number }
 
 /** What the page reports back. */
 export type Report =

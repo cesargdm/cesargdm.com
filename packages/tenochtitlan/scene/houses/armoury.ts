@@ -1,5 +1,3 @@
-import { ConeGeometry, OctahedronGeometry } from 'three'
-
 import { random } from '../../city'
 import { PAINT } from '../kit'
 import type { HouseModel } from '../kit'
@@ -26,9 +24,6 @@ const FRONT = 1.6
 const BACK = 7
 
 type P = [number, number, number]
-
-const core = new OctahedronGeometry(1)
-const heap = new ConeGeometry(1, 1, 6, 1, true)
 
 /** Thin sheet seen from both sides. */
 function sheet(m: Mesher, points: P[], color: string) {
@@ -225,34 +220,6 @@ function darts(m: Mesher, x: number, y: number, z: number, seed: number) {
 	}
 }
 
-/** Obsidian knapper's place: mat, anvil, cores, a row of struck blades and a waste heap. */
-function knapper(m: Mesher, x: number, z: number, seed: number) {
-	const r = random(seed)
-	m.made('thatch', () => m.box([x, 0.04, z], [1.3, 0.05, 1], PAINT.thatch))
-	m.made('stone', () =>
-		m.box([x - 0.35, 0.09, z], [0.35, 0.22, 0.3], PAINT.stone),
-	)
-	for (let i = 0; i < 6; i++)
-		m.box([x + 0.05 + i * 0.09, 0.09, z - 0.2], [0.045, 0.03, 0.3], OBSIDIAN)
-	m.made('stone', () => {
-		for (let i = 0; i < 4; i++) {
-			const s = 0.11 + r() * 0.08
-			m.add(
-				core,
-				[x + r() * 0.6 - 0.1, 0.09 + s, z + 0.1 + r() * 0.3],
-				OBSIDIAN,
-				{
-					scale: [s, s * 1.3, s],
-					turn: [r(), r() * 3, r()],
-				},
-			)
-		}
-		m.add(heap, [x + 0.95, 0.13, z + 0.35], '#4a4d50', {
-			scale: [0.55, 0.2, 0.5],
-		})
-	})
-}
-
 /** Shade roof on posts, pitched down to the yard. */
 function ramada(m: Mesher, x: number, z: number, w: number, d: number) {
 	for (const sx of [-1, 1])
@@ -444,8 +411,6 @@ export const armoury: HouseModel = {
 				armour(m, -7.2 + i * 1.5, 0, -5.9, i ? BLUE : RED)
 			darts(m, -4, 0, -5.8, 1)
 			ramada(m, 6.3, -3.2, 4.2, 4.6)
-			knapper(m, 5.4, -4.4, 4)
-			knapper(m, 6.6, -2, 9)
 			clubs(m, 6.2, -6.8, 6)
 			// New shields laid out flat, so the trade reads from above.
 			for (const [i, x] of [4.3, 5.7, 7.1].entries()) {
@@ -462,8 +427,6 @@ export const armoury: HouseModel = {
 			hall(m, OCHRE)
 			roof(m, BASE + H, 4.3, 15.6, 5.4, 2.5, 15.6, PAINT.thatch, 'thatch')
 			ramada(m, -6.3, -3.2, 4.2, 4.6)
-			knapper(m, -6.9, -4.5, 2)
-			knapper(m, -5.8, -2, 6)
 			// Shafts leaning on a rail to season straight.
 			m.made('timber', () => {
 				for (const x of [4, 8.2])

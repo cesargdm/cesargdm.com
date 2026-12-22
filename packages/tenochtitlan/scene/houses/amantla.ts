@@ -2,6 +2,9 @@ import { random } from '../../city'
 import { PAINT } from '../kit'
 import type { HouseModel } from '../kit'
 import type { Mesher } from '../mesher'
+import { censer } from '../pottery'
+
+import { ware } from './wares'
 
 const STUCCO = '#e9e1d0'
 const SHADE = '#d8cbb0'
@@ -10,7 +13,6 @@ const BLUE = '#3f7f93'
 const OCHRE = '#c08a3a'
 const CLAY = '#9a5b3c'
 const MAT = '#c2a45e'
-const SKIN = '#8a5a3d'
 const COTTON = '#ded6c4'
 const JADE = '#4f8f6a'
 const GOLD = '#d6a62c'
@@ -264,44 +266,10 @@ function standard(
 		)
 }
 
-function pot(
-	m: Mesher,
-	x: number,
-	y: number,
-	z: number,
-	r: number,
-	fill: string,
-) {
-	m.round([x, y, z], r, r * 0.7, r * 1.4, CLAY, { sides: 6, top: fill })
-}
-
-/** A craftsperson sitting cross-legged, facing -z before turning. */
-function worker(m: Mesher, x: number, z: number, angle: number, cloth: string) {
-	m.at(x, FLOOR + 0.05, z, angle, () => {
-		m.box([0, 0, -0.1], [0.66, 0.2, 0.46], cloth)
-		m.frustum([0, 0.2, 0.02], [0.4, 0.26], [0.46, 0.24], 0.48, cloth)
-		// Forearms reaching down to the work.
-		for (const side of [-1, 1])
-			sheet(
-				m,
-				[
-					[side * 0.27, 0.54, -0.08],
-					[side * 0.17, 0.54, -0.08],
-					[side * 0.06, 0.24, -0.42],
-					[side * 0.17, 0.24, -0.42],
-				],
-				SKIN,
-			)
-		m.box([0, 0.68, 0], [0.22, 0.25, 0.22], SKIN)
-		m.box([0, 0.86, 0.04], [0.27, 0.13, 0.26], PAINT.black)
-	})
-}
-
-/** A mat with a featherworker and their work: cotton backing, maguey leaf, glue, sorted plumes. */
+/** A featherworker's mat and work: cotton backing, maguey leaf, glue, sorted plumes. */
 function bench(m: Mesher, x: number, z: number, angle: number, seed: number) {
 	m.at(x, 0, z, angle, () => {
 		m.made('thatch', () => patch(m, 0, FLOOR + 0.04, -0.45, 1.9, 1.8, MAT))
-		worker(m, 0, 0.05, 0, seed % 2 ? COTTON : SHADE)
 		const top = FLOOR + 0.05
 		m.box([0, top, -0.7], [0.75, 0.12, 0.55], PAINT.timber)
 		patch(m, 0, top + 0.16, -0.7, 0.6, 0.45, COTTON)
@@ -314,8 +282,8 @@ function bench(m: Mesher, x: number, z: number, angle: number, seed: number) {
 				PLUMES[(seed + i) % 4]!,
 				{ angle: (i - 1.5) * 0.15 },
 			)
-		pot(m, -0.68, top, -0.7, 0.16, '#d9cfa8')
-		pot(m, -0.68, top, -0.25, 0.12, SCARLET)
+		ware(m, 'bowl', [-0.68, top, -0.7], { h: 0.11 })
+		ware(m, 'saltpot', [-0.68, top, -0.25], { h: 0.18, fill: SCARLET })
 	})
 }
 
@@ -350,8 +318,8 @@ function shrine(m: Mesher, x: number, z: number, angle: number) {
 				side < 0 ? GREEN : SCARLET,
 			)
 		}
-		pot(m, 0.6, 0.55, -0.35, 0.18, PAINT.black)
-		pot(m, -0.6, 0.55, -0.35, 0.14, GOLD)
+		censer(m, [0.6, 0.55, -0.35], Math.PI / 2)
+		ware(m, 'goblet', [-0.6, 0.55, -0.35], { fill: GOLD })
 	})
 }
 
@@ -371,7 +339,6 @@ function forge(m: Mesher, x: number, z: number, angle: number) {
 			m.box([px, 0.42, pz], [0.14, 0.07, 0.13], '#e0621f')
 		m.box([0.02, 0.43, -0.15], [0.14, 0.14, 0.14], '#6b4636')
 		m.box([-0.55, 0.46, 0.2], [0.8, 0.05, 0.05], '#b9a36a', { angle: 0.35 })
-		worker(m, -1.15, 0.45, -Math.PI / 2 - 0.35, SHADE)
 	})
 }
 
@@ -379,7 +346,6 @@ function forge(m: Mesher, x: number, z: number, angle: number) {
 function lapidary(m: Mesher, x: number, z: number, angle: number) {
 	m.at(x, 0, z, angle, () => {
 		m.made('thatch', () => patch(m, 0, FLOOR + 0.04, -0.4, 1.7, 1.7, MAT))
-		worker(m, 0, 0.1, 0, COTTON)
 		m.made('stone', () => {
 			m.box([0, FLOOR + 0.05, -0.65], [0.75, 0.2, 0.55], '#9b8d78')
 			m.box([0.7, FLOOR, 0.1], [0.45, 0.36, 0.4], '#6f7468', { angle: 0.4 })
@@ -392,7 +358,7 @@ function lapidary(m: Mesher, x: number, z: number, angle: number) {
 				i % 3 ? JADE : TURQUOISE,
 				{ angle: i },
 			)
-		pot(m, -0.65, FLOOR + 0.05, -0.65, 0.22, BLUE)
+		ware(m, 'basin', [-0.65, FLOOR + 0.05, -0.65], { fill: BLUE })
 	})
 }
 

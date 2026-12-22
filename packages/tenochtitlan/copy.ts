@@ -90,7 +90,8 @@ export const TENOCHTITLAN_COPY: Record<Locale, Copy> = {
 			mainland: 'Lake shore',
 		},
 		generated: 'Placed by a rule, not a find.',
-		imagined: 'An imagined resident, with a name from Nahua censuses.',
+		imagined:
+			'An invented person, drawn from typical lives, with a name from Nahua censuses.',
 		about: 'What is known and what is guessed',
 		method: [
 			'Relief, distances and orientation are real. The city’s grid is turned 7.5° from north, as the streets of the Centro Histórico still are, and the sun follows its path of 8 November 1519.',
@@ -123,7 +124,7 @@ export const TENOCHTITLAN_COPY: Record<Locale, Copy> = {
 			conjectural: 'Conjetural',
 		},
 		kinds: {
-			hut: 'Casa de techo de palma',
+			hut: 'Casa de techo de paja',
 			house: 'Casa',
 			compound: 'Conjunto de casas',
 			noble: 'Casa noble',
@@ -162,7 +163,8 @@ export const TENOCHTITLAN_COPY: Record<Locale, Copy> = {
 			mainland: 'Ribera',
 		},
 		generated: 'Colocado por una regla, no por un hallazgo.',
-		imagined: 'Un habitante imaginado, con nombre de los censos nahuas.',
+		imagined:
+			'Una persona inventada a partir de vidas típicas, con nombre de los censos nahuas.',
 		about: 'Qué se sabe y qué se supone',
 		method: [
 			'El relieve, las distancias y la orientación son reales. La traza está girada 7.5° respecto al norte, como siguen las calles del Centro Histórico, y el sol sigue su recorrido del 8 de noviembre de 1519.',

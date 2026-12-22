@@ -1,22 +1,18 @@
-import {
-	BoxGeometry,
-	CylinderGeometry,
-	LatheGeometry,
-	SphereGeometry,
-	Vector2,
-} from 'three'
+import { BoxGeometry, CylinderGeometry, SphereGeometry } from 'three'
 
 import { random } from '../../city'
 import { PAINT } from '../kit'
 import type { HouseModel } from '../kit'
 import type { Mesher } from '../mesher'
 
+import { cooking, ware } from './wares'
+
 type Spot = readonly [x: number, z: number]
 type Rect = readonly [x0: number, z0: number, x1: number, z1: number]
 
 const C = {
 	lime: '#e9e1d0',
-	adobe: '#ad9070',
+	adobe: PAINT.adobe,
 	footing: '#7f6258',
 	red: '#96382a',
 	clay: '#a8593a',
@@ -183,34 +179,9 @@ function cell(
 	})
 }
 
-function pot(m: Mesher, [x, z]: Spot, size: number, color = C.clay, y = 0) {
-	const profile = [
-		[0.02, 0],
-		[0.3, 0.14],
-		[0.36, 0.38],
-		[0.19, 0.64],
-		[0.24, 0.74],
-		[0.17, 0.73],
-	].map(([r, h]) => new Vector2(r!, h!))
-	m.add(new LatheGeometry(profile, 7), [x, y, z], color, {
-		scale: [size, size, size],
-	})
-}
-
-/** Three hearth stones, the clay griddle, a pot and the grinding stone. */
+/** The grinding stone beside the hearth and its pots. */
 function kitchen(m: Mesher, x: number, z: number) {
 	m.made('stone', () => {
-		for (let i = 0; i < 3; i++) {
-			const a = (i / 3) * Math.PI * 2
-			m.box(
-				[x + Math.cos(a) * 0.24, 0, z + Math.sin(a) * 0.24],
-				[0.18, 0.2, 0.18],
-				C.soot,
-				{
-					angle: -a,
-				},
-			)
-		}
 		// Metate, sloping, with its mano.
 		m.add(new BoxGeometry(0.34, 0.09, 0.55), [x - 0.75, 0.17, z], PAINT.stone, {
 			turn: [0.2, 0, 0],
@@ -218,9 +189,7 @@ function kitchen(m: Mesher, x: number, z: number) {
 		m.box([x - 0.75, 0, z - 0.17], [0.3, 0.17, 0.09], PAINT.stone)
 		m.box([x - 0.75, 0.2, z - 0.1], [0.42, 0.07, 0.09], C.soot)
 	})
-	m.round([x, 0.2, z], 0.36, 0.38, 0.05, C.clay, { sides: 8 })
-	m.box([x, 0.02, z], [0.2, 0.08, 0.2], '#c8641f')
-	pot(m, [x + 0.62, z + 0.1], 0.6, C.soot)
+	cooking(m, x, 0, z, Math.PI / 2)
 }
 
 /** A light roof of thatch on four posts over the cooking place. */
@@ -336,7 +305,7 @@ function ladder(m: Mesher, x: number, z: number) {
 function altar(m: Mesher, x: number, z: number) {
 	m.box([x, 0, z], [0.8, 0.45, 0.45], C.lime)
 	m.box([x, 0.45, z], [0.86, 0.07, 0.5], C.red)
-	m.round([x - 0.2, 0.52, z], 0.07, 0.14, 0.2, C.clay, { sides: 6 })
+	ware(m, 'goblet', [x - 0.2, 0.52, z], { fill: '#c8641f' })
 	m.made('stone', () =>
 		m.box([x + 0.12, 0.52, z], [0.16, 0.3, 0.12], PAINT.stone),
 	)
@@ -372,12 +341,12 @@ export const house: HouseModel = {
 			wall(m, [-4.12, 3.25], [4.12, 3.25], 1.5, C.lime, { doors: [[-1, 1]] })
 			ramada(m, [-4.1, 0.7, -1.9, 3.05])
 			kitchen(m, -2.8, 1.9)
-			pot(m, [-3.7, 0.3], 1.2)
-			pot(m, [-3, 0.2], 0.85)
+			ware(m, 'tinaja', [-3.7, 0, 0.3])
+			ware(m, 'cantaro', [-3, 0, 0.2], { h: 0.55 })
 			loom(m, 3.4, -0.2)
 			altar(m, 1.8, 0.05)
 			drying(m, [-3.2, -1.9], 2.56, 3)
-			pot(m, [1.4, -1.2], 0.7, C.clay, 2.71)
+			ware(m, 'cantaro', [1.4, 2.71, -1.2])
 			ladder(m, -0.9, 0.15)
 			turkey(m, 3.4, 2.3, 2.4)
 		},
@@ -393,9 +362,9 @@ export const house: HouseModel = {
 			wall(m, [-1.2, 3.25], [4.12, 3.25], 1.5, C.adobe, { doors: [[2.6, 1]] })
 			ramada(m, [2.3, -2.95, 4.12, -0.8])
 			kitchen(m, 3.3, -1.8)
-			pot(m, [-0.8, 3], 1.25)
-			pot(m, [-0.75, 2.25], 0.9)
-			pot(m, [1.9, -0.5], 0.75)
+			ware(m, 'tinaja', [-0.8, 0, 3])
+			ware(m, 'cantaro', [-0.75, 0, 2.25], { h: 0.6 })
+			ware(m, 'cantaro', [1.9, 0, -0.5], { h: 0.45 })
 			loom(m, 3.6, 0.8)
 			altar(m, -0.55, -0.5)
 			drying(m, [-3.2, 1.8], 2.56, 11)
@@ -432,8 +401,8 @@ export const house: HouseModel = {
 			})
 			ramada(m, [2.1, -2.9, 4.15, -0.5])
 			kitchen(m, 3.2, -1.7)
-			pot(m, [1.4, -2.7], 1.3)
-			pot(m, [1.35, -1.9], 0.8)
+			ware(m, 'tinaja', [1.4, 0, -2.7])
+			ware(m, 'cantaro', [1.35, 0, -1.9])
 			loom(m, -3.4, 0.5)
 			drying(m, [-2.7, -1.7], 2.56, 21)
 			ladder(m, 0.4, 0.25)

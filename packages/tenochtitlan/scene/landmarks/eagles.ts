@@ -1,4 +1,4 @@
-import { ConeGeometry, LatheGeometry, SphereGeometry, Vector2 } from 'three'
+import { ConeGeometry, SphereGeometry } from 'three'
 
 import { random } from '../../city'
 import type { LandmarkModel } from '../kit'
@@ -18,9 +18,7 @@ const EARTH = '#6c4c3a'
 const SOIL = '#d2c3a6'
 const DIM = '#2e211a'
 const STONE = '#8d8173'
-const CLAY = '#b98560'
 const BONE = '#a8674a'
-const POTTERY = '#cfc2a8'
 const STRAW = '#a98a4f'
 const TIMBER = '#5f4129'
 
@@ -284,176 +282,12 @@ function bench(m: Mesher, from: number, to: number, toward: number) {
 	})
 }
 
-/** Ceramic eagle warrior, 1.7 m, facing +z. */
-function eagleWarrior(m: Mesher) {
-	for (const side of [-1, 1]) {
-		m.round([side * 0.16, 0, 0], 0.085, 0.1, 0.5, CLAY, { sides: 7 })
-		m.round([side * 0.15, 0.5, 0], 0.11, 0.14, 0.35, CLAY, { sides: 7 })
-		block(m, side * 0.16 - 0.08, side * 0.16 + 0.08, 0, 0.08, -0.05, 0.18, CLAY)
-		// Talons worn below the knees.
-		for (const dx of [-0.07, 0, 0.07])
-			m.add(
-				new ConeGeometry(0.03, 0.16, 4),
-				[side * 0.16 + dx, 0.45, 0.13],
-				OCHRE,
-				{ turn: [2.3, 0, 0] },
-			)
-		// Wing arms, outstretched and lowered, feathers along the edge.
-		const wing = (z: number) =>
-			(
-				[
-					[0.24, 1.4],
-					[0.24, 1.12],
-					[0.74, 0.78],
-					[0.78, 0.92],
-				] as const
-			).map(([x, y]) => [side * x, y, z] as const)
-		// Mirroring a side flips the winding.
-		m.face(side > 0 ? wing(0.02) : wing(0.02).reverse(), CLAY)
-		m.face(side > 0 ? wing(-0.04).reverse() : wing(-0.04), CLAY)
-		for (let i = 0; i < 6; i++)
-			m.add(
-				new ConeGeometry(0.055, 0.26, 4),
-				[side * (0.29 + i * 0.09), 1.03 - i * 0.061, -0.01],
-				i % 2 ? CLAY : WHITE,
-				{ turn: [Math.PI, 0, side * 0.2], scale: [1, 1, 0.4] },
-			)
-		m.round([side * 0.77, 0.74, 0], 0.045, 0.055, 0.14, CLAY, { sides: 6 })
-	}
-	m.frustum([0, 0.82, 0], [0.42, 0.26], [0.34, 0.24], 0.22, CLAY)
-	m.frustum([0, 1.05, 0], [0.36, 0.25], [0.56, 0.26], 0.36, CLAY)
-	const ball = new SphereGeometry(1, 10, 7)
-	m.add(ball, [0, 1.53, 0.09], '#9a6540', { scale: [0.095, 0.12, 0.08] })
-	for (const side of [-1, 1])
-		block(
-			m,
-			side * 0.04 - 0.02,
-			side * 0.04 + 0.02,
-			1.55,
-			1.575,
-			0.15,
-			0.175,
-			BLACK,
-		)
-	block(m, -0.035, 0.035, 1.47, 1.49, 0.14, 0.17, BLACK)
-	// The eagle's head as a hood, its beak over the face.
-	m.add(ball, [0, 1.62, -0.05], CLAY, { scale: [0.19, 0.18, 0.17] })
-	m.add(new ConeGeometry(0.11, 0.3, 4), [0, 1.72, 0.14], OCHRE, {
-		turn: [2.05, 0, 0],
-	})
-	for (const side of [-1, 1])
-		block(
-			m,
-			side * 0.13 - 0.03,
-			side * 0.13 + 0.03,
-			1.66,
-			1.72,
-			0.06,
-			0.12,
-			BLACK,
-		)
-	// Lower mandible under the chin.
-	block(m, -0.07, 0.07, 1.37, 1.42, 0.05, 0.17, OCHRE)
-	ball.dispose()
-}
-
-/** Ceramic Mictlantecuhtli, 1.74 m: bare ribs, hanging liver, claws. */
-function mictlan(m: Mesher) {
-	const ball = new SphereGeometry(1, 10, 7)
-	for (const side of [-1, 1]) {
-		m.round([side * 0.14, 0, 0], 0.065, 0.075, 0.82, BONE, { sides: 7 })
-		block(m, side * 0.14 - 0.08, side * 0.14 + 0.08, 0, 0.07, -0.05, 0.2, BONE)
-		// Upper arm out, forearm forward, claws raised.
-		block(
-			m,
-			side * 0.3 - 0.06,
-			side * 0.3 + 0.06,
-			1.05,
-			1.34,
-			-0.05,
-			0.08,
-			BONE,
-		)
-		block(m, side * 0.3 - 0.05, side * 0.3 + 0.05, 1.02, 1.12, 0, 0.42, BONE)
-		for (const dx of [-0.05, 0, 0.05])
-			m.add(
-				new ConeGeometry(0.022, 0.15, 4),
-				[side * 0.3 + dx, 1.15, 0.44],
-				WHITE,
-				{ turn: [0.7, 0, -dx * 4] },
-			)
-		// Ear ornaments and staring eyes.
-		m.add(ball, [side * 0.16, 1.56, 0.02], WHITE, {
-			scale: [0.035, 0.06, 0.035],
-		})
-		m.add(ball, [side * 0.055, 1.6, 0.14], WHITE, {
-			scale: [0.038, 0.038, 0.03],
-		})
-		m.add(ball, [side * 0.055, 1.6, 0.17], BLACK, {
-			scale: [0.018, 0.018, 0.012],
-		})
-	}
-	block(m, -0.18, 0.18, 0.8, 0.95, -0.1, 0.1, WHITE)
-	block(m, -0.05, 0.05, 0.95, 1.1, -0.06, 0.04, BONE)
-	m.frustum([0, 1.08, 0], [0.3, 0.2], [0.46, 0.24], 0.32, BONE)
-	for (let i = 0; i < 4; i++) {
-		const half = 0.15 + i * 0.015
-		block(m, -half, half, 1.11 + i * 0.07, 1.14 + i * 0.07, 0.11, 0.15, SHADE)
-	}
-	m.add(ball, [0, 0.99, 0.1], '#6e2a22', { scale: [0.09, 0.15, 0.05] })
-	m.add(ball, [0, 1.56, 0.02], BONE, { scale: [0.14, 0.16, 0.14] })
-	block(m, -0.07, 0.07, 1.46, 1.5, 0.1, 0.16, WHITE)
-	m.add(ball, [0, 1.65, -0.03], DIM, { scale: [0.16, 0.11, 0.15] })
-	ball.dispose()
-}
-
-/** Ceramic brazier with Tlaloc's face, facing +z. */
-function brazier(m: Mesher) {
-	const profile = [
-		[0.27, 0],
-		[0.28, 0.06],
-		[0.19, 0.24],
-		[0.25, 0.32],
-		[0.29, 0.62],
-		[0.34, 0.68],
-		[0.27, 0.7],
-	].map(([x, y]) => new Vector2(x, y))
-	m.add(new LatheGeometry(profile, 12), [0, 0, 0], POTTERY)
-	m.round([0, 0.66, 0], 0.26, 0.2, 0.03, DIM, { sides: 10 })
-	for (const side of [-1, 1]) {
-		m.round([side * 0.11, 0.45, 0.27], 0.075, 0.075, 0.09, BLUE, { sides: 8 })
-		block(
-			m,
-			side * 0.11 - 0.03,
-			side * 0.11 + 0.03,
-			0.47,
-			0.52,
-			0.33,
-			0.37,
-			BLACK,
-		)
-		block(
-			m,
-			side * 0.36 - 0.07,
-			side * 0.36 + 0.07,
-			0.32,
-			0.6,
-			-0.03,
-			0.03,
-			POTTERY,
-		)
-	}
-	block(m, -0.14, 0.14, 0.37, 0.41, 0.27, 0.34, BLUE)
-	for (let i = 0; i < 4; i++)
-		block(m, -0.12 + i * 0.065, -0.08 + i * 0.065, 0.3, 0.37, 0.27, 0.31, WHITE)
-}
-
 /** Everything that stands by a doorway in a wall facing +z at z = 0. */
-function doorway(m: Mesher, figure: (m: Mesher) => void) {
+function doorway(m: Mesher, figure: 'eagle-warrior' | 'mictlantecuhtli') {
 	for (const side of [-1, 1]) {
 		const x = side * 1.34
 		// Skulls and crossed bones on black, recorded at the north door only.
-		const skulls = figure === mictlan
+		const skulls = figure === 'mictlantecuhtli'
 		if (skulls) block(m, x - 0.14, x + 0.14, P + 0.66, P + 2.1, 0, 0.04, BLACK)
 		m.detail(() => {
 			for (let i = 0; i < (skulls ? 6 : 0); i++) {
@@ -462,9 +296,14 @@ function doorway(m: Mesher, figure: (m: Mesher) => void) {
 				if (i % 2 === 0)
 					block(m, x - 0.03, x + 0.03, y + 0.03, y + 0.08, 0.07, 0.1, RED)
 			}
-			m.at(side * 1.9, P + 0.66, 0.4, 0, () => figure(m))
-			m.at(side * 1.55, P, 1.15, 0, () => brazier(m))
 		})
+		m.piece(
+			figure,
+			[side * 1.9, P + 0.66, 0.4],
+			Math.PI / 2,
+			skulls ? 0.97 : 0.91,
+		)
+		m.piece('brazier-tlaloc', [side * 1.55, P, 1.15], Math.PI / 2, 0.5)
 	}
 	for (const side of [-1, 1])
 		block(
@@ -545,9 +384,8 @@ function rooms(m: Mesher) {
 			painted(m, x + dx - 0.3, x + dx + 0.3, z + dz - 0.3, z + dz + 0.3)
 	m.at(x, 0, z0 + 0.05, 0, () => bench(m, -3.9, 3.9, 0))
 	m.at(x, 0, z1 - 0.05, Math.PI, () => bench(m, -3.9, 3.9, 0))
-	m.detail(() => {
-		for (const dx of [-0.8, 0.8]) m.at(x + dx, P, z0 + 1.2, 0, () => brazier(m))
-	})
+	for (const dx of [-0.8, 0.8])
+		m.piece('brazier-tlaloc', [x + dx, P, z0 + 1.2], Math.PI / 2, 0.5)
 }
 
 function portico(m: Mesher) {
@@ -613,8 +451,8 @@ function portico(m: Mesher) {
 		bench(m, BZ, STAIR_Z - 1.2, STAIR_Z)
 		bench(m, STAIR_Z + 1.2, 14.1, STAIR_Z)
 	})
-	m.at(STAIR_X, 0, BZ, 0, () => doorway(m, mictlan))
-	m.at(BX, 0, STAIR_Z, -Math.PI / 2, () => doorway(m, eagleWarrior))
+	m.at(STAIR_X, 0, BZ, 0, () => doorway(m, 'mictlantecuhtli'))
+	m.at(BX, 0, STAIR_Z, -Math.PI / 2, () => doorway(m, 'eagle-warrior'))
 }
 
 /** Flat roof with its painted cornice, parapet, merlons and skylight. */

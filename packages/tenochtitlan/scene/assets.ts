@@ -2,7 +2,11 @@ import { decodeHeights, TERRAIN } from '../terrain'
 
 import type { Assets } from './index'
 
-type Name = `${keyof typeof TERRAIN}.bin` | 'surfaces.webp'
+type Name =
+	| `${keyof typeof TERRAIN}.bin`
+	| 'surfaces.webp'
+	| 'leaves.webp'
+	| 'clouds.webp'
 type Read = (name: Name) => Promise<Response>
 
 async function heights(id: keyof typeof TERRAIN, read: Read) {
@@ -25,12 +29,20 @@ async function surfaces(read: Read) {
 	return new Uint8Array(data.buffer)
 }
 
+const picture = async (name: Name, read: Read) =>
+	createImageBitmap(await (await read(name)).blob(), {
+		imageOrientation: 'flipY',
+		premultiplyAlpha: 'none',
+	})
+
 /** Unpacks the files of `public/tenochtitlan`, wherever the host keeps them. */
 export async function loadAssets(read: Read): Promise<Assets> {
-	const [near, far, pixels] = await Promise.all([
+	const [near, far, pixels, leaves, clouds] = await Promise.all([
 		heights('near', read),
 		heights('far', read),
 		surfaces(read),
+		picture('leaves.webp', read),
+		picture('clouds.webp', read),
 	])
-	return { near, far, surfaces: pixels }
+	return { near, far, surfaces: pixels, leaves, clouds }
 }

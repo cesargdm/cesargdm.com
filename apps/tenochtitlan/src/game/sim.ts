@@ -36,13 +36,17 @@ import type { Province } from './provinces'
 import {
 	APPETITE,
 	BUILDINGS,
+	CALM,
+	CARE_DAYS,
 	CHAPTERS,
 	CHARM,
 	CLASSES,
+	deedRule,
 	DIFFICULTIES,
 	GOODS,
 	OPENS,
 	PRICES,
+	RISE,
 	ROTA,
 	ROUTE,
 	SQUAD_UPKEEP,
@@ -60,6 +64,8 @@ import {
 import type {
 	Amounts,
 	Clan,
+	Deed,
+	DeedRule,
 	Difficulty,
 	GameBuilding,
 	Goal,
@@ -74,7 +80,7 @@ import type {
 import { battle, mustered, strengthOf, TEMPLE } from './war'
 import type { Expedition, Squad } from './war'
 
-export const VERSION = 2
+export const VERSION = 3
 export const MONTH = 20
 export const YEAR = 365
 /** Real seconds a day lasts at normal speed. */
@@ -100,6 +106,8 @@ export type Placed = {
 	/** Days a fire still lasts. */
 	fire?: number
 	sick?: { id: Ailment; days: number }
+	/** What a gift adds to its mood, and the day it wears off. */
+	care?: { points: number; until: number }
 	/** Whose temple it is. */
 	god?: God
 }
@@ -124,12 +132,14 @@ export type Refusal =
 	| 'chapter'
 	| 'tech'
 	| 'works'
+	| 'province'
 	| 'tlatelolco'
 	| 'room'
 	| 'people'
 	| 'done'
 	| 'wait'
 	| 'prestige'
+	| 'calm'
 
 export type News = {
 	day: number
@@ -218,6 +228,14 @@ export type State = {
 	council?: Partial<Record<Seat, number>>
 	/** Towns beaten and waiting to hear their terms, oldest first. */
 	verdicts?: Province[]
+	/** First day the city can do each kind of deed again. */
+	next?: Partial<Record<DeedRule['turn'], number>>
+	/** `base` is what stood when the tutorial was started over. */
+	tutor?: {
+		off?: true
+		met?: true
+		base?: Partial<Record<GameBuilding | 'blocks', number>>
+	}
 }
 
 /** Why a home feels as it does. */
@@ -233,6 +251,7 @@ export type Reason = {
 		| 'unrest'
 		| 'sick'
 		| 'fire'
+		| 'care'
 	points: number
 }
 export type LedgerRow = {
@@ -713,7 +732,8 @@ export class Game {
 			const looks = {
 				built: progress,
 				...(size !== undefined && { size }),
-			} as { built?: number; size?: number }
+				...(size !== undefined && stage && { core: TEMPLE_STAGES[stage - 1] }),
+			} as { built?: number; size?: number; core?: number }
 			const standing = this.standing.get(id)
 			if (standing === undefined) {
 				const { id: _, ...building } = site
@@ -731,16 +751,29 @@ export class Game {
 	// Learning, trade, rites and rule
 
 	checkTech(id: Tech): Refusal | undefined {
-		const { chapter, after } = techRule(id)
+		const { chapter, after, staffed, work, held, pays = {} } = techRule(id)
+		const { buildings, works, provinces } = this.state
 		if (this.has(id)) return 'done'
 		if (chapter > this.state.chapter) return 'chapter'
-		return after?.some((tech) => !this.has(tech)) ? 'tech' : undefined
+		if (after?.some((tech) => !this.has(tech))) return 'tech'
+		if (work && !works[work]?.stage) return 'works'
+		if (held && provinces[held].status !== 'held') return 'province'
+		if (staffed) {
+			const shops = buildings.filter((b) => b.kind === staffed && b.built === 1)
+			if (!shops.length) return 'works'
+			if (!shops.some((b) => b.staff)) return 'people'
+		}
+		return this.affords(pays) ? undefined : 'cost'
 	}
 
 	study(id: Tech) {
+		const { research } = this.state
+		if (research?.id === id) return undefined
 		const refusal = this.checkTech(id)
 		if (refusal) return refusal
-		if (this.state.research?.id !== id) this.state.research = { id, done: 0 }
+		if (research) this.receive(techRule(research.id).pays ?? {})
+		this.pay(techRule(id).pays ?? {})
+		this.state.research = { id, done: 0 }
 		return undefined
 	}
 
@@ -761,7 +794,8 @@ export class Game {
 							? b.staff * 0.6
 							: 0),
 					0,
-				))
+				) *
+					(this.has('schools') ? 1.5 : 1))
 		)
 	}
 
@@ -898,6 +932,58 @@ export class Game {
 			province.loyalty -= province.status === 'held' ? 2 : 0
 		state.captives = 0
 		return undefined
+	}
+
+	// Citizens
+
+	private caring({ care }: Placed) {
+		return Boolean(care && this.state.day < care.until)
+	}
+
+	/** Days until a deed can be done for a home. */
+	deedWait(home: Placed, id: Deed) {
+		const { turn } = deedRule(id)
+		const until = Math.max(
+			this.state.next?.[turn] ?? 0,
+			turn === 'gift' ? (home.care?.until ?? 0) : 0,
+		)
+		return Math.max(0, Math.ceil(until - this.state.day))
+	}
+
+	checkDeed(home: Placed, id: Deed): Refusal | undefined {
+		if (home.people < 1) return 'people'
+		if (id === 'heal' && !home.sick) return 'done'
+		if (this.deedWait(home, id)) return 'wait'
+		if (id === 'hear' && this.state.unrest < CALM) return 'calm'
+		return this.affords(deedRule(id).cost(home.people)) ? undefined : 'cost'
+	}
+
+	doDeed(home: Placed, id: Deed) {
+		const refusal = this.checkDeed(home, id)
+		if (refusal) return refusal
+		const { state } = this
+		const { turn, wait, cost, care } = deedRule(id)
+		this.pay(cost(home.people))
+		state.next = { ...state.next, [turn]: state.day + wait }
+		if (care) home.care = { points: care, until: state.day + CARE_DAYS }
+		if (id === 'heal') delete home.sick
+		if (id === 'hear') state.unrest = Math.max(0, state.unrest - 3)
+		if (id === 'offer') this.please(['huitzilopochtli'], 2)
+		return undefined
+	}
+
+	/** Ends the tutorial, starts it over from the city as it stands, or notes that a citizen was met. */
+	teach(how: 'off' | 'again' | 'met') {
+		const { state } = this
+		if (how === 'off') state.tutor = { off: true }
+		else if (how === 'met') state.tutor = { ...state.tutor, met: true }
+		else {
+			const base: NonNullable<State['tutor']>['base'] = {
+				blocks: state.blocks.length,
+			}
+			for (const { kind } of state.buildings) base[kind] = (base[kind] ?? 0) + 1
+			state.tutor = { base }
+		}
 	}
 
 	setTax(level: number) {
@@ -1173,6 +1259,37 @@ export class Game {
 		return undefined
 	}
 
+	/** Commoners rose to the eagle warriors by the captives they took. */
+	checkRise(squad: Squad): Refusal | undefined {
+		const { class: kind, mode } = unitRule(squad.unit)
+		const { chapter, tech, from, cost } = unitRule('eagle')
+		if (
+			squad.side !== 'mexica' ||
+			squad.away ||
+			kind !== 'macehualtin' ||
+			mode !== 'walk'
+		)
+			return 'done'
+		if (squad.captives < RISE) return 'people'
+		if (chapter > this.state.chapter) return 'chapter'
+		if (tech && !this.has(tech)) return 'tech'
+		if (!this.quarters(from)) return 'works'
+		return this.affords(cost) ? undefined : 'cost'
+	}
+
+	rise(squad: Squad) {
+		const refusal = this.checkRise(squad)
+		if (refusal) return refusal
+		const { cost, hp, men } = unitRule('eagle')
+		this.pay(cost)
+		// The few past a full squad go home.
+		this.move('macehualtin', Math.max(0, squad.men - men))
+		squad.unit = 'eagle'
+		squad.men = Math.min(squad.men, men)
+		squad.health = squad.men * hp
+		return undefined
+	}
+
 	disband(id: number) {
 		const squad = this.state.squads.find((s) => s.id === id)
 		if (!squad || squad.side !== 'mexica') return
@@ -1267,7 +1384,7 @@ export class Game {
 		for (const building of state.buildings)
 			if (building.built < 1) {
 				const { w, d } = BUILDINGS[building.kind]
-				building.built = Math.min(1, building.built + 1 / (5 + (w * d) / 25))
+				building.built = Math.min(1, building.built + 1 / (16 + (w * d) / 9))
 				const id = this.placed.get(building.id)!
 				if (building.built === 1) {
 					this.world.update(id, { built: undefined } as object)
@@ -1319,9 +1436,17 @@ export class Game {
 			if (now[id]) this.conditions.add(id)
 	}
 
+	/** How far a building is felt, in metres. */
+	reach(kind: GameBuilding) {
+		const { serves, charm, near } = rule(kind)
+		const spread = serves?.need === 'water' && this.has('channels') ? 1.3 : 1
+		return serves ? serves.radius * spread : (charm?.radius ?? near?.radius)
+	}
+
 	/** Works out who is within reach of which service. */
 	private survey() {
 		this.stale = false
+		const room = FARMS_PER_BLOCK + (this.has('chinampas') ? 1 : 0)
 		this.cover.clear()
 		const farms = groupBy(
 			this.state.buildings.filter((b) => b.kind === 'farm'),
@@ -1329,7 +1454,7 @@ export class Game {
 		)
 		this.fields = new Map(
 			[...farms.values()].flatMap((shared) =>
-				shared.map((b) => [b.id, Math.min(1, FARMS_PER_BLOCK / shared.length)]),
+				shared.map((b) => [b.id, Math.min(1, room / shared.length)]),
 			),
 		)
 		const homes = this.state.buildings.filter(
@@ -1349,7 +1474,11 @@ export class Game {
 		}
 		for (const building of this.state.buildings) {
 			const { serves } = rule(building.kind)
-			if (serves && building.built === 1) serve(building, building, serves)
+			if (serves && building.built === 1)
+				serve(building, building, {
+					need: serves.need,
+					radius: this.reach(building.kind)!,
+				})
 		}
 		for (const id of this.finished()) {
 			const { serves } = workRule(id)
@@ -1402,10 +1531,18 @@ export class Game {
 
 	/** Shares each class's hands out, food first. */
 	private assign() {
-		const { buildings } = this.state
+		const { buildings, stocks } = this.state
+		const { capacity } = this
+		/** A shop whose stores are full waits behind all the others. */
+		const rank = (kind: GameBuilding) => {
+			const goods = Object.keys(rule(kind).makes?.out ?? {}) as Good[]
+			const full =
+				goods.length > 0 && goods.every((good) => stocks[good] >= capacity - 1)
+			return (PRIORITY[kind] ?? 4) + (full ? 10 : 0)
+		}
 		const jobs = buildings
 			.filter((b) => rule(b.kind).jobs && b.built === 1)
-			.toSorted((a, b) => (PRIORITY[a.kind] ?? 4) - (PRIORITY[b.kind] ?? 4))
+			.toSorted((a, b) => rank(a.kind) - rank(b.kind))
 		for (const kind of CLASSES) {
 			let left = this.peopleOf(kind) * ROTA[this.state.rota]!.labour
 			let need = 0
@@ -1450,6 +1587,7 @@ export class Game {
 		}
 		if ((kind === 'fishery' || kind === 'saltworks') && this.has('nets'))
 			skill *= 1.3
+		if (kind === 'woodyard' && this.has('axes')) skill *= 1.3
 		if (kind === 'potter' && this.has('kilns')) skill *= 1.4
 		if (kind === 'amantla' && this.has('featherwork')) skill *= 1.4
 		if (kind === 'armoury' && clan === 'tlacochcalco') skill *= 1.3
@@ -1498,6 +1636,13 @@ export class Game {
 		return mustered(this).reduce((sum, s) => sum + s.men, this.people)
 	}
 
+	/** How many times its listed tribute a province sends. */
+	dues(id: Province) {
+		return (
+			BURDENS[this.state.provinces[id].burden] * (this.has('lists') ? 1.2 : 1)
+		)
+	}
+
 	/** Who makes and who uses a good, a month, the largest first. */
 	ledger(good: Good): LedgerRow[] {
 		const { state } = this
@@ -1521,11 +1666,7 @@ export class Game {
 		for (const { good: moved, way } of state.routes)
 			if (moved === good) add('trade', way === 'buy' ? this.load : -this.load)
 		for (const id of this.held())
-			add(
-				'tribute',
-				(provinceRule(id).tribute[good] ?? 0) *
-					BURDENS[state.provinces[id].burden],
-			)
+			add('tribute', (provinceRule(id).tribute[good] ?? 0) * this.dues(id))
 		return [...sums]
 			.map(([from, count]) => ({ from, amount: count }))
 			.toSorted((a, b) => b.amount - a.amount)
@@ -1587,6 +1728,13 @@ export class Game {
 		)
 	}
 
+	/** Cacao for ten of a good. */
+	price(good: Good, way: TradeRoute['way']) {
+		const dearer =
+			good === 'finery' && way === 'sell' && this.has('goldwork') ? 1.3 : 1
+		return PRICES[good][way] * dearer
+	}
+
 	private earn() {
 		const { state, capacity } = this
 		const { stocks } = state
@@ -1601,7 +1749,7 @@ export class Game {
 			this.boon('yacatecuhtli')
 		const load = this.load / MONTH
 		for (const { good, way } of state.routes.slice(0, this.routeSlots)) {
-			const price = PRICES[good][way] / 10
+			const price = this.price(good, way) / 10
 			if (way === 'sell') {
 				const moved = Math.min(load, stocks[good])
 				stocks[good] -= moved
@@ -1674,6 +1822,7 @@ export class Game {
 		add('unrest', -state.unrest / 8)
 		add('sick', home.sick ? -15 : 0)
 		add('fire', home.fire ? -20 : 0)
+		add('care', this.caring(home) ? home.care!.points : 0)
 		return list
 	}
 
@@ -1766,6 +1915,7 @@ export class Game {
 		techs.push(research.id)
 		this.tell('tech', research.id)
 		delete this.state.research
+		this.stale = true
 	}
 
 	private month() {
@@ -1775,7 +1925,7 @@ export class Game {
 			if (province.status !== 'held') continue
 			const { burden } = province
 			for (const [good, count] of entries(provinceRule(id).tribute))
-				this.gain(good, count * BURDENS[burden])
+				this.gain(good, count * this.dues(id))
 			const steady =
 				(this.has('garrisons') ? 1 : 0) + this.rank('cihuacoatl') * 0.5
 			const awe = Math.min(1.5, state.prestige / 250)
@@ -1825,7 +1975,8 @@ export class Game {
 				this.tell('fire', at.kind, [at.x, at.z])
 			}
 		}
-		if (state.chapter && this.roll() < chance * 0.5) {
+		const foul = this.has('sweeping') ? 0.25 : 0.5
+		if (state.chapter && this.roll() < chance * foul) {
 			const homes = buildings.filter((b) => b.people > 2 && this.prone(b))
 			const at = homes[Math.floor(this.roll() * homes.length)]
 			if (at) {

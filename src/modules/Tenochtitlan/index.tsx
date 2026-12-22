@@ -85,6 +85,13 @@ export default function Tenochtitlan({ locale }: { locale: Locale }) {
 					},
 					debug: import.meta.env.DEV,
 					assets,
+					carver: new Worker(
+						new URL(
+							'../../../packages/tenochtitlan/scene/carver.worker.ts',
+							import.meta.url,
+						),
+						{ type: 'module' },
+					),
 				})
 				if (signal.aborted) {
 					created.dispose()

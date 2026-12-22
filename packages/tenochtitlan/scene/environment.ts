@@ -3,7 +3,9 @@ import {
 	Color,
 	DirectionalLight,
 	FogExp2,
+	LinearFilter,
 	Mesh,
+	MirroredRepeatWrapping,
 	MeshStandardMaterial,
 	PlaneGeometry,
 	PMREMGenerator,
@@ -11,14 +13,22 @@ import {
 	ShaderChunk,
 	ShaderMaterial,
 	SphereGeometry,
+	Texture,
 	Vector3,
 } from 'three'
-import type { Matrix4, WebGLRenderer } from 'three'
+import type {
+	Material,
+	Matrix4,
+	Object3D,
+	PerspectiveCamera,
+	WebGLRenderer,
+} from 'three'
 import { Reflector } from 'three/addons/objects/Reflector.js'
 
 import { GRID_AZIMUTH, ORIGIN } from '../geo'
 import { TERRAIN } from '../terrain'
 
+import { SMALL } from './device'
 import { NOISE } from './materials'
 
 const DEG = Math.PI / 180
@@ -45,7 +55,8 @@ ShaderChunk.fog_pars_fragment = /* glsl */ `
 ShaderChunk.fog_fragment = /* glsl */ `
 	#ifdef USE_FOG
 		float fogDepth = length(vFogView);
-		float fogFactor = 1.0 - exp(-fogDensity * fogDensity * fogDepth * fogDepth);
+		// Air thins out above the valley, so the far volcanoes stay in sight.
+		float fogFactor = 0.85 * (1.0 - exp(-fogDensity * fogDepth));
 		vec3 fogLight = fogColor;
 		// Materials without light have no sun to read.
 		#if NUM_DIR_LIGHTS > 0 && defined(RE_Direct)
@@ -58,7 +69,7 @@ ShaderChunk.fog_fragment = /* glsl */ `
 			// powers is zero times infinity, and one such pixel blacks out the view.
 			float eye = max(cameraPosition.y, 0.0) / 9.0;
 			float rise = dot(fogRay, fogUp) * fogDepth / 9.0;
-			float mist = 0.0016 * lowSun * fogDepth * (abs(rise) < 0.001
+			float mist = 0.0009 * lowSun * fogDepth * (abs(rise) < 0.001
 				? exp(-eye)
 				: (exp(-eye) - exp(-max(eye + rise, -2.0))) / rise);
 			fogFactor = 1.0 - (1.0 - fogFactor) * exp(-mist);
@@ -93,7 +104,17 @@ export function sunDirection(hour: number) {
 const mix = (a: string, b: string, t: number) =>
 	new Color(a).lerp(new Color(b), t)
 
-export function createEnvironment(renderer: WebGLRenderer, scene: Scene) {
+export function createEnvironment(
+	renderer: WebGLRenderer,
+	scene: Scene,
+	clouds: ImageBitmap,
+) {
+	const cover = new Texture(clouds)
+	cover.flipY = false
+	cover.wrapS = MirroredRepeatWrapping
+	cover.minFilter = LinearFilter
+	cover.generateMipmaps = false
+	cover.needsUpdate = true
 	const sky = new ShaderMaterial({
 		side: BackSide,
 		depthWrite: false,
@@ -105,6 +126,7 @@ export function createEnvironment(renderer: WebGLRenderer, scene: Scene) {
 			uGlow: { value: new Color() },
 			uGround: { value: new Color() },
 			uTime: { value: 0 },
+			uClouds: { value: cover },
 		},
 		vertexShader: /* glsl */ `
 			varying vec3 vDir;
@@ -116,20 +138,24 @@ export function createEnvironment(renderer: WebGLRenderer, scene: Scene) {
 		fragmentShader: /* glsl */ `
 			uniform vec3 uSun, uZenith, uHorizon, uGlow, uGround;
 			uniform float uTime;
+			uniform sampler2D uClouds;
 			varying vec3 vDir;
-			${NOISE}
 			void main() {
 				vec3 d = normalize(vDir);
 				float up = max(d.y, 0.0);
 				vec3 color = mix(uHorizon, uZenith, 1.0 - pow(1.0 - up, 3.2));
 				float s = max(dot(d, uSun), 0.0);
 				color += uGlow * (pow(s, 8.0) * 0.22 + pow(s, 64.0) * 0.35);
-				if (d.y > 0.02) {
-					vec2 p = d.xz / (d.y + 0.12) * 1.6 + uTime * 0.0015;
-					float n = noise(p) * 0.5 + noise(p * 2.1 + 7.0) * 0.27
-						+ noise(p * 4.3 + 3.0) * 0.15 + noise(p * 9.1) * 0.08;
-					float cloud = smoothstep(0.52, 0.8, n) * smoothstep(0.02, 0.22, d.y);
-					color = mix(color, uHorizon * 1.12 + uGlow * 0.12, cloud * 0.75);
+				if (d.y > 0.0) {
+					vec2 at = vec2(atan(d.z, d.x) / 3.14159 + uTime * 0.00004, asin(d.y) / 0.95);
+					float white = texture2D(uClouds, at).r * smoothstep(1.0, 0.8, at.y);
+					float thick = smoothstep(0.02, 0.5, white);
+					vec3 shaded = mix(uHorizon, uZenith, 0.35) * 0.75;
+					vec3 bright = uHorizon * 1.15 + uGlow * 0.55;
+					vec3 cloud = mix(shaded, bright, white * white);
+					// Thin edges glow when the sun is behind them.
+					cloud += uGlow * pow(s, 6.0) * (1.0 - white) * 1.2;
+					color = mix(color, cloud, thick * smoothstep(0.0, 0.09, d.y) * 0.92);
 				}
 				color += uGlow * smoothstep(0.99985, 0.99995, dot(d, uSun)) * 12.0;
 				color = mix(uGround, color, smoothstep(-0.03, 0.0, d.y));
@@ -152,11 +178,9 @@ export function createEnvironment(renderer: WebGLRenderer, scene: Scene) {
 
 	const sun = new DirectionalLight()
 	sun.castShadow = true
-	sun.shadow.mapSize.setScalar(
-		matchMedia('(pointer: coarse)').matches ? 2048 : 4096,
-	)
+	sun.shadow.mapSize.setScalar(SMALL ? 1536 : 4096)
 	scene.add(sun, sun.target)
-	scene.fog = new FogExp2('white', 2.7e-5)
+	scene.fog = new FogExp2('white', 4.5e-5)
 
 	const direction = new Vector3()
 	let probe: ReturnType<PMREMGenerator['fromScene']> | undefined
@@ -184,7 +208,7 @@ export function createEnvironment(renderer: WebGLRenderer, scene: Scene) {
 			sky.uniforms['uSun']!.value.copy(direction)
 
 			sun.color.copy(mix('#ff9a55', '#fff1dc', Math.min(1, day * 1.4)))
-			sun.intensity = 4.2 * low * (0.55 + 0.45 * day)
+			sun.intensity = 7.5 * low * (0.55 + 0.45 * day)
 			// A full moon stands opposite the sun and takes over once it is down.
 			const moon = Math.min(1, Math.max(0, (-height - 0.1) / 0.2))
 			if (moon) {
@@ -202,7 +226,7 @@ export function createEnvironment(renderer: WebGLRenderer, scene: Scene) {
 			probe?.dispose()
 			probe = pmrem.fromScene(probeScene, 0.02)
 			scene.environment = probe.texture
-			scene.environmentIntensity = 0.75 + (1 - day) * (1.1 + 0.9 * moon)
+			scene.environmentIntensity = 0.55 + (1 - day) * (0.3 + 1.9 * moon)
 		},
 		/** Fits the shadow map to what the camera is looking at; returns its view. */
 		aimSun(target: Vector3, reach: number) {
@@ -238,6 +262,7 @@ export function createEnvironment(renderer: WebGLRenderer, scene: Scene) {
 			pmrem.dispose()
 			domeGeometry.dispose()
 			sky.dispose()
+			cover.dispose()
 			sun.dispose()
 		},
 	}
@@ -246,12 +271,11 @@ export function createEnvironment(renderer: WebGLRenderer, scene: Scene) {
 /** Metres above the lake at which its mirror has faded out. */
 const MIRROR_TOP = 140
 
-/** `mirror` shows the city in the lake, which draws everything twice. */
-export function createWater(time: { value: number }, mirror: boolean) {
+export function createWater(time: { value: number }) {
 	const { half, center } = TERRAIN.far
 	const water = new Reflector(new PlaneGeometry(half * 2, half * 2), {
-		textureWidth: 1024,
-		textureHeight: 576,
+		textureWidth: 512,
+		textureHeight: 288,
 		multisample: 0,
 	})
 	const reflected = {
@@ -264,14 +288,35 @@ export function createWater(time: { value: number }, mirror: boolean) {
 	;(water.material as ShaderMaterial).dispose()
 	const drawMirror = water.onBeforeRender.bind(water)
 	let frame = 0
-	water.onBeforeRender = (...parts) => {
-		const strength = mirror
-			? Math.min(1, Math.max(0, 1.6 * (1 - parts[2].position.y / MIRROR_TOP)))
-			: 0
+	// oxlint-disable-next-line no-empty-function -- the mirror is drawn by hand, before the picture
+	water.onBeforeRender = () => {}
+	/**
+	 * Draws what the lake mirrors, before the picture is begun. Every other
+	 * frame: the image keeps the matrix it was drawn with, so the ripples hide
+	 * the lag. `unseen` is too fine to show in it.
+	 */
+	const reflect = (
+		renderer: WebGLRenderer,
+		scene: Scene,
+		camera: PerspectiveCamera,
+		unseen: Object3D[],
+	) => {
+		const strength = SMALL
+			? 0
+			: Math.min(1, Math.max(0, 1.6 * (1 - camera.position.y / MIRROR_TOP)))
 		reflected.uMirror.value = strength
-		// Every other frame: the image keeps the matrix it was drawn with, so
-		// the ripples hide the lag.
-		if (strength && frame++ % 2 === 0) drawMirror(...parts)
+		if (!strength || frame++ % 2) return
+		const shown = unseen.filter((object) => object.visible)
+		for (const object of shown) object.visible = false
+		drawMirror(
+			renderer,
+			scene,
+			camera,
+			water.geometry,
+			water.material as Material,
+			null as never,
+		)
+		for (const object of shown) object.visible = true
 	}
 	const material = new MeshStandardMaterial({
 		color: '#42524a',
@@ -331,7 +376,8 @@ export function createWater(time: { value: number }, mirror: boolean) {
 				diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.13, 0.15, 0.12),
 					smoothstep(2500.0, 7000.0, vWorld.x + (patches - 0.5) * 2500.0) * 0.7);
 				// Slicks and breeze-ruffled reaches.
-				float breeze = smoothstep(0.3, 0.7, noise(drift * vec2(0.004, 0.013) + uTime * 0.01));`,
+				float breeze = smoothstep(0.3, 0.7, noise(drift * vec2(0.004, 0.013) + uTime * 0.01));
+				breeze = mix(breeze, 0.5, 1.0 - exp(-away * 0.0004));`,
 			)
 			.replace(
 				'#include <roughnessmap_fragment>',
@@ -363,5 +409,5 @@ export function createWater(time: { value: number }, mirror: boolean) {
 	water.position.set(center[0], 0, center[1])
 	water.rotation.x = -Math.PI / 2
 	water.receiveShadow = true
-	return water
+	return Object.assign(water, { reflect })
 }

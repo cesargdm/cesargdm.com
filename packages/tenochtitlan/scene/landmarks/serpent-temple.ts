@@ -1,14 +1,9 @@
-import {
-	ConeGeometry,
-	LatheGeometry,
-	SphereGeometry,
-	TorusGeometry,
-	Vector2,
-} from 'three'
+import { ConeGeometry, SphereGeometry, TorusGeometry } from 'three'
 
 import { random } from '../../city'
 import type { LandmarkModel } from '../kit'
 import type { Mesher } from '../mesher'
+import { brazier, pot } from '../pottery'
 
 const C = {
 	stucco: '#e9e1d0',
@@ -25,13 +20,10 @@ const C = {
 	soot: '#4a3326',
 	wood: '#6b4a2f',
 	woodEnd: '#c7a57a',
-	clay: '#9a5f42',
-	clayDark: '#7d4a34',
 	water: '#31525a',
 	thatch: '#a3854e',
 	thatchDark: '#8f733f',
 	maguey: '#6f8a6a',
-	ember: '#e0762a',
 }
 
 type P = [number, number, number]
@@ -249,47 +241,6 @@ function maw(m: Mesher) {
 		})
 }
 
-/** Big-bellied clay jar; the wide ones stand open and full of water. */
-function jar(m: Mesher, x: number, y: number, z: number, s: number, i = 0) {
-	const wide = i % 3 === 0
-	const profile = (
-		wide
-			? [
-					[0.28, 0],
-					[0.52, 0.3],
-					[0.55, 0.55],
-					[0.45, 0.75],
-					[0.5, 0.82],
-					[0.4, 0.82],
-					[0.38, 0.72],
-				]
-			: [
-					[0.2, 0],
-					[0.45, 0.35],
-					[0.42, 0.65],
-					[0.17, 0.92],
-					[0.24, 1.1],
-					[0.15, 1.1],
-					[0.1, 0.95],
-				]
-	).map(([r, h]) => new Vector2(r! * s, h! * s))
-	m.made('earth', () =>
-		m.add(
-			new LatheGeometry(profile, 10),
-			[x, y, z],
-			i % 2 ? C.clayDark : C.clay,
-		),
-	)
-	m.round(
-		[x, y + (wide ? 0.66 : 0.94) * s, z],
-		0.38 * s * (wide ? 1 : 0.3),
-		0.38 * s * (wide ? 1 : 0.3),
-		0.03,
-		C.water,
-		{ sides: 10 },
-	)
-}
-
 function tower(m: Mesher) {
 	const gap = Math.asin((DOOR + 0.2) / R)
 	const open: [number, number] = [-Math.PI + gap, Math.PI - gap]
@@ -336,7 +287,13 @@ function tower(m: Mesher) {
 		[0.5, 2.5, 1],
 		[1, -0.9, 0.8],
 	]
-	jars.forEach(([x, z, s], i) => jar(m, CX + x, DECK, z, s, i))
+	jars.forEach(([x, z, s], i) =>
+		pot(m, i % 3 ? 'cantaro' : 'tinaja', [CX + x, DECK, z], {
+			h: s * (i % 3 ? 0.8 : 0.85),
+			fill: C.water,
+			sides: 8,
+		}),
+	)
 	m.at(CX - R, DECK, 0, Math.PI, () => maw(m))
 }
 
@@ -443,29 +400,6 @@ function coil(m: Mesher, x: number, z: number) {
 	m.box([x - 0.6, DECK + 0.95, z], [0.35, 0.05, 0.1], C.red)
 }
 
-function brazier(m: Mesher, x: number, y: number, z: number) {
-	const profile = [
-		[0.42, 0],
-		[0.25, 0.45],
-		[0.24, 0.6],
-		[0.52, 1.05],
-		[0.43, 1.05],
-		[0.05, 0.85],
-	].map(([r, h]) => new Vector2(r!, h!))
-	m.made('earth', () =>
-		m.add(new LatheGeometry(profile, 10), [x, y, z], C.clay),
-	)
-	m.add(new TorusGeometry(0.29, 0.07, 4, 10), [x, y + 0.55, z], C.blue, {
-		turn: [Math.PI / 2, 0, 0],
-	})
-	for (let i = 0; i < 4; i++)
-		m.add(
-			new ConeGeometry(0.1, 0.32 + (i % 2) * 0.15, 5),
-			[x + Math.cos(i * 1.6) * 0.16, y + 1.08, z + Math.sin(i * 1.6) * 0.16],
-			C.ember,
-		)
-}
-
 /** A rick of split logs between two stakes, lying along z. */
 function firewood(m: Mesher, x: number, z: number, long: number, seed: number) {
 	const rand = random(seed)
@@ -548,9 +482,14 @@ function court(m: Mesher) {
 		maguey(m, 13.3, side * 6.5, 1.2)
 		maguey(m, 13.6, side * 3.4, 0.9)
 		for (let i = 0; i < 3; i++)
-			jar(m, 12.6 + (i % 2) * 0.9, 0.08, side * (8.6 + i * 0.75), 1, i + 1)
-		brazier(m, -8.6, 0.08, side * 4.6)
-		brazier(m, -3.2, DECK, side * 6.4)
+			pot(
+				m,
+				i === 2 ? 'tinaja' : 'cantaro',
+				[12.6 + (i % 2) * 0.9, 0.08, side * (8.6 + i * 0.75)],
+				{ fill: C.water },
+			)
+		brazier(m, [-8.6, 0.08, side * 4.6], 1.05, { band: C.blue, sides: 10 })
+		brazier(m, [-3.2, DECK, side * 6.4], 1.05, { band: C.blue, sides: 10 })
 		idol(m, 0, side * 4.6)
 		coil(m, -1.4, side * 3.3)
 	}

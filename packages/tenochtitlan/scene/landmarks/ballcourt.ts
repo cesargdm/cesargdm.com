@@ -8,6 +8,7 @@ import {
 import { PAINT } from '../kit'
 import type { LandmarkModel } from '../kit'
 import type { Mesher } from '../mesher'
+import { brazier } from '../pottery'
 
 const RED = '#96382a'
 const BLUE = '#3f7f93'
@@ -154,12 +155,6 @@ function idol(
 	})
 }
 
-function brazier(m: Mesher, x: number, y: number, z: number) {
-	m.round([x, y, z], 0.34, 0.2, 0.42, SHADE, { sides: 8 })
-	m.round([x, y + 0.42, z], 0.2, 0.4, 0.45, RED, { sides: 8, top: BLACK })
-	m.round([x, y + 0.66, z], 0.36, 0.38, 0.08, WHITE, { sides: 8, top: BLACK })
-}
-
 /** One side of the court; `s` is -1 north (excavated), 1 south (mirrored). */
 function bank(m: Mesher, s: number) {
 	const span = (a: number, b: number): Span => [s * a, s * b]
@@ -269,8 +264,8 @@ function bank(m: Mesher, s: number) {
 	}
 	for (const e of [-1, 1]) {
 		idol(m, [e * 3, TOP, s * (FACE + 0.5)], s > 0 ? Math.PI : 0, 0.95, STONE)
-		brazier(m, e * (HALF - 0.8), TOP, s * 10.6)
-		brazier(m, e * 3.7, WALK, s * 12.75)
+		brazier(m, [e * (HALF - 0.8), TOP, s * 10.6], 0.87, { sides: 10 })
+		brazier(m, [e * 3.7, WALK, s * 12.75], 0.87, { sides: 10 })
 	}
 
 	// The lords' shade: the top has a stucco floor with post holes (INAH).
@@ -374,7 +369,7 @@ function head(m: Mesher, e: number) {
 			m.made('stone', () =>
 				m.box([e * 24.35, F, s * 1.5], [1.29, 2.7, 0.45], STONE),
 			)
-		brazier(m, e * 22.9, F, s * 2.6)
+		brazier(m, [e * 22.9, F, s * 2.6], 0.87, { sides: 10 })
 		m.detail(() => {
 			for (let x = 16; x <= 24; x += 1.6)
 				for (const z of [14.66, 15.97]) disc(m, [e * x, 1.3, s * z], 0.22)

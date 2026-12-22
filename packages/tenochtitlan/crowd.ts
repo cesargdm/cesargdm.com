@@ -21,6 +21,16 @@ export const KIND = {
 	elder: 4096,
 	metate: 8192,
 	loom: 16384,
+	child: 1 << 15,
+	/** Unmarried, her hair loose. */
+	maiden: 1 << 16,
+	/** Has taken a captive: topknot and sandals. */
+	captor: 1 << 17,
+	/** Dressed and armed for war. */
+	armed: 1 << 18,
+	broom: 1 << 19,
+	/** Head shaved but for the nape. */
+	youth: 1 << 20,
 } as const
 
 /** Shares of each kind of person; they need not add up to 1. */
@@ -58,7 +68,13 @@ const STREET: Mix = {
 	warrior: 1,
 }
 const ROAD: Mix = { porter: 50, commoner: 30, woman: 17, noble: 1, warrior: 2 }
-const SACRED: Mix = { priest: 55, noble: 25, warrior: 12, commoner: 8 }
+const SACRED: Mix = {
+	priest: 50,
+	noble: 23,
+	warrior: 11,
+	commoner: 6,
+	woman: 10,
+}
 const SQUARE: Mix = {
 	noble: 22,
 	commoner: 35,
@@ -68,6 +84,14 @@ const SQUARE: Mix = {
 }
 const HOME: Mix = { woman: 60, commoner: 40 }
 const BUILDERS: Mix = { porter: 60, commoner: 40 }
+
+/** Where the masons of an unfinished building work: before its front. */
+export function yardOf({ kind, w, d }: Building): Zone {
+	const crew = { people: 5, mix: BUILDERS }
+	return kind === 'temple' || kind === 'landmark'
+		? { x: -w / 2 - 2.2, z: d * 0.32, w: 3, d: d * 0.32, ...crew }
+		: { x: 0, z: -d / 2 - 2.2, w: w * 0.9, d: 1.6, ...crew }
+}
 const FIELD: Mix = { commoner: 65, woman: 35 }
 
 /**
@@ -103,7 +127,7 @@ export async function buildCrowd(
 	const rand = random(1519)
 	const walkers: Walker[] = []
 
-	const person = (mix: Mix) => {
+	const roleOf = (mix: Mix) => {
 		const entries = Object.entries(mix) as [keyof Mix, number][]
 		let roll = rand() * entries.reduce((sum, [, share]) => sum + share, 0)
 		for (const [name, share] of entries) {
@@ -111,6 +135,29 @@ export async function buildCrowd(
 			if (roll < 0) return KIND[name]
 		}
 		return KIND.commoner
+	}
+
+	/** Someone of that mix, with an age and what goes with it. */
+	const person = (mix: Mix, still = false) => {
+		const kind = roleOf(mix)
+		const roll = rand()
+		if (kind === KIND.warrior) return kind | (roll < 0.5 ? KIND.captor : 0)
+		if (kind === KIND.woman) {
+			// Priestesses and girls given to the temple keep its courts swept.
+			if (mix === SACRED)
+				return kind | KIND.maiden | (still || roll < 0.3 ? KIND.broom : 0)
+			if (mix === FIELD || mix === BUILDERS) return kind
+			if (roll < 0.3) return kind | KIND.child
+			if (roll < 0.42) return kind | KIND.maiden
+			if (roll < 0.5) return kind | KIND.elder | KIND.staff
+			if (still) return kind | (mix === HOME && roll < 0.75 ? KIND.metate : 0)
+			return kind | (roll < 0.66 ? KIND.jar : 0)
+		}
+		if (kind !== KIND.commoner || mix === FIELD || mix === BUILDERS) return kind
+		if (mix === SACRED) return kind | KIND.youth
+		if (roll < 0.3) return kind | KIND.child
+		if (roll < 0.4) return kind | KIND.youth
+		return kind | (roll < 0.48 ? KIND.elder | KIND.staff : 0)
 	}
 
 	/** Adds a walker if the whole way is dry, level and clear of buildings. */
@@ -235,16 +282,19 @@ export async function buildCrowd(
 		if (kind === 'plaza') {
 			const sacred = inBox(PRECINCT, x, z) || inBox(TLATELOLCO_PRECINCT, x, z)
 			const mix = sacred ? SACRED : SQUARE
+			/** Only a ward's own square empties into the houses around it. */
+			const local = !sacred && w * d < 20_000
 			const count = Math.min(900, w * d * (sacred ? 0.004 : 0.014))
 			for (let i = 0; i < count; i++) {
 				const from = within(4)
-				if (rand() < 0.4) walk(from, nearby(from, 1.5), person(mix), 0, !sacred)
-				else walk(from, nearby(from, 60), person(mix), undefined, !sacred)
+				if (rand() < 0.4)
+					walk(from, nearby(from, 1.5), person(mix, true), 0, local)
+				else walk(from, nearby(from, 60), person(mix), undefined, local)
 			}
 		} else if (kind === 'lot') {
 			for (let i = 0; i < 3; i++) {
 				const from = within(2)
-				if (rand() < 0.6) walk(from, nearby(from, 1.5), person(HOME), 0)
+				if (rand() < 0.6) walk(from, nearby(from, 1.5), person(HOME, true), 0)
 				else walk(from, nearby(from, 9), person(HOME))
 			}
 		} else if (kind === 'chinampa' && rand() < 0.35) {
@@ -269,7 +319,9 @@ export async function buildCrowd(
 			const v = (zone.z + (rand() - 0.5) * zone.d) * size
 			const stands = selling || rand() < still
 			const turn = facing ?? rand() * Math.PI * 2
-			const kind = person(zone.mix)
+			const kind = selling
+				? roleOf(zone.mix) | KIND.seller
+				: person(zone.mix, stands)
 			const clamp = (value: number, centre: number, size: number) =>
 				Math.max(centre - size / 2, Math.min(centre + size / 2, value))
 			const to = stands
@@ -284,7 +336,7 @@ export async function buildCrowd(
 				lift: [y, y],
 				speed: stands ? 0 : 0.5 + rand() * 0.6,
 				phase: stands ? 0 : rand(),
-				kind: selling ? kind | KIND.seller : kind,
+				kind,
 				local: !building.landmark && building.kind !== 'temple',
 			})
 		}
@@ -293,8 +345,7 @@ export async function buildCrowd(
 		await breathe()
 		if (building.district === 'mainland') continue
 		if (building.built !== undefined) {
-			const { w, d } = building
-			gather(building, { x: 0, z: 0, w, d, people: 5, mix: BUILDERS })
+			gather(building, yardOf(building))
 			continue
 		}
 		for (const zone of zones[building.landmark ?? building.kind] ?? [])

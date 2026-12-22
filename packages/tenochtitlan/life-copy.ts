@@ -1,4 +1,4 @@
-import type { Drive, Need, Portrait, Reason, Task, Trade } from './life'
+import type { Drive, Kin, Need, Portrait, Reason, Task, Trade } from './life'
 import type { Locale } from './locale'
 
 type LifeCopy = {
@@ -9,6 +9,11 @@ type LifeCopy = {
 	/** Names for a drive turned round: a full bar is a content person. */
 	wellbeing: Record<Drive, string>
 	lacks: Record<Need, string>
+	/** What someone of the household is to a person, a man and a woman. */
+	kin: Record<Kin, readonly [string, string]>
+	/** The twenty day signs, from the first. */
+	signs: readonly string[]
+	sign: (count: number, name: string) => string
 	years: (age: number) => string
 	walking: (task: string) => string
 }
@@ -19,6 +24,7 @@ export const LIFE_COPY: Record<Locale, LifeCopy> = {
 			infant: 'Small child',
 			child: 'Child',
 			pupil: 'Pupil of the youths’ house',
+			novice: 'Pupil of the calmecac',
 			elder: 'Elder',
 			homemaker: 'Runs the household',
 			farmer: 'Chinampa farmer',
@@ -43,12 +49,16 @@ export const LIFE_COPY: Record<Locale, LifeCopy> = {
 			gardener: 'Gardener',
 			judge: 'Judge',
 			watchman: 'Watchman',
-			teacher: 'Teacher of youths',
+			teacher: 'Master of the youths’ house',
 			boatwright: 'Canoe maker',
 			warrior: 'Warrior',
+			healer: 'Healer',
+			goldsmith: 'Goldsmith',
+			scribe: 'Painter of books',
 		},
 		tasks: {
 			sleep: 'Sleeping',
+			atole: 'Drinking atole',
 			eat: 'Eating tortillas and chilli',
 			drink: 'Fetching water',
 			work: 'Working',
@@ -61,6 +71,8 @@ export const LIFE_COPY: Record<Locale, LifeCopy> = {
 			grind: 'Grinding maize',
 			spin: 'Weaving',
 			mend: 'Mending tools',
+			sweep: 'Sweeping the yard',
+			firewood: 'Bringing firewood',
 			play: 'Playing',
 			rest: 'Resting',
 		},
@@ -92,6 +104,22 @@ export const LIFE_COPY: Record<Locale, LifeCopy> = {
 			leisure: 'No house of song nearby',
 			learning: 'No school nearby',
 		},
+		kin: {
+			spouse: ['Husband', 'Wife'],
+			parent: ['Father', 'Mother'],
+			child: ['Son', 'Daughter'],
+			sibling: ['Brother', 'Sister'],
+			grandparent: ['Grandfather', 'Grandmother'],
+			grandchild: ['Grandson', 'Granddaughter'],
+			uncle: ['Uncle', 'Aunt'],
+			nephew: ['Nephew', 'Niece'],
+			inlaw: ['In-law', 'In-law'],
+		},
+		signs:
+			'Crocodile Wind House Lizard Serpent Death Deer Rabbit Water Dog Monkey Grass Reed Jaguar Eagle Vulture Movement Flint Rain Flower'.split(
+				' ',
+			),
+		sign: (count, name) => `Born on ${count} ${name}`,
 		years: (age) => (age === 1 ? '1 year old' : `${age} years old`),
 		walking: (task) => `On the way: ${task.toLowerCase()}`,
 	},
@@ -100,6 +128,7 @@ export const LIFE_COPY: Record<Locale, LifeCopy> = {
 			infant: ['Niño pequeño', 'Niña pequeña'],
 			child: ['Niño', 'Niña'],
 			pupil: ['Alumno del telpochcalli', 'Alumna del telpochcalli'],
+			novice: 'Alumno del calmécac',
 			elder: ['Anciano', 'Anciana'],
 			homemaker: 'Lleva la casa',
 			farmer: ['Chinampero', 'Chinampera'],
@@ -124,12 +153,16 @@ export const LIFE_COPY: Record<Locale, LifeCopy> = {
 			gardener: ['Jardinero', 'Jardinera'],
 			judge: 'Juez',
 			watchman: 'Vigía',
-			teacher: 'Maestro de jóvenes',
+			teacher: 'Maestro del telpochcalli',
 			boatwright: 'Constructor de canoas',
 			warrior: 'Guerrero',
+			healer: ['Curandero', 'Curandera'],
+			goldsmith: 'Orfebre',
+			scribe: 'Tlacuilo, pintor de libros',
 		},
 		tasks: {
 			sleep: 'Duerme',
+			atole: 'Toma atole',
 			eat: 'Come tortillas con chile',
 			drink: 'Va por agua',
 			work: 'Trabaja',
@@ -142,6 +175,8 @@ export const LIFE_COPY: Record<Locale, LifeCopy> = {
 			grind: 'Muele maíz',
 			spin: 'Teje',
 			mend: 'Repara herramientas',
+			sweep: 'Barre el patio',
+			firewood: 'Trae leña',
 			play: 'Juega',
 			rest: 'Descansa',
 		},
@@ -173,6 +208,22 @@ export const LIFE_COPY: Record<Locale, LifeCopy> = {
 			leisure: 'Sin casa de canto cerca',
 			learning: 'Sin escuela cerca',
 		},
+		kin: {
+			spouse: ['Esposo', 'Esposa'],
+			parent: ['Padre', 'Madre'],
+			child: ['Hijo', 'Hija'],
+			sibling: ['Hermano', 'Hermana'],
+			grandparent: ['Abuelo', 'Abuela'],
+			grandchild: ['Nieto', 'Nieta'],
+			uncle: ['Tío', 'Tía'],
+			nephew: ['Sobrino', 'Sobrina'],
+			inlaw: ['Pariente político', 'Pariente política'],
+		},
+		signs:
+			'Lagarto Viento Casa Lagartija Serpiente Muerte Venado Conejo Agua Perro Mono Hierba Caña Jaguar Águila Zopilote Movimiento Pedernal Lluvia Flor'.split(
+				' ',
+			),
+		sign: (count, name) => `Nació en ${count} ${name}`,
 		years: (age) => (age === 1 ? '1 año' : `${age} años`),
 		walking: (task) => `En camino: ${task.toLowerCase()}`,
 	},

@@ -6,6 +6,7 @@ import { BUILDINGS, unitRule } from './rules'
 import type { GameBuilding } from './rules'
 import { Game, newState } from './sim'
 import type { State } from './sim'
+import { lessonOf } from './tutorial'
 import { order } from './war'
 
 const plan = buildCity()
@@ -53,6 +54,20 @@ describe('the game', () => {
 		days(game, 200)
 		days(loaded, 200)
 		expect(loaded.state).toEqual(copy(game.state))
+	})
+
+	test('hands leave a shop whose stores are full for one with work to do', () => {
+		const game = start()
+		for (const kind of ['hut', 'woodyard', 'stoneyard'] as const)
+			place(game, kind)
+		days(game, 150)
+		const { stocks, buildings } = game.state
+		Object.assign(stocks, { timber: game.capacity, stone: 0, fish: 200 })
+		days(game, 1)
+		const staff = (kind: GameBuilding) =>
+			buildings.find((b) => b.kind === kind)!.staff
+		expect(staff('stoneyard')).toBeGreaterThan(0)
+		expect(staff('stoneyard')).toBeGreaterThanOrEqual(staff('woodyard'))
 	})
 
 	test('an army needs living men, and spares a town that became an ally', () => {
@@ -176,6 +191,86 @@ describe('the game', () => {
 		expect(town.status).toBe('held')
 	})
 
+	test('a gift to a home costs once, lifts its mood, and the wait survives loading', () => {
+		const game = start()
+		place(game, 'hut')
+		place(game, 'hut')
+		const [home, next] = game.state.buildings
+		Object.assign(home!, { built: 1, people: 5, sick: { id: 'flux', days: 9 } })
+		Object.assign(next!, { built: 1, people: 5 })
+		Object.assign(game.state.stocks, { maize: 90, cacao: 30, maguey: 2 })
+		const cared = (city: Game) =>
+			city.reasons(city.state.buildings[0]!).find(({ id }) => id === 'care')
+				?.points
+		expect(game.doDeed(home!, 'maize')).toBeUndefined()
+		expect(game.state.stocks.maize).toBe(88)
+		expect(game.doDeed(home!, 'heal')).toBeUndefined()
+		expect(home!.sick).toBeUndefined()
+		expect(game.checkDeed(home!, 'heal')).toBe('done')
+		expect(game.checkDeed(home!, 'hear')).toBe('calm')
+		expect(game.checkDeed(home!, 'offer')).toBe('cost')
+
+		const loaded = start(copy(game.state))
+		const [same, other] = loaded.state.buildings
+		expect(cared(loaded)).toBe(6)
+		expect(loaded.doDeed(other!, 'maize')).toBe('wait')
+		loaded.state.day += 20
+		expect(loaded.checkDeed(other!, 'maize')).toBeUndefined()
+		expect(loaded.deedWait(same!, 'maize')).toBe(100)
+		loaded.state.day += 100
+		expect(cared(loaded)).toBeUndefined()
+		expect(loaded.checkDeed(same!, 'maize')).toBeUndefined()
+	})
+
+	test('the tutorial follows what is placed, can be skipped and started over', () => {
+		const game = start()
+		game.state.stocks.cacao = 9999
+		for (const aim of ['hut', 'hut', 'hut'] as const) {
+			expect(lessonOf(game)).toMatchObject({ id: 'homes', aim })
+			place(game, aim)
+		}
+		expect(lessonOf(game)).toMatchObject({ id: 'food', aim: 'fishery' })
+		game.teach('off')
+		expect(lessonOf(game)).toBeUndefined()
+
+		const later = start(copy(game.state))
+		later.state.chapter = 1
+		later.teach('again')
+		expect(lessonOf(later)?.id).toBe('homes')
+		place(later, 'hut')
+		expect(lessonOf(later)?.id).toBe('homes')
+	})
+
+	test('commoners with enough captives rise to eagle warriors', () => {
+		const game = start()
+		const squad = {
+			id: 9,
+			side: 'mexica' as const,
+			unit: 'levy' as const,
+			x: 0,
+			z: 0,
+			men: 20,
+			health: 90,
+			morale: 80,
+			captives: 31,
+			path: [],
+			rest: 0,
+			skill: 0,
+		}
+		game.state.squads.push(squad)
+		game.state.chapter = 2
+		game.state.techs.push('armour')
+		game.state.works.eagles = { stage: 1 }
+		Object.assign(game.state.stocks, { cacao: 220, weapons: 14, cloth: 10 })
+		expect(game.rise(squad)).toBe('people')
+		squad.captives++
+		expect(game.rise(squad)).toBe('cost')
+		game.state.stocks.finery = 6
+		expect(game.rise(squad)).toBeUndefined()
+		expect(squad).toMatchObject({ unit: 'eagle', men: 16, health: 320 })
+		expect(game.checkRise(squad)).toBe('done')
+	})
+
 	test('a kept feast is paid for on its day and pleases its god', () => {
 		const game = start()
 		game.keepFeast('etzalcualiztli', true)
@@ -211,6 +306,46 @@ describe('the game', () => {
 			burden: 'ally',
 		})
 		expect(start(copy(game.state)).tlatelolco).toBe(true)
+	})
+
+	test('an invention waits for its province, takes its goods, and gives them back when dropped', () => {
+		const game = start()
+		const { state } = game
+		state.chapter = 2
+		state.techs.push('seedbeds', 'calendar', 'piles')
+		state.stocks.timber = 100
+		state.stocks.stone = 100
+		expect(game.study('chinampas')).toBe('province')
+		expect(state.stocks.timber).toBe(100)
+		state.provinces.xochimilco.status = 'held'
+		expect(game.study('chinampas')).toBeUndefined()
+		expect(game.study('chinampas')).toBeUndefined()
+		expect(state.stocks.timber).toBe(60)
+		expect(game.study('hydraulics')).toBeUndefined()
+		expect(state.stocks).toMatchObject({ timber: 70, stone: 70 })
+	})
+
+	test('a save from before inventions keeps what it learned and is studying', () => {
+		const { state } = start()
+		state.chapter = 3
+		state.techs = ['calendar', 'healers']
+		state.research = { id: 'masonry', done: 139.99 }
+		const game = start(copy(state))
+		days(game, 1)
+		expect(game.state.techs).toEqual(['calendar', 'healers', 'masonry'])
+	})
+
+	test('tribute books raise what the provinces send, and the ledger agrees', () => {
+		const game = start()
+		game.state.provinces.quauhnahuac.status = 'held'
+		const sent = () =>
+			game.ledger('cloth').find(({ from }) => from === 'tribute')?.amount
+		expect(sent()).toBe(3)
+		game.state.techs.push('lists')
+		expect(sent()).toBeCloseTo(3.6)
+		const before = game.state.stocks.cloth
+		days(game, 5)
+		expect(game.state.stocks.cloth - before).toBeCloseTo(3.6, 0)
 	})
 
 	test('the frost of 1450 comes once, in its year', () => {

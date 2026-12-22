@@ -3,6 +3,8 @@ import { PAINT } from '../kit'
 import type { HouseModel } from '../kit'
 import type { Mesher } from '../mesher'
 
+import { ware } from './wares'
+
 type P = [number, number, number]
 
 const C = {
@@ -470,15 +472,6 @@ function bundles(m: Mesher, x: number, z: number) {
 	})
 }
 
-function jar(m: Mesher, x: number, z: number) {
-	const sides = 7
-	m.made('earth', () => {
-		m.round([x, 0.04, z], 0.18, 0.34, 0.3, C.clay, { sides })
-		m.round([x, 0.34, z], 0.34, 0.16, 0.28, C.clay, { sides })
-		m.round([x, 0.62, z], 0.16, 0.2, 0.1, C.clay, { sides, top: PAINT.dark })
-	})
-}
-
 export const fishery: HouseModel = {
 	w: 14,
 	d: 12,
@@ -515,7 +508,7 @@ export const fishery: HouseModel = {
 			basket(m, -2.9, -0.3, 0.38, C.eggs)
 			basket(m, -2.2, 0.4, 0.3, C.fish)
 			basket(m, 2.9, 3.4, 0.42)
-			jar(m, -0.2, -4.6)
+			ware(m, 'tinaja', [-0.2, 0.04, -4.6], { h: 0.7 })
 			reeds(
 				m,
 				[
@@ -558,8 +551,8 @@ export const fishery: HouseModel = {
 			basket(m, -2.5, -0.9, 0.4, C.fishDry)
 			basket(m, -3.4, 0.1, 0.34, C.eggs)
 			basket(m, -2.9, 0.9, 0.3, C.algae)
-			jar(m, 0.8, -4.4)
-			jar(m, 6.3, -0.9)
+			ware(m, 'tinaja', [0.8, 0.04, -4.4], { h: 0.7 })
+			ware(m, 'tinaja', [6.3, 0.04, -0.9], { h: 0.7 })
 			spears(m, -1.6, -3.5)
 			reeds(
 				m,

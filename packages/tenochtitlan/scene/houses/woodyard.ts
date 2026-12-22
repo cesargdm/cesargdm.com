@@ -9,7 +9,7 @@ const C = {
 	yard: '#998164',
 	mud: '#40342a',
 	lime: '#e9e1d0',
-	adobe: '#b48c62',
+	adobe: PAINT.adobe,
 	red: '#96382a',
 	bark: '#6e533a',
 	wood: '#a87d4f',

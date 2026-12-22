@@ -14,8 +14,12 @@ import { groupBy } from '../group'
 
 import type { Model } from './models'
 
-/** Metres a side of the patches that are shown, hidden or simplified whole. */
-const PATCH = 225
+/**
+ * Metres a side of the patches that are shown, hidden or simplified whole:
+ * tighter for what is only drawn from close by.
+ */
+const PATCH = 120
+const NEAR_PATCH = 45
 const UP = new Vector3(0, 1, 0)
 
 export type Item = {
@@ -75,17 +79,20 @@ function patchOf(model: Model, items: Item[]): Patch {
  * detail. The visible patches are packed together whenever which ones they are
  * changes; those that only cast a shadow into view go last, out of the count.
  */
-export function createPool(model: Model, material: Material, near: number) {
+export function createPool(model: Model, material: Material, far: number) {
+	const near = model.reach ?? far
+	const size = model.reach ? NEAR_PATCH : PATCH
 	model.geometry.computeBoundingSphere()
 	const chunks = new Map<string, Patch[]>()
+	let patches: Patch[] = []
 	let stale = false
 
-	const level = (geometry: BufferGeometry) => {
+	const level = (geometry: BufferGeometry, casts: boolean) => {
 		const mesh = new InstancedMesh(geometry, material, 0)
 		let seen = 0
 		let all = 0
 		mesh.receiveShadow = true
-		mesh.castShadow = true
+		mesh.castShadow = casts
 		mesh.frustumCulled = false
 		mesh.matrixAutoUpdate = false
 		mesh.onBeforeShadow = () => {
@@ -111,10 +118,10 @@ export function createPool(model: Model, material: Material, near: number) {
 		return {
 			mesh,
 			pack(shown: Patch[], shadows: Patch[]) {
-				const size = (patches: Patch[]) =>
-					patches.reduce((sum, { buildings }) => sum + buildings.length, 0)
-				seen = size(shown)
-				all = seen + size(shadows)
+				const count = (list: Patch[]) =>
+					list.reduce((sum, { buildings }) => sum + buildings.length, 0)
+				seen = count(shown)
+				all = seen + count(shadows)
 				reserve(all)
 				let at = 0
 				for (const patch of [...shown, ...shadows]) {
@@ -134,36 +141,35 @@ export function createPool(model: Model, material: Material, near: number) {
 			},
 		}
 	}
-	const fine = level(model.geometry)
-	const plain = level(model.plain)
+	const fine = level(model.geometry, false)
+	const plain = level(model.plain, true)
 
 	return {
 		meshes: [fine.mesh, plain.mesh],
 		/** Replaces what stands in a chunk. */
 		set(chunk: string, items: Item[] = []) {
 			if (!items.length && !chunks.has(chunk)) return
-			const patches = groupBy(
+			const found = groupBy(
 				items,
-				({ x, z }) => `${Math.floor(x / PATCH)},${Math.floor(z / PATCH)}`,
+				({ x, z }) => `${Math.floor(x / size)},${Math.floor(z / size)}`,
 			)
 			chunks.set(
 				chunk,
-				[...patches.values()].map((list) => patchOf(model, list)),
+				[...found.values()].map((list) => patchOf(model, list)),
 			)
 			stale = true
 		},
 		/** `light` is what the shadow map covers, when it is about to be drawn. */
 		update(eye: Vector3, view: Frustum, light?: Frustum) {
 			let changed = stale
+			if (stale) patches = [...chunks.values()].flat()
 			stale = false
-			const patches = [...chunks.values()].flat()
 			for (const patch of patches) {
 				const { sphere, level: before } = patch
-				if (view.intersectsSphere(sphere))
-					patch.level =
-						sphere.center.distanceTo(eye) - sphere.radius < near
-							? 'fine'
-							: 'plain'
+				const close = sphere.center.distanceTo(eye) - sphere.radius < near
+				if (model.reach && !close) patch.level = 'hidden'
+				else if (view.intersectsSphere(sphere))
+					patch.level = close ? 'fine' : 'plain'
 				else if (light)
 					patch.level = light.intersectsSphere(sphere) ? 'shadow' : 'hidden'
 				else if (before !== 'shadow') patch.level = 'hidden'
@@ -173,7 +179,8 @@ export function createPool(model: Model, material: Material, near: number) {
 			const at = (level: Patch['level']) =>
 				patches.filter((patch) => patch.level === level)
 			fine.pack(at('fine'), [])
-			plain.pack(at('plain'), at('shadow'))
+			// The plain model casts the shadow of the fine one too.
+			plain.pack(at('plain'), [...at('shadow'), ...at('fine')])
 		},
 		dispose() {
 			fine.mesh.dispose()

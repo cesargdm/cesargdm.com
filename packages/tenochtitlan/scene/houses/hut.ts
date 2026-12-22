@@ -5,6 +5,8 @@ import { PAINT } from '../kit'
 import type { HouseModel } from '../kit'
 import type { Mesher } from '../mesher'
 
+import { SOOTY, ware } from './wares'
+
 type P = [number, number, number]
 
 const C = {
@@ -277,14 +279,6 @@ function walls(
 
 const profile = (points: [number, number][]) =>
 	points.map(([r, y]) => new Vector2(r, y))
-const JAR = profile([
-	[0.001, 0],
-	[0.6, 0.05],
-	[1, 0.45],
-	[0.85, 0.8],
-	[0.5, 0.92],
-	[0.65, 1.08],
-])
 const BIN = profile([
 	[0.32, 0],
 	[0.55, 0.4],
@@ -292,21 +286,6 @@ const BIN = profile([
 	[0.42, 1.3],
 	[0.34, 1.42],
 ])
-
-function jar(
-	m: Mesher,
-	x: number,
-	y: number,
-	z: number,
-	r: number,
-	c = C.clay,
-) {
-	m.made('earth', () =>
-		m.add(new LatheGeometry(JAR, 6), [x, y, z], c, {
-			scale: [r, r * 1.6, r],
-		}),
-	)
-}
 
 /** Cuexcomatl: a mud-plastered maize jar raised on stones under a grass cap. */
 function granary(m: Mesher, x: number, z: number, s = 1) {
@@ -348,9 +327,7 @@ function hearth(m: Mesher, x: number, z: number) {
 			)
 	})
 	m.box([x, 0.07, z], [0.2, 0.04, 0.2], '#b4481f')
-	m.made('earth', () =>
-		m.round([x, 0.25, z], 0.36, 0.39, 0.05, C.clay, { sides: 10 }),
-	)
+	ware(m, 'comal', [x, 0.24, z])
 }
 
 /** Three-footed metate with its mano and a heap of dough. */
@@ -371,7 +348,8 @@ function metate(m: Mesher, x: number, z: number) {
 		m.loft(ring(0), ring(0.08), C.lava)
 		m.box([x, 0.24, z - 0.1], [0.52, 0.07, 0.09], C.stone)
 	})
-	jar(m, x + 0.45, 0, z - 0.1, 0.17)
+	ware(m, 'bowl', [x + 0.45, 0, z - 0.1])
+	ware(m, 'molcajete', [x + 0.4, 0, z + 0.22])
 }
 
 function turkey(m: Mesher, x: number, z: number, angle: number) {
@@ -466,8 +444,8 @@ function farmer(m: Mesher) {
 	granary(m, 3.5, 1.75)
 	hearth(m, 2, 0.45)
 	metate(m, 2.95, 0.3)
-	jar(m, 1.15, 0, -0.15, 0.3)
-	jar(m, 1.2, 0, 0.55, 0.22, '#7d4a33')
+	ware(m, 'cantaro', [1.15, 0, -0.15])
+	ware(m, 'olla', [1.2, 0, 0.55], { h: 0.38, color: SOOTY, bare: true })
 	// Turkey pen.
 	canes(m, [-2.3, 1.2], [-2.3, 2.9], 0.65, { gap: 0.2, both: true, seed: 11 })
 	canes(m, [-4.42, 1.2], [-2.3, 1.2], 0.65, { gap: 0.2, both: true, seed: 12 })
@@ -568,9 +546,9 @@ function fisher(m: Mesher) {
 	}
 	hearth(m, 1.5, -0.3)
 	metate(m, -3.3, 0.85)
-	jar(m, 1.05, 0, -2.45, 0.3)
-	jar(m, -0.55, 0, -2.55, 0.2, '#7d4a33')
-	jar(m, 0.95, 0, 0.55, 0.24)
+	ware(m, 'cantaro', [1.05, 0, -2.45])
+	ware(m, 'olla', [-0.55, 0, -2.55], { color: SOOTY, bare: true })
+	ware(m, 'olla', [0.95, 0, 0.55], { h: 0.4 })
 	// Paddle leaning by the door.
 	pole(m, [-2.75, 0.03, -2.65], [-2.75, 1.75, -2.38], 0.03)
 	m.box([-2.75, 0.05, -2.66], [0.22, 0.45, 0.04], PAINT.timber)
@@ -591,8 +569,8 @@ function poorest(m: Mesher) {
 	canes(m, [1.75, 1.68], [3.95, 1.68], 1.2, { both: true, seed: 57 })
 	hearth(m, 2.4, 0.9)
 	metate(m, 3.3, 0.75)
-	jar(m, 3.7, 0, 0.15, 0.24)
-	jar(m, 1.95, 0, 1.35, 0.18, '#7d4a33')
+	ware(m, 'olla', [3.7, 0, 0.15], { h: 0.4 })
+	ware(m, 'olla', [1.95, 0, 1.35], { h: 0.3, color: SOOTY, bare: true })
 	granary(m, -3.6, 1.55, 0.75)
 	for (const [i, [x, z, s]] of (
 		[

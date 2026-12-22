@@ -1,15 +1,10 @@
-import {
-	CylinderGeometry,
-	IcosahedronGeometry,
-	LatheGeometry,
-	TorusGeometry,
-	Vector2,
-} from 'three'
+import { CylinderGeometry, IcosahedronGeometry } from 'three'
 
 import { random } from '../../city'
 import { PAINT } from '../kit'
 import type { LandmarkModel } from '../kit'
 import type { Mesher } from '../mesher'
+import { brazier, pot } from '../pottery'
 
 type Point = [number, number, number]
 
@@ -18,7 +13,6 @@ const C = {
 	grime: '#cfc2a8',
 	floor: '#d3c7ad',
 	red: '#96382a',
-	blue: '#3f7f93',
 	ochre: '#c08a3a',
 	stone: '#8d8172',
 	rock: '#766b5e',
@@ -72,24 +66,6 @@ function standard(m: Mesher, x: number, y: number, z: number, high: number) {
 			i % 2 ? C.paper : C.red,
 		)
 	cone(m, x, y + high, z, 0.6)
-}
-
-function brazier(m: Mesher, x: number, y: number, z: number) {
-	const profile = [
-		[0.001, 0],
-		[0.42, 0],
-		[0.38, 0.12],
-		[0.22, 0.5],
-		[0.24, 0.6],
-		[0.48, 0.98],
-		[0.5, 1.1],
-		[0.38, 1.1],
-		[0.32, 0.98],
-		[0.001, 0.98],
-	].map(([r, up]) => new Vector2(r, up))
-	m.add(new LatheGeometry(profile, 10), [x, y, z], C.lime)
-	m.round([x, y + 0.5, z], 0.27, 0.27, 0.11, C.red, { sides: 10 })
-	m.round([x, y + 0.99, z], 0.32, 0.18, 0.08, C.dark, { sides: 8 })
 }
 
 function pyramid(m: Mesher) {
@@ -182,8 +158,8 @@ function pyramid(m: Mesher) {
 		})
 		m.box([HEAD - 0.2, TOP + 0.9, (a + b) / 2], [1.6, 0.18, 1.05], C.red)
 		cone(m, HEAD - 0.2, TOP + 1.16, (a + b) / 2, 0.8)
-		brazier(m, -4.2, 0, side * 6)
-		brazier(m, 5.5, TOP, side * 5.8)
+		brazier(m, [-4.2, 0, side * 6], 1.1, { sides: 10 })
+		brazier(m, [5.5, TOP, side * 5.8], 1.1, { sides: 10 })
 		standard(m, 4.9, TOP, side * 7, 3.6)
 	}
 }
@@ -292,61 +268,8 @@ function cave(m: Mesher) {
 					{ scale: [1, 0.5, 1] },
 				)
 		})
-		// Covered jars set by the mouth.
-		for (const [dz, s] of [
-			[2.6, 0.34],
-			[3.2, 0.26],
-		] as const) {
-			m.made('earth', () =>
-				m.add(new IcosahedronGeometry(s, 1), [-7, s * 0.9, z + dz], '#a1633f'),
-			)
-			m.round([-7, s * 1.75, z + dz], s * 0.55, s * 0.5, 0.08, C.hide, {
-				sides: 10,
-			})
-		}
-	})
-}
-
-/** Temalacatl on its round stepped platform. Empty: the feast is in spring. */
-function temalacatl(m: Mesher) {
-	const x = -13.5
-	m.made('stone', () => {
-		for (let i = 0; i < 3; i++)
-			m.round([x, i * 0.3, 0], 4.6 - i * 0.6, 4.55 - i * 0.6, 0.3, C.grime, {
-				sides: 32,
-				top: C.floor,
-			})
-		m.round([x, 0.9, 0], 1.3, 1.27, 0.42, C.stone, { sides: 32 })
-		// Sun disc carved on the face, pierced in the middle for the rope.
-		for (const [r, tube] of [
-			[1.16, 0.05],
-			[0.82, 0.04],
-			[0.42, 0.05],
-		] as const)
-			m.add(new TorusGeometry(r, tube, 4, 32), [x, 1.33, 0], C.rockDark, {
-				turn: [Math.PI / 2, 0, 0],
-			})
-		m.round([x, 1.32, 0], 0.24, 0.24, 0.035, C.dark, { sides: 14 })
-		m.box([x, 1.35, 0], [0.09, 0.08, 0.56], C.stone)
-	})
-	m.round([x, 1.02, 0], 1.32, 1.32, 0.16, C.red, { sides: 32 })
-	m.detail(() => {
-		for (let i = 0; i < 8; i++)
-			m.at(x, 1.32, 0, (i / 8) * Math.PI * 2, () => {
-				m.face(
-					[
-						[0.83, 0.02, 0.17],
-						[1.13, 0.02, 0],
-						[0.83, 0.02, -0.17],
-					],
-					C.ochre,
-				)
-				m.box([0.63, 0, 0], [0.16, 0.04, 0.16], C.blue, { angle: 0.8 })
-			})
-		for (let i = 0; i < 24; i++)
-			m.at(x, 0, 0, (i / 24) * Math.PI * 2, () =>
-				m.box([1.31, 1.04, 0], [0.04, 0.12, 0.16], C.paper),
-			)
+		pot(m, 'olla', [-7, 0, z + 2.6], { h: 0.6, sides: 8 })
+		pot(m, 'tlaloc', [-7, 0, z + 3.2], { h: 0.5, sides: 8 })
 	})
 }
 
@@ -382,7 +305,22 @@ export const yopico: LandmarkModel = {
 		pyramid(m)
 		temple(m)
 		cave(m)
-		temalacatl(m)
+		// Temalacatl on its round stepped platform. Empty: the feast is in spring.
+		m.made('stone', () => {
+			for (let i = 0; i < 3; i++)
+				m.round(
+					[-13.5, i * 0.3, 0],
+					4.6 - i * 0.6,
+					4.55 - i * 0.6,
+					0.3,
+					C.grime,
+					{
+						sides: 32,
+						top: C.floor,
+					},
+				)
+		})
+		m.piece('war-stone', [-13.5, 0.9, 0], 0, 0.95)
 		drums(m, -10, 10.5)
 		for (const z of [-7.5, 7.5]) standard(m, -20, 0, z, 4.6)
 		for (const z of [-5.5, 5.5]) standard(m, -13.5, 0, z, 4)

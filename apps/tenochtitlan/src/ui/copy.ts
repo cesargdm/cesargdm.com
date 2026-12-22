@@ -1,5 +1,6 @@
 import type { Locale } from '@city/locale'
 
+import type { Deed, SocialClass } from '../game/rules'
 import type { PackId } from '../shop/packs'
 
 export const APP_COPY: Record<
@@ -19,6 +20,16 @@ export const APP_COPY: Record<
 		later: string
 		offline: string
 		packs: Record<PackId, { name: string; about: string }>
+		tutorial: string
+		skip: string
+		deeds: Record<Deed, string>
+		seeHome: string
+		families: Record<SocialClass, string>
+		home: string
+		lacks: string
+		work: string
+		school: string
+		household: string
 		vitals: Record<'mood' | 'favour' | 'prestige' | 'unrest', string>
 	}
 > = {
@@ -50,6 +61,27 @@ export const APP_COPY: Record<
 				about: 'Cacao, food, timber, stone and fine goods',
 			},
 		},
+		tutorial: 'Tutorial',
+		skip: 'Skip',
+		deeds: {
+			maize: 'Give maize',
+			pottery: 'Give pottery',
+			cloth: 'Give cloth',
+			heal: 'Send healer',
+			hear: 'Hear them',
+			offer: 'Offer together',
+		},
+		seeHome: 'Show home',
+		families: {
+			macehualtin: 'Commoner family',
+			tolteca: 'Artisan family',
+			pipiltin: 'Noble family',
+		},
+		home: 'Home',
+		lacks: 'Missing at home',
+		work: 'Works at',
+		school: 'Learns at',
+		household: 'Household',
 		vitals: {
 			mood: 'Mood',
 			favour: 'Favour',
@@ -85,6 +117,27 @@ export const APP_COPY: Record<
 				about: 'Cacao, alimento, madera, piedra y bienes finos',
 			},
 		},
+		tutorial: 'Tutorial',
+		skip: 'Saltar',
+		deeds: {
+			maize: 'Dar maíz',
+			pottery: 'Dar loza',
+			cloth: 'Dar tela',
+			heal: 'Enviar curandero',
+			hear: 'Escuchar',
+			offer: 'Ofrendar',
+		},
+		seeHome: 'Ver casa',
+		families: {
+			macehualtin: 'Familia macehual',
+			tolteca: 'Familia artesana',
+			pipiltin: 'Familia noble',
+		},
+		home: 'Casa',
+		lacks: 'Falta en casa',
+		work: 'Trabaja en',
+		school: 'Aprende en',
+		household: 'Familia',
 		vitals: {
 			mood: 'Ánimo',
 			favour: 'Favor',

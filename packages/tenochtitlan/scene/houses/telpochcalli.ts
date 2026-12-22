@@ -18,7 +18,6 @@ const BARK = '#7d5f42'
 const THATCH = '#a98a4f'
 const DARK = '#241b15'
 const OBSIDIAN = '#1f1d22'
-const SKIN = '#8f5a3c'
 const COTTON = '#ded3bb'
 const LEAF = '#4f6b35'
 
@@ -57,32 +56,6 @@ function rack(m: Mesher, x: number, z: number, color: string) {
 	shield(m, [x + 1.6, 1.22, z - 0.13], color, true)
 	m.box([x, 0.78, z + 0.1], [3.3, 0.09, 0.09], TIMBER)
 	for (let i = 0; i < 4; i++) club(m, x - 0.9 + i * 0.6, G + 0.22, z)
-}
-
-/** A youth at drill, facing +x of his own frame: breechcloth, shield up, club raised. */
-function fighter(
-	m: Mesher,
-	x: number,
-	z: number,
-	angle: number,
-	color: string,
-) {
-	m.at(x, G, z, angle, () => {
-		m.box([0.2, 0, -0.12], [0.16, 0.74, 0.16], SKIN)
-		m.box([-0.22, 0, 0.14], [0.16, 0.74, 0.16], SKIN)
-		m.box([0, 0.72, 0], [0.3, 0.2, 0.44], COTTON)
-		m.box([0, 0.92, 0], [0.26, 0.52, 0.42], SKIN)
-		m.add(clump, [0.02, 1.62, 0], SKIN, { scale: [0.19, 0.22, 0.19] })
-		m.box([-0.04, 1.68, 0], [0.26, 0.14, 0.28], DARK)
-		// Shield arm forward, club arm cocked over the shoulder.
-		m.box([0.22, 1.16, -0.26], [0.42, 0.11, 0.11], SKIN)
-		m.add(disc, [0.48, 1.18, -0.2], color, {
-			turn: [0, 0, Math.PI / 2],
-			scale: [0.3, 0.07, 0.3],
-		})
-		m.box([-0.12, 1.3, 0.28], [0.12, 0.36, 0.11], SKIN)
-		club(m, -0.14, 1.46, 0.28)
-	})
 }
 
 /** Firewood the youths brought down from the hills, stacked between two stakes. */
@@ -265,8 +238,6 @@ function porch(m: Mesher, color: string) {
 /** What every telpochcalli has in its yard. */
 function yard(m: Mesher, color: string) {
 	for (const side of [-1, 1]) rack(m, side * 4.4, -8.3, color)
-	fighter(m, -7.6, -5.6, 0, RED)
-	fighter(m, -6, -5.5, Math.PI, OCHRE)
 	altar(m, 7.3, -0.3)
 	firewood(m, 10.5, -1.4)
 }

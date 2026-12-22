@@ -1,29 +1,44 @@
 import { Group, Mesh } from 'three'
-import type { Camera, Frustum, Material } from 'three'
+import type { Camera, Frustum, Material, Vector3 } from 'three'
 
 import { breathe } from '../breathe'
 import { random } from '../city'
 import { LANDMARKS } from '../data'
 import type { Building, Ground, GroundKind, World } from '../world'
 
+import { SMALL } from './device'
 import { HOUSE_MODELS } from './houses'
 import { LANDMARK_MODELS } from './landmarks'
 import { drawWorks, linesGeometry } from './lines'
 import { Mesher } from './mesher'
-import { GROUND_MODELS, model, TREE, WILLOW } from './models'
+import type { Placement } from './mesher'
+import {
+	CROPS,
+	GROUND_MODELS,
+	model,
+	REEDS,
+	TREE,
+	WEEDS,
+	WILLOW,
+} from './models'
 import type { Model } from './models'
 import { createPool } from './pool'
 import type { Item } from './pool'
+import { drawSite, isSite } from './sites'
+import type { Site } from './sites'
+import { createStatues } from './statues'
 
 const CHUNK = 450
 /** Metres from a chunk at which its plainer models take over. */
-const NEAR = { building: 380, ground: 500, foliage: 180 }
-const DETAIL = 420
+const NEAR = SMALL
+	? { building: 150, ground: 200, foliage: 80 }
+	: { building: 280, ground: 380, foliage: 180 }
+const DETAIL = SMALL ? 130 : 260
 
 const TINTS = {
 	house: ['#ffffff', '#fbf1e2', '#f3e2cb', '#ecd3b4', '#f7ecdf', '#e6c9a6'],
 	lot: ['#ffffff', '#e8e0c8', '#c3cf94', '#d2d59c', '#f2dfc0'],
-	chinampa: ['#ffffff', '#e9e29a', '#c9e08a', '#f0c987', '#a9cf8e', '#d8a884'],
+	chinampa: ['#ffffff', '#f0ead0', '#dde6c4', '#efdcc0', '#cfdcc2', '#e2cdba'],
 	tree: ['#ffffff', '#dfe8b8', '#c4dca6', '#f0e6a8'],
 	plain: ['#ffffff'],
 }
@@ -62,8 +77,11 @@ export async function createCityView(
 	world: World,
 	materials: { building: Material; ground: Material; foliage: Material },
 	heightAt: (x: number, z: number) => number,
+	carver?: Worker,
 ) {
 	const root = new Group()
+	const statues = createStatues(materials.building, carver)
+	root.add(statues.root)
 	const houses = await drawHouses()
 	const poolsOf = <K>(
 		models: Iterable<readonly [K, Model]>,
@@ -84,7 +102,7 @@ export async function createCityView(
 		NEAR.ground,
 	)
 	const treePools = poolsOf(
-		[TREE, WILLOW].map((tree) => [tree, tree] as const),
+		[TREE, WILLOW, CROPS, WEEDS, REEDS].map((tree) => [tree, tree] as const),
 		materials.foliage,
 		NEAR.foliage,
 	)
@@ -103,10 +121,16 @@ export async function createCityView(
 		for (const piece of pieces) {
 			const { id, kind, x, z, w, d, angle, top } = piece
 			const rand = random(id)
-			const plant = (tree: Model, tx: number, tz: number, size: number) => {
+			const plant = (
+				tree: Model,
+				tx: number,
+				tz: number,
+				size: number,
+				sunk = 0,
+			) => {
 				push(trees, tree, {
 					x: tx,
-					y: top,
+					y: top + sunk,
 					z: tz,
 					angle: rand() * 6.3,
 					w: size,
@@ -118,7 +142,7 @@ export async function createCityView(
 			push(ground, kind, {
 				x,
 				// Overlapping pieces of one road would flicker at equal heights.
-				y: top + (id % 7) * 0.004,
+				y: top + (id % 7) * 0.012,
 				z,
 				angle,
 				w,
@@ -130,18 +154,46 @@ export async function createCityView(
 				),
 			})
 			if (kind === 'chinampa') {
+				const lengths = Math.floor(w / CROPS.w)
+				for (let i = 0; i < lengths; i++)
+					push(trees, CROPS, {
+						x: x + ((i + 0.5) / lengths - 0.5) * w,
+						y: top,
+						z,
+						angle: rand() < 0.5 ? 0 : Math.PI,
+						w: CROPS.w,
+						h: 0.8 + rand() * 0.35,
+						d: d * 0.95,
+						tint: pick(TINTS.tree, rand),
+					})
 				for (let t = 6 + rand() * 9; t < w; t += 7 + rand() * 13)
 					plant(WILLOW, x - w / 2 + t, z + d * 0.44, 0.7 + rand() * 0.5)
-			} else if (kind === 'lot' && w > 12)
-				for (let i = 0; i < (w * d) / (w > 300 ? 420 : 130); i++) {
+			} else if (kind === 'lot' && w > 12) {
+				// Reeds where the bank meets a canal.
+				for (const side of [-1, 1])
+					for (const [length, across, turned] of [
+						[w, d, false],
+						[d, w, true],
+					] as const)
+						for (let t = 2 + rand() * 6; t < length; t += 3 + rand() * 9) {
+							const edge = side * (across / 2)
+							const at = (out: number) =>
+								turned
+									? ([x + edge + side * out, z - d / 2 + t] as const)
+									: ([x - w / 2 + t, z + edge + side * out] as const)
+							if (!world.groundAt(...at(1.5)) && world.groundAt(...at(-0.5)))
+								plant(REEDS, ...at(0.1), 0.7 + rand() * 0.6, -1)
+						}
+				for (let i = 0; i < (w * d) / (w > 300 ? 420 : 55); i++) {
 					const tx = x + (rand() - 0.5) * (w - 4)
 					const tz = z + (rand() - 0.5) * (d - 4)
 					if (
 						world.groundAt(tx, tz)?.top === top &&
 						world.isClear({ x: tx, z: tz, w: 4, d: 4, angle: 0 })
 					)
-						plant(TREE, tx, tz, 0.6 + rand() * 0.5)
+						plant(rand() < 0.4 ? TREE : WEEDS, tx, tz, 0.6 + rand() * 0.5)
 				}
+			}
 		}
 		return { ground, trees }
 	}
@@ -177,18 +229,45 @@ export async function createCityView(
 		}
 		drawBuildings(key, buildings)
 	}
+	const floorOf = ({ district, x, z, base }: Building) =>
+		district === 'mainland' ? heightAt(x, z) : base
+	const sites = new Map<number, Site>()
+	const raiseSite = (building: Building) => {
+		const { id } = building
+		const drawn = sites.get(id)
+		const going = world.buildings.has(id) && isSite(building)
+		const next = going
+			? drawSite(
+					building,
+					floorOf(building),
+					0.92 + random(id)() * 0.2,
+					materials.building,
+					drawn,
+				)
+			: undefined
+		if (next === drawn) return false
+		for (const mesh of drawn?.meshes ?? []) {
+			mesh.geometry.dispose()
+			root.remove(mesh)
+		}
+		sites.delete(id)
+		if (!next) return true
+		sites.set(id, next)
+		for (const mesh of next.meshes) {
+			settle(mesh)
+			root.add(mesh)
+		}
+		return true
+	}
 	const drawBuildings = (key: string, buildings: Building[]) => {
 		const byKind = new Map<string, Item[]>()
 		for (const building of buildings) {
-			if (building.kind === 'landmark') continue
+			if (building.kind === 'landmark' || isSite(building)) continue
 			const tint = random(building.id)
 			const { variants } = HOUSE_MODELS[building.kind]
 			push(byKind, `${building.kind}|${building.id % variants.length}`, {
 				...building,
-				y:
-					building.district === 'mainland'
-						? heightAt(building.x, building.z)
-						: building.base,
+				y: floorOf(building),
 				h: (0.92 + tint() * 0.2) * Math.max(0.12, building.built ?? 1),
 				tint: building.kind === 'temple' ? '#ffffff' : pick(TINTS.house, tint),
 				building: building.id,
@@ -220,19 +299,23 @@ export async function createCityView(
 
 	const landmarks = new Map<
 		number,
-		{ body: Mesh; detail: Mesh; reach: number }
+		{ body: Mesh; detail: Mesh; reach: number; pieces: Placement[] }
 	>()
 	const drawLandmark = (building: Building) => {
 		const mark = LANDMARKS.find((item) => item.id === building.landmark)
 		const drawn = landmarks.get(building.id)
 		if (!mark) return
-		if (!world.buildings.has(building.id)) {
+		// An old temple stays in sight until the new one closes over it.
+		const { built, size = 1, core } = building
+		const scale = built === undefined ? size : core
+		if (!world.buildings.has(building.id) || scale === undefined) {
 			if (!drawn) return
 			for (const mesh of [drawn.body, drawn.detail]) {
 				mesh.geometry.dispose()
 				root.remove(mesh)
 			}
 			landmarks.delete(building.id)
+			statues.set(building.id, [], { x: 0, y: 0, z: 0, scale: 1 })
 			return
 		}
 		let shown = drawn
@@ -250,14 +333,20 @@ export async function createCityView(
 					return mesh
 				},
 			) as [Mesh, Mesh]
-			shown = { body, detail, reach: Math.max(mark.w, mark.d) / 2 }
+			shown = {
+				body,
+				detail,
+				reach: Math.max(mark.w, mark.d) / 2,
+				pieces: mesher.pieces,
+			}
 			landmarks.set(building.id, shown)
 		}
-		const { size = 1, built = 1 } = building
 		for (const mesh of [shown.body, shown.detail]) {
-			mesh.scale.set(size, size * Math.max(0.04, built), size)
+			mesh.scale.setScalar(scale)
 			settle(mesh)
 		}
+		const { x, base: y, z } = building
+		statues.set(building.id, shown.pieces, { x, y, z, scale })
 	}
 
 	let lines: Mesh | undefined
@@ -278,6 +367,7 @@ export async function createCityView(
 		await breathe()
 	}
 	for (const building of world.buildings.values()) {
+		if (raiseSite(building)) await breathe()
 		if (!building.landmark) continue
 		drawLandmark(building)
 		await breathe()
@@ -288,28 +378,36 @@ export async function createCityView(
 	/** Chunks where only how far a building has come changed. */
 	const growing = new Set<string>()
 	const dirtyLandmarks = new Set<Building>()
+	const dirtySites = new Set<Building>()
 	let dirtyLines = false
 	const stop = world.onChange((change) => {
 		if (change.type === 'way') return
 		if (change.type === 'feature') dirtyLines = true
 		else if (change.type === 'ground')
 			dirty.add(chunkKey(change.ground.x, change.ground.z))
+		else if (sites.has(change.building.id) && isSite(change.building))
+			dirtySites.add(change.building)
 		else if (change.building.landmark) {
+			dirtySites.add(change.building)
 			dirtyLandmarks.add(change.building)
 			// Trees make way for it.
 			const { x, z } = change.building
 			const floor = change.type === 'add' && world.groundAt(x, z)
 			if (floor) dirty.add(chunkKey(floor.x, floor.z))
-		} else
-			(change.type === 'change' ? growing : dirty).add(
+		} else {
+			dirtySites.add(change.building)
+			;(change.type === 'change' ? growing : dirty).add(
 				chunkKey(change.building.x, change.building.z),
 			)
+		}
 	})
 
 	return {
 		root,
+		foliage: [...treePools.values()].flatMap(({ meshes }) => meshes),
 		modelOf: (kind: string) => houses.get(`${kind}|0`)!,
 		pickable: () => [
+			...[...sites.values()].flatMap(({ meshes }) => meshes),
 			...[...landmarks.values()].map(({ body }) => body),
 			...[...housePools.values()].flatMap(({ meshes }) =>
 				meshes.filter((mesh) => mesh.count),
@@ -333,9 +431,18 @@ export async function createCityView(
 					}
 		},
 		/** Redraws changed chunks; true when anything changed. */
-		refresh() {
+		refresh(eye: Vector3) {
+			let raised = statues.update(eye)
+			for (const building of dirtySites) {
+				dirtySites.delete(building)
+				// One redrawn a frame is as many as nobody notices.
+				if (raiseSite(building)) {
+					raised = true
+					break
+				}
+			}
 			if (!dirty.size && !growing.size && !dirtyLandmarks.size && !dirtyLines)
-				return false
+				return raised
 			for (const key of dirty) growing.delete(key)
 			if (dirty.size)
 				for (const [key, chunk] of chunksOf(dirty)) drawChunk(key, chunk)
@@ -353,6 +460,7 @@ export async function createCityView(
 		dispose() {
 			stop()
 			for (const pool of pools) pool.dispose()
+			statues.dispose()
 			root.traverse((object) => {
 				if (object instanceof Mesh) object.geometry.dispose()
 			})

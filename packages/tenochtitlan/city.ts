@@ -40,14 +40,14 @@ export const TOP: Record<GroundKind, number> = {
 export type Box = { x0: number; z0: number; x1: number; z1: number }
 
 /** Walled or paved compounds the street grid stops at. */
-export const PRECINCT: Box = { x0: -255, z0: -185, x1: 105, z1: 145 }
+export const PRECINCT: Box = { x0: -255, z0: -185, x1: 105, z1: 160 }
 export const TLATELOLCO_PRECINCT: Box = {
 	x0: -990,
 	z0: -1860,
 	x1: -690,
 	z1: -1570,
 }
-const PLAZA_MAYOR: Box = { x0: -255, z0: 170, x1: -8, z1: 386 }
+const PLAZA_MAYOR: Box = { x0: -255, z0: 177, x1: -63, z1: 386 }
 
 function footprint(id: string, margin: number): Box {
 	const mark = LANDMARKS.find((item) => item.id === id)!
@@ -61,15 +61,39 @@ function footprint(id: string, margin: number): Box {
 
 /**
  * Sahagún lists 78 buildings in the precinct and few have been placed. These
- * stand in for the smaller ones: x, z and side.
+ * stand in for the smaller ones, wherever the known ones leave room, clear of
+ * the ways in from the gates and of the open court before the Templo Mayor.
  */
-const PRECINCT_SHRINES = [
-	[-222, -70, 20],
-	[-222, -28, 16],
-	[-222, 50, 20],
-	[-110, 116, 18],
-	[74, -40, 18],
-] as const
+function precinctShrines() {
+	const taken: Box[] = [
+		...LANDMARKS.map(({ id }) => footprint(id, 5)),
+		{ x0: -120, z0: -32, x1: -30, z1: 40 },
+		{ x0: PRECINCT.x0, z0: 2, x1: PRECINCT.x1, z1: 22 },
+		{ x0: -11, z0: PRECINCT.z0, x1: 11, z1: PRECINCT.z1 },
+	]
+	const rand = random(1521)
+	const shrines: [x: number, z: number, size: number][] = []
+	for (let i = 0; i < 400 && shrines.length < 22; i++) {
+		const size = 9 + Math.floor(rand() ** 2 * 11)
+		const reach = size / 2 + 12
+		// In rows, as the excavated ones stand.
+		const along = (from: number, to: number) =>
+			Math.round((from + reach + rand() * (to - from - reach * 2)) / 6) * 6
+		const x = along(PRECINCT.x0, PRECINCT.x1)
+		const z = along(PRECINCT.z0, PRECINCT.z1)
+		const half = size / 2
+		const box = { x0: x - half, z0: z - half, x1: x + half, z1: z + half }
+		if (taken.some((other) => touches(box, other))) continue
+		shrines.push([x, z, size])
+		taken.push({
+			x0: box.x0 - 7,
+			z0: box.z0 - 7,
+			x1: box.x1 + 7,
+			z1: box.z1 + 7,
+		})
+	}
+	return shrines
+}
 
 const RESERVED: Box[] = [
 	PRECINCT,
@@ -111,7 +135,7 @@ const KNOWN_Z = [
 	canal(-640, 9),
 	street(-194, 12),
 	street(12, 14), // Tacuba – Guatemala, the east–west divide
-	street(156, 14),
+	street(170, 14),
 	both(396, 5, 7.5), // Acequia Real, today's Corregidora
 ]
 
@@ -139,6 +163,12 @@ function fillWays(
 	return [...ways, stops.at(-1)!]
 }
 
+/**
+ * The north–south divide steps west below the precinct, as Argentina and Pino
+ * Suárez still do, to pass in front of Moctezuma's palace.
+ */
+const divideAt = (z: number) => (z > PRECINCT.z1 ? -55.5 : 0)
+
 const span = (way: Way) => way.land + way.water
 
 /** Land lies on the low side of a way, water on the high side. */
@@ -165,8 +195,9 @@ export function touches(a: Box, b: Box) {
 
 export function districtAt(x: number, z: number): District {
 	if (z < TEZONTLALLI) return 'tlatelolco'
-	if (z < 12) return x < 0 ? 'cuepopan' : 'atzacoalco'
-	return x < 0 ? 'moyotlan' : 'teopan'
+	const west = x < divideAt(z)
+	if (z < 12) return west ? 'cuepopan' : 'atzacoalco'
+	return west ? 'moyotlan' : 'teopan'
 }
 
 /** 1 in the two centres, 0 where the city thins out into chinampas. */
@@ -193,6 +224,11 @@ export function buildCity(seed = 1325): City {
 	const island = ISLAND.map(project)
 	const xs = fillWays(KNOWN_X, -2300, 2100, 176, rand)
 	const zs = fillWays(KNOWN_Z, -2900, 2300, 92, rand)
+
+	const wayAt = (i: number, j: number): Way => {
+		const way = xs[i]!
+		return way.at ? way : { ...way, at: divideAt(zs[j]!.at) }
+	}
 
 	const ground = (
 		kind: GroundKind,
@@ -228,7 +264,7 @@ export function buildCity(seed = 1325): City {
 			base: id === 'acachinanco' ? TOP.street : TOP.plaza,
 		})
 
-	for (const [x, z, size] of PRECINCT_SHRINES)
+	for (const [x, z, size] of precinctShrines())
 		world.addBuilding({
 			kind: 'temple',
 			district: districtAt(x, z),
@@ -243,8 +279,9 @@ export function buildCity(seed = 1325): City {
 	// Ways: a node at each crossing, a strip of land and water between them.
 	const reserved = (box: Box) => RESERVED.some((other) => touches(box, other))
 	const inside = (x: number, z: number) => inPolygon([x, z], island)
-	const nodeIds: number[][] = xs.map((wx) =>
-		zs.map((wz) => {
+	const nodeIds: number[][] = xs.map((_, i) =>
+		zs.map((wz, j) => {
+			const wx = wayAt(i, j)
 			const open =
 				inside(wx.at, wz.at) &&
 				!reserved({ x0: wx.at, x1: wx.at, z0: wz.at, z1: wz.at })
@@ -254,19 +291,26 @@ export function buildCity(seed = 1325): City {
 
 	for (let i = 0; i < xs.length; i++)
 		for (let j = 0; j < zs.length; j++) {
-			const wx = xs[i]!
+			const wx = wayAt(i, j)
 			const wz = zs[j]!
 			const id = nodeIds[i]![j]!
 			const x0 = wx.at - span(wx) / 2
 			const z0 = wz.at - span(wz) / 2
+			const [x1, z1] = [x0 + span(wx), z0 + span(wz)]
+			/** A canal between two walled grounds is paved over. */
+			const flows =
+				(wx.water &&
+					!(
+						reserved({ x0, x1, z0: z0 - 9, z1: z0 }) &&
+						reserved({ x0, x1, z0: z1, z1: z1 + 9 })
+					)) ||
+				(wz.water &&
+					!(
+						reserved({ x0: x0 - 9, x1: x0, z0, z1 }) &&
+						reserved({ x0: x1, x1: x1 + 9, z0, z1 })
+					))
 			if (id >= 0 && (wx.land || wz.land))
-				ground(
-					wx.water || wz.water ? 'bridge' : 'street',
-					x0,
-					z0,
-					x0 + span(wx),
-					z0 + span(wz),
-				)
+				ground(flows ? 'bridge' : 'street', x0, z0, x1, z1)
 
 			const south = nodeIds[i]![j + 1]
 			if (id >= 0 && south !== undefined && south >= 0) {
@@ -280,7 +324,7 @@ export function buildCity(seed = 1325): City {
 			}
 			const east = nodeIds[i + 1]?.[j]
 			if (id >= 0 && east !== undefined && east >= 0) {
-				const next = xs[i + 1]!
+				const next = wayAt(i + 1, j)
 				const from = wx.at + span(wx) / 2
 				const to = next.at - span(next) / 2
 				if (!reserved({ x0: from, x1: to, z0, z1: z0 + span(wz) })) {
@@ -299,9 +343,10 @@ export function buildCity(seed = 1325): City {
 
 	for (let i = 0; i + 1 < xs.length; i++)
 		for (let j = 0; j + 1 < zs.length; j++) {
+			const [west, east] = [wayAt(i, j), wayAt(i + 1, j)]
 			const block: Box = {
-				x0: xs[i]!.at + span(xs[i]!) / 2,
-				x1: xs[i + 1]!.at - span(xs[i + 1]!) / 2,
+				x0: west.at + span(west) / 2,
+				x1: east.at - span(east) / 2,
 				z0: zs[j]!.at + span(zs[j]!) / 2,
 				z1: zs[j + 1]!.at - span(zs[j + 1]!) / 2,
 			}
@@ -313,10 +358,10 @@ export function buildCity(seed = 1325): City {
 
 	for (let i = 0; i + 1 < xs.length; i++)
 		for (let j = 0; j + 1 < zs.length; j++) {
-			const [west, north] = [xs[i]!, zs[j]!]
+			const [west, north] = [wayAt(i, j), zs[j]!]
 			const z = north.at + span(north) / 2
 			const x = west.at + span(west) / 2
-			const wide = xs[i + 1]!.at - x
+			const wide = wayAt(i + 1, j).at - x
 			if (north.water)
 				for (const at of [0.22, 0.7])
 					addPlank(world, [x + wide * at, z], north.water, 'z', wide * 0.3)
@@ -426,6 +471,7 @@ function addPlank(
 		)
 			continue
 		const [cx, cz] = at(-water / 2)
+		if (world.groundAt(cx, cz)) continue
 		const size = { w: 1.8, d: water + 1.2 }
 		const plank = {
 			x: cx,

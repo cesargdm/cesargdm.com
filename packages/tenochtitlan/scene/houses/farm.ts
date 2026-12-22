@@ -1,16 +1,18 @@
 import { CylinderGeometry, Euler, Quaternion, Vector3 } from 'three'
 
 import { random } from '../../city'
-import { PAINT } from '../kit'
+import { heap as mound, PAINT } from '../kit'
 import type { HouseModel } from '../kit'
 import type { Mesher } from '../mesher'
+
+import { cooking } from './wares'
 
 type P = [number, number, number]
 
 const C = {
 	yard: '#9c8565',
 	lime: '#e9e1d0',
-	adobe: '#b09272',
+	adobe: PAINT.adobe,
 	red: '#96382a',
 	mud: '#3b3127',
 	chapin: '#54422f',
@@ -297,19 +299,27 @@ function seedbed(
 /** A heap of canal muck with water weed thrown over it. */
 function heap(m: Mesher, x: number, z: number, r: number) {
 	m.made('earth', () => {
-		m.round([x, 0, z], r, r * 0.55, r * 0.35, C.mud, { sides: 7 })
-		m.round([x + 0.1, r * 0.35, z], r * 0.55, 0.08, r * 0.3, C.mud, {
-			sides: 5,
-		})
+		mound(m, [x, 0, z], r, r * 0.6, C.mud, 9, 'earth')
 	})
 	m.made('plant', () => {
-		for (const [dx, y, dz, s] of [
-			[-0.45, 0.12, 0.25, 0.5],
-			[0.3, 0.4, -0.15, 0.38],
-		] as const)
-			m.round([x + r * dx, r * y, z + r * dz], r * s, 0, r * 0.35, C.weed, {
-				sides: 5,
-			})
+		mound(
+			m,
+			[x - r * 0.4, r * 0.12, z + r * 0.2],
+			r * 0.5,
+			r * 0.35,
+			C.weed,
+			7,
+			'earth',
+		)
+		mound(
+			m,
+			[x + r * 0.25, r * 0.35, z - r * 0.1],
+			r * 0.4,
+			r * 0.33,
+			C.weed,
+			7,
+			'earth',
+		)
 	})
 }
 
@@ -477,6 +487,7 @@ export const farm: HouseModel = {
 		(m) => {
 			lot(m)
 			house(m, [-3.5, -3.5], [6, 3.8], C.lime, 'flat')
+			cooking(m, -1.2, 0.04, -0.8)
 			cuexcomatl(m, 1.2, -4.3, 1.1)
 			cuexcomatl(m, 4.3, -4.1, 0.95)
 			seedbed(m, 4.6, 0.9, 6, 7, 5)
@@ -496,6 +507,7 @@ export const farm: HouseModel = {
 		(m) => {
 			lot(m)
 			house(m, [3.4, -3.5], [5.6, 3.5], C.adobe, 'thatch')
+			cooking(m, -0.2, 0.04, -0.4)
 			cencalli(m, -3.9, -3.7, 3.4, 2.4)
 			seedbed(m, -4.6, 1, 6, 6, 8)
 			rack(m, 4.8, 1.3, Math.PI / 2, 3.4, 23)
@@ -515,6 +527,7 @@ export const farm: HouseModel = {
 			lot(m)
 			house(m, [-1.2, -3.9], [5.2, 3.2], C.lime, 'flat')
 			house(m, [-4.8, 0.3], [3, 3.6], C.adobe, 'thatch')
+			cooking(m, -1, 0.04, -1.2)
 			cuexcomatl(m, -5.4, -4.2, 1.1)
 			seedbed(m, 4.4, -1.4, 7, 8, 13)
 			rack(m, -0.2, 3.9, 0, 3, 37)

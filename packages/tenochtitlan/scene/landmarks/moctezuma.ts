@@ -8,7 +8,8 @@ import {
 import { random } from '../../city'
 import { PAINT } from '../kit'
 import type { LandmarkModel } from '../kit'
-import type { Mesher } from '../mesher'
+import type { Mesher, Point } from '../mesher'
+import { brazier, pot } from '../pottery'
 
 const WHITE = '#e9e1d0'
 const SHADE = '#d6cab2'
@@ -192,21 +193,6 @@ function stair(m: Mesher, width: number, rise: number, tread: number) {
 		m.loft(ring(-run - 0.02, 0.02), ring(-tread * 1.5, rise), RED)
 		m.box([-tread * 0.75, rise, z], [tread * 1.6, 0.55, 1.2], WHITE)
 	}
-}
-
-function brazier(m: Mesher, x: number, y: number, z: number) {
-	const profile = [
-		[0, 0],
-		[0.55, 0],
-		[0.32, 0.55],
-		[0.75, 1.25],
-		[0.62, 1.3],
-		[0, 1.15],
-	].map(([r, h]) => new Vector2(r, h))
-	m.add(new LatheGeometry(profile, 8), [x, y, z], '#a4633f')
-	m.detail(() =>
-		m.add(new IcosahedronGeometry(0.4, 0), [x, y + 1.25, z], '#3b332e'),
-	)
 }
 
 /** Cloth banner on a pole, with a feather tuft. */
@@ -395,18 +381,19 @@ function tribute(m: Mesher, x: number, z: number, seed: number) {
 			)
 	}
 	m.detail(() => {
-		for (let i = 0; i < 6; i++)
-			m.round(
-				[x + rand() * 4 - 2, P, z + 2.3 + rand()],
-				0.35,
-				0.25,
-				0.5 + rand() * 0.3,
-				i % 2 ? '#a4633f' : PAINT.thatch,
-				{
+		for (let i = 0; i < 6; i++) {
+			const at: Point = [x + i * 0.8 - 2, P, z + 2.3 + rand()]
+			if (i % 2)
+				pot(m, i === 3 ? 'cantaro' : 'tinaja', at, {
+					h: 0.5 + rand() * 0.3,
+					sides: 8,
+				})
+			else
+				m.round(at, 0.35, 0.25, 0.5 + rand() * 0.3, PAINT.thatch, {
 					sides: 7,
 					top: DARK,
-				},
-			)
+				})
+		}
 	})
 }
 
@@ -458,7 +445,7 @@ function draw(m: Mesher) {
 			P + 4.8,
 		)
 		standard(m, -92, P, s * 13.5, s < 0 ? RED : OCHRE)
-		brazier(m, -94.5, P, s * 10)
+		brazier(m, [-94.5, P, s * 10], 1.3, { sides: 10 })
 	}
 	// Painted base of the west range's two end walls.
 	for (const s of [-1, 1]) m.box([-81, P, s * 94], [18.1, 0.95, 0.1], RED)
@@ -554,9 +541,9 @@ function draw(m: Mesher) {
 			P + LOW,
 		)
 		place(m, 18, s * 42, EAST, () => trim(m, 48, 4.2), P + LOW)
-		brazier(m, -10, P, s * 11.5)
+		brazier(m, [-10, P, s * 11.5], 1.3, { sides: 10 })
 		standard(m, -2.5, P + LOW, s * 17.5, s < 0 ? BLUE : RED)
-		brazier(m, -1.5, P + LOW, s * 8.6)
+		brazier(m, [-1.5, P + LOW, s * 8.6], 1.3, { sides: 10 })
 	}
 	m.box([10, P, 0], [28, LOW, 18], WHITE, { top: FLOOR })
 	place(m, -4, 0, 0, () => stair(m, 15.6, LOW, 0.3))

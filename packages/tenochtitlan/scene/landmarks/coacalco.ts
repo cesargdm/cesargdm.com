@@ -12,6 +12,7 @@ import {
 import { random } from '../../city'
 import type { LandmarkModel } from '../kit'
 import type { Mesher } from '../mesher'
+import { pot } from '../pottery'
 
 // Sahagún: Coacalco was a barred room "like a prison" for the gods of conquered towns.
 // Durán, Historia ch. 58: Motecuhzoma II's Coateocalli, within the precinct of Huitzilopochtli.
@@ -69,57 +70,6 @@ function block(
 	)
 }
 
-/** A feathered serpent's head with open jaws, looking along local +x. */
-function serpentHead(m: Mesher, s: number) {
-	m.made('stone', () => {
-		const part = (
-			x: number,
-			y: number,
-			z: number,
-			w: number,
-			h: number,
-			d: number,
-			color: string,
-		) => m.box([x * s, y * s, z * s], [w * s, h * s, d * s], color)
-		part(0.15, 0, 0, 0.9, 0.2, 0.66, C.basalt)
-		part(0.05, 0.2, 0, 0.6, 0.2, 0.56, C.red)
-		m.frustum(
-			[0.2 * s, 0.4 * s, 0],
-			[1.05 * s, 0.72 * s],
-			[0.75 * s, 0.56 * s],
-			0.34 * s,
-			C.green,
-		)
-		// Snout curled up, forked tongue hanging over the lower jaw.
-		part(0.7, 0.62, 0, 0.18, 0.24, 0.4, C.green)
-		part(0.66, 0.2, 0, 0.3, 0.06, 0.2, C.red)
-		for (const side of [-1, 1]) {
-			m.add(ball, [0.28 * s, 0.66 * s, side * 0.34 * s], C.white, {
-				scale: [0.13 * s, 0.13 * s, 0.08 * s],
-			})
-			m.add(ball, [0.31 * s, 0.66 * s, side * 0.41 * s], C.black, {
-				scale: [0.06 * s, 0.06 * s, 0.04 * s],
-			})
-			part(0.22, 0.76, side * 0.29, 0.5, 0.1, 0.16, C.ochre)
-			m.add(cone, [0.55 * s, 0.31 * s, side * 0.22 * s], C.white, {
-				turn: [Math.PI, 0, 0],
-				scale: [0.06 * s, 0.22 * s, 0.06 * s],
-			})
-			// Collar of feathers.
-			for (let i = 0; i < 3; i++)
-				m.add(
-					cone,
-					[-0.4 * s, (0.25 + i * 0.2) * s, side * 0.34 * s],
-					i % 2 ? C.ochre : C.green,
-					{
-						turn: [0, 0, 1.75 - i * 0.2],
-						scale: [0.13 * s, 0.6 * s, 0.07 * s],
-					},
-				)
-		}
-	})
-}
-
 /** An undulating feathered body between two points at the foot of a wall. */
 function serpentBody(
 	m: Mesher,
@@ -170,7 +120,7 @@ function idol(m: Mesher, x: number, y: number, z: number, god: God, turn = 0) {
 		m.at(0, 0.6, 0, 0, () => figure(m, god))
 		m.detail(() => {
 			// A little offering left at its feet: copal bowl and paper.
-			m.round([0.55, 0.6, 0.45], 0.1, 0.16, 0.12, C.clay, { sides: 7 })
+			pot(m, 'bowl', [0.55, 0.6, 0.45], { h: 0.12, sides: 7 })
 			block(m, 0.76, 0.79, 0.12, 0.45, -0.35, 0.1, C.white)
 		})
 	})
@@ -433,13 +383,11 @@ function platform(m: Mesher) {
 			] as [number, number, number][]
 		m.loft(run(foot, 0), run(x0 - 0.3, P + 0.1), C.stucco)
 		block(m, x0 - 0.4, x0 + 0.4, P + 0.1, P + 0.6, zz - 0.48, zz + 0.48, C.red)
-		m.at(foot - 0.15, 0, zz, Math.PI, () => serpentHead(m, 1.05))
+		m.piece('serpent-plumed', [foot - 0.15, 0, zz], 0, 1.05)
 		// Bodies along the platform foot; heads rear at the west corners.
 		serpentBody(m, [x0 - 0.15, side * 15.2], [x0 - 0.15, side * 5.6])
 		serpentBody(m, [x1 - 0.5, side * (z + 0.15)], [x0 + 0.2, side * (z + 0.15)])
-		m.at(x0 - 0.6, 0, side * 15.9, Math.PI - side * 0.6, () =>
-			serpentHead(m, 0.95),
-		)
+		m.piece('serpent-plumed', [x0 - 0.6, 0, side * 15.9], -side * 0.6, 0.95)
 	}
 	serpentBody(m, [x1 + 0.15, 15.6], [x1 + 0.15, -15.6])
 }
@@ -527,8 +475,7 @@ function court(m: Mesher) {
 			[-12.2, -14],
 			[-12.8, 13.9],
 		] as const) {
-			m.round([x, P, z], 0.18, 0.36, 0.4, C.clay, { sides: 9 })
-			m.round([x, P + 0.4, z], 0.36, 0.14, 0.3, C.clay, { sides: 9 })
+			pot(m, 'tinaja', [x, P, z], { sides: 7 })
 		}
 		// Hand and splash grime on the dado.
 		for (let i = 0; i < 24; i++) {

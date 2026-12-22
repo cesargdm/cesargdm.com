@@ -3,6 +3,8 @@ import { PAINT } from '../kit'
 import type { HouseModel } from '../kit'
 import type { Mesher } from '../mesher'
 
+import { ware } from './wares'
+
 type P = [number, number, number]
 type Rect = [x: number, z: number, w: number, d: number]
 
@@ -229,30 +231,6 @@ function pool(m: Mesher, [x, z, w, d]: Rect) {
 	})
 }
 
-/** A gardener bent over a bed with an oak digging stick, facing -z. */
-function gardener(m: Mesher, x: number, z: number, angle: number) {
-	m.at(x, 0, z, angle, () => {
-		for (const s of [-0.11, 0.11]) m.box([s, 0, 0], [0.12, 0.55, 0.14], C.skin)
-		m.box([0, 0.5, 0], [0.36, 0.22, 0.24], C.cotton)
-		m.frustum([0, 0.68, -0.04], [0.32, 0.24], [0.42, 0.26], 0.3, C.skin)
-		m.frustum([0, 0.96, -0.13], [0.42, 0.26], [0.34, 0.22], 0.24, C.cotton)
-		m.box([0, 1.2, -0.24], [0.22, 0.24, 0.22], C.skin)
-		m.box([0, 1.37, -0.22], [0.25, 0.11, 0.25], PAINT.black)
-		for (const s of [-0.24, 0.24])
-			m.box([s, 0.68, -0.36], [0.09, 0.45, 0.09], C.skin)
-		m.made('timber', () => {
-			m.frustum(
-				[0, 0.02, -0.62],
-				[0.16, 0.05],
-				[0.05, 0.05],
-				0.35,
-				PAINT.timber,
-			)
-			m.box([0, 0.35, -0.55], [0.05, 0.7, 0.05], PAINT.timber)
-		})
-	})
-}
-
 /** A limed run of garden wall: stone footing, red dado and coping. */
 function wall(m: Mesher, x: number, z: number, w: number, d: number) {
 	const long = w > d
@@ -302,12 +280,7 @@ function shade(m: Mesher) {
 
 /** A clay pot with a flowering cutting. */
 function pot(m: Mesher, x: number, y: number, z: number, color: string) {
-	m.made('earth', () =>
-		m.round([x, y, z], 0.14, 0.23, 0.32, PAINT.adobe, {
-			sides: 7,
-			top: C.soil,
-		}),
-	)
+	ware(m, 'olla', [x, y, z], { h: 0.32, fill: C.soil })
 	m.made('plant', () => {
 		tuft(m, [x, y + 0.3, z], 0.22, 0.35, C.leaf)
 		tuft(m, [x, y + 0.62, z], 0.13, 0.09, color, 0.5)
@@ -329,7 +302,6 @@ export const garden: HouseModel = {
 			plumeria(m, -3.9, 3.6, 7)
 			sapling(m, 4.2, 3.6, 4.6, 1.15)
 			nopal(m, 4.9, 2.1)
-			gardener(m, -0.72, -3.2, Math.PI / 2)
 			pot(m, -1.9, 0.4, 3.3, DAHLIA[1]!)
 			pot(m, 1.9, 0.4, 3.3, MARIGOLD[1]!)
 		},
@@ -344,7 +316,6 @@ export const garden: HouseModel = {
 			plumeria(m, 4.1, 3.8, 2)
 			for (const x of [-5, -3.5]) sapling(m, x, 4.9, 4.8, 0.55)
 			nopal(m, -3.2, 3.2)
-			gardener(m, -1.15, -1, Math.PI / 2)
 			for (const s of [-1, 1]) pot(m, s * 1.95, 0.4, 4.9, DAHLIA[1]!)
 		},
 		// An old garden: a tall ahuehuete, two plumerias, the pool by the gate.
@@ -360,7 +331,6 @@ export const garden: HouseModel = {
 			plumeria(m, -4, 3.7, 9)
 			plumeria(m, 4, 3.7, 16)
 			nopal(m, -4.9, -1.9)
-			gardener(m, 0.72, -3.6, -Math.PI / 2)
 			for (const x of [-1.25, 1.25]) pot(m, x, 0, 1.9, MARIGOLD[0]!)
 		},
 	],

@@ -1,9 +1,10 @@
-import { CylinderGeometry, LatheGeometry, SphereGeometry, Vector2 } from 'three'
+import { CylinderGeometry, SphereGeometry } from 'three'
 
 import { random } from '../../city'
 import { PAINT } from '../kit'
 import type { LandmarkModel } from '../kit'
 import type { Mesher } from '../mesher'
+import { brazier } from '../pottery'
 
 const C = {
 	stucco: '#e9e1d0',
@@ -286,53 +287,12 @@ function stair(m: Mesher) {
 			[EDGE - bx + 1.3, 0.22, 1.7],
 			C.red,
 		)
-		brazier(m, EDGE + 0.2, TOP + 0.72, z, 0.55)
-		// A stone head at the foot of each balustrade.
-		m.made('stone', () => {
-			m.box([FOOT - 0.3 + 0.35, 0, z], [0.9, 0.9, 1.5], C.stone)
-			m.box([FOOT - 0.3 + 0.2, 0.9, z], [0.55, 0.3, 1.3], C.stone)
-			for (const e of [-0.35, 0.35])
-				m.add(new SphereGeometry(0.17, 6, 4), [FOOT, 0.65, z + e], C.white)
-		})
+		brazier(m, [EDGE + 0.2, TOP + 0.72, z], 0.88, { sides: 10 })
+		m.piece('serpent-stone', [FOOT - 0.3, 0, z], 0, 1.2)
 	}
 }
 
-/** Hourglass censer with burning coals. */
-function brazier(m: Mesher, x: number, y: number, z: number, r: number) {
-	const profile = [
-		[0.75, 0],
-		[0.5, 0.45],
-		[0.55, 0.9],
-		[1, 1.6],
-		[0.85, 1.6],
-		[0, 1.35],
-	].map(([a, b]) => new Vector2(a! * r, b! * r))
-	m.made('earth', () => {
-		m.add(new LatheGeometry(profile, 10), [x, y, z], '#a8603f')
-		m.add(
-			new CylinderGeometry(r * 0.66, r * 0.66, r * 0.16, 10),
-			[x, y + r * 0.9, z],
-			C.white,
-		)
-	})
-	m.add(new SphereGeometry(r * 0.6, 8, 4), [x, y + r * 1.45, z], C.black, {
-		scale: [1, 0.35, 1],
-	})
-	m.detail(() => {
-		for (let i = 0; i < 4; i++)
-			m.add(
-				new SphereGeometry(r * 0.12, 5, 3),
-				[
-					x + Math.cos(i * 1.8) * r * 0.3,
-					y + r * 1.66,
-					z + Math.sin(i * 1.8) * r * 0.3,
-				],
-				'#e0662a',
-			)
-	})
-}
-
-/** The round sacrificial stone on the patio, the 4-Movement sun on top, reached by four small stairs. */
+/** The round sacrificial stone on the patio, reached by four small stairs. */
 function sunStone(m: Mesher, x: number) {
 	m.at(x, TOP, 0, 0, () => {
 		m.box([0, 0, 0], [4.6, 0.75, 4.6], C.stucco, { top: C.rose })
@@ -346,48 +306,7 @@ function sunStone(m: Mesher, x: number) {
 						C.shade,
 					)
 			})
-		// Drum the size of the Stone of Tizoc: 2.65 m across, 0.94 m high.
-		const r = 1.33
-		m.made('stone', () => {
-			m.round([0, 0.75, 0], r, r, 0.94, C.stone, { sides: 24 })
-			for (const [y, h] of [
-				[0.78, 0.1],
-				[1.55, 0.1],
-			])
-				m.round([0, y!, 0], r + 0.05, r + 0.05, h!, C.red, { sides: 24 })
-		})
-		const on: Plane = (u, v, lift) => [u, 1.69 + lift, -v]
-		circle(m, on, [0, 0], 1.2, 0.04, C.ochre, 24)
-		circle(m, on, [0, 0], 0.95, 0.08, C.red, 24)
-		circle(m, on, [0, 0], 0.82, 0.12, C.ochre, 24)
-		for (let k = 0; k < 4; k++) {
-			const a = Math.PI / 4 + (k * Math.PI) / 2
-			const at = (r0: number, turn: number): [number, number] => [
-				Math.cos(a + turn) * r0,
-				Math.sin(a + turn) * r0,
-			]
-			polygon(
-				m,
-				on,
-				[at(0.2, -0.7), at(0.78, -0.25), at(0.78, 0.25), at(0.2, 0.7)],
-				0.16,
-				C.red,
-			)
-		}
-		circle(m, on, [0, 0], 0.3, 0.2, C.gold)
-		circle(m, on, [0, 0], 0.12, 0.24, C.black, 8)
-		m.detail(() => {
-			m.made('stone', () => {
-				// Carved pairs of conqueror and captive round the side.
-				for (let i = 0; i < 22; i++) {
-					const a = (i / 22) * Math.PI * 2
-					m.at(Math.cos(a) * r, 0.95, Math.sin(a) * r, -a, () => {
-						m.box([0, 0, 0], [0.1, 0.36, 0.17], C.shade)
-						m.box([0, 0.38, 0], [0.11, 0.16, 0.24], i % 2 ? C.ochre : C.shade)
-					})
-				}
-			})
-		})
+		m.piece('war-stone', [0, 0.75, 0])
 	})
 }
 
@@ -533,7 +452,7 @@ function house(m: Mesher) {
 	cloth(m, x1 - thick - 0.12)
 	m.detail(() => {
 		for (const s of [-1, 1]) {
-			brazier(m, x1 - thick - 0.7, y + 0.8, s * 1.2, 0.3)
+			brazier(m, [x1 - thick - 0.7, y + 0.8, s * 1.2], 0.48, { sides: 10 })
 			// The captive's staff and shield were hung beside the image.
 			const on: Plane = (u, v, lift) => [
 				x1 - thick - 0.12 - lift,
@@ -674,7 +593,7 @@ function patio(m: Mesher) {
 			half - STAIR / 2 - 1.6,
 		)
 		standard(m, EDGE + 1.4, s * 5.2)
-		brazier(m, 3, TOP + 0.02, s * 4.4, 0.8)
+		brazier(m, [3, TOP + 0.02, s * 4.4], 1.28, { sides: 10 })
 		// Stone spouts that drain the patio.
 		m.made('stone', () => {
 			for (const x of [-5, 9])

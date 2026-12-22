@@ -14,7 +14,6 @@ import {
 	CLASSES,
 	GOODS,
 	NEEDS,
-	PRICES,
 	ROTA,
 	rule,
 	TECH_IDS,
@@ -23,7 +22,7 @@ import {
 	unitRule,
 	WANTS,
 } from '../game/rules'
-import type { Good, Need } from '../game/rules'
+import type { Good, Need, Tech } from '../game/rules'
 import { YEAR } from '../game/sim'
 import { mustered, rankOf, strengthOf } from '../game/war'
 import { PACK_IDS, PACKS } from '../shop/packs'
@@ -57,6 +56,7 @@ import {
 	newsText,
 	opening,
 	signed,
+	workName,
 } from './words'
 
 /** What the homes are coloured by. */
@@ -287,54 +287,83 @@ export function CouncilPanel({ game, locale, act, flyTo }: Desk) {
 	)
 }
 
+/** What still keeps the city from learning something. */
+function missing({ game, locale }: Pick<Desk, 'game' | 'locale'>, id: Tech) {
+	const copy = GAME_COPY[locale]
+	const { chapter, after, staffed, work, held } = techRule(id)
+	const refusal = game.checkTech(id)
+	if (!refusal || refusal === 'cost') return undefined
+	if (refusal === 'done') return copy.ui.learned
+	if (refusal === 'chapter') return opening(chapter, locale)
+	const wanted =
+		refusal === 'tech'
+			? after
+					?.filter((tech) => !game.has(tech))
+					.map((tech) => copy.techs[tech].name)
+					.join(', ')
+			: refusal === 'province'
+				? held && provinceRule(held).name
+				: refusal === 'works'
+					? (work && workName(work, locale)) ||
+						(staffed && kindName(staffed, locale))
+					: undefined
+	return wanted ? `${copy.ui.requires}: ${wanted}` : copy.refusals[refusal]
+}
+
 export function LearningPanel({ game, locale, act }: Desk) {
 	const copy = GAME_COPY[locale]
 	const { research } = game.state
+	const [open, setOpen] = useState<Tech>()
+	const card = (id: Tech) => {
+		const { cost, pays } = techRule(id)
+		const { name, about, note } = copy.techs[id]
+		const current = research?.id === id
+		const lacks = current ? undefined : missing({ game, locale }, id)
+		return (
+			<Card key={id} style={lacks && open !== id ? kit.off : undefined}>
+				<Row style={s.between}>
+					<Pressable
+						style={s.grow}
+						disabled={!note}
+						accessibilityRole={note ? 'button' : undefined}
+						accessibilityState={note ? { expanded: open === id } : undefined}
+						onPress={() => {
+							setOpen(open === id ? undefined : id)
+						}}
+					>
+						<Say as="strong">{name}</Say>
+						<Say color={COLOR.faint}>{about}</Say>
+					</Pressable>
+					{lacks || current ? null : (
+						<Button
+							label={`${copy.ui.study} · ${cost}`}
+							disabled={game.checkTech(id) === 'cost'}
+							onPress={() => {
+								act(() => game.study(id))
+							}}
+						/>
+					)}
+				</Row>
+				{current ? (
+					<Bar value={research.done / cost} label={copy.ui.studying} />
+				) : null}
+				{pays && !current && !game.has(id) ? (
+					<Cost cost={pays} game={game} locale={locale} />
+				) : null}
+				{lacks ? <Say as="small">{lacks}</Say> : null}
+				{note && open === id ? <Say>{note}</Say> : null}
+			</Card>
+		)
+	}
 	return (
 		<>
 			<Say color={COLOR.faint}>
 				{fill(copy.ui.points, { n: amount(game.learning) })}
 			</Say>
-			{TECH_IDS.map((id) => {
-				const refusal = game.checkTech(id)
-				const { cost, chapter, after } = techRule(id)
-				const current = research?.id === id
-				return (
-					<Card key={id} style={refusal && !current ? kit.off : undefined}>
-						<Row style={s.between}>
-							<View style={s.grow}>
-								<Say as="strong">{copy.techs[id].name}</Say>
-								<Say color={COLOR.faint}>{copy.techs[id].about}</Say>
-							</View>
-							{refusal || current ? null : (
-								<Button
-									label={`${copy.ui.study} · ${cost}`}
-									onPress={() => {
-										act(() => game.study(id))
-									}}
-								/>
-							)}
-						</Row>
-						{current ? (
-							<Bar value={research.done / cost} label={copy.ui.studying} />
-						) : null}
-						{refusal === 'done' ? (
-							<Say as="small">{copy.ui.learned}</Say>
-						) : null}
-						{refusal === 'chapter' ? (
-							<Say as="small">{opening(chapter, locale)}</Say>
-						) : null}
-						{refusal === 'tech' ? (
-							<Say as="small">
-								{after
-									?.filter((tech) => !game.has(tech))
-									.map((tech) => copy.techs[tech].name)
-									.join(', ')}
-							</Say>
-						) : null}
-					</Card>
-				)
-			})}
+			<Heading>{copy.ui.inventions}</Heading>
+			{TECH_IDS.filter((id) => copy.techs[id].note).map(card)}
+			<Heading>{copy.ui.knowledge}</Heading>
+			{TECH_IDS.filter((id) => !copy.techs[id].note).map(card)}
 		</>
 	)
 }
@@ -364,7 +393,7 @@ export function TradePanel({ game, locale, act }: Desk) {
 					</View>
 					{(['buy', 'sell'] as const).map((way) => {
 						const on = routes.some((r) => r.good === good && r.way === way)
-						const price = Math.round((PRICES[good][way] * load) / 10)
+						const price = Math.round((game.price(good, way) * load) / 10)
 						return (
 							<Button
 								key={way}
@@ -411,40 +440,63 @@ function Squads({
 			{squads.map((squad) => {
 				const on = chosen.includes(squad.id)
 				const others = chosen.filter((id) => id !== squad.id)
+				const rising = game.checkRise(squad)
 				return (
-					<Row key={squad.id}>
-						<Pressable
-							accessibilityRole="checkbox"
-							accessibilityLabel={copy.units[squad.unit]}
-							accessibilityState={{ checked: on, disabled: squad.away }}
-							disabled={squad.away}
-							onPress={() => {
-								choose(on ? others : [...chosen, squad.id])
-							}}
-							style={[kit.card, s.grow, on && s.chosen, squad.away && kit.off]}
-						>
-							<Row style={s.between}>
-								<Say as="strong">{copy.units[squad.unit]}</Say>
-								<Say as="small">
-									{squad.away
-										? copy.ui.away
-										: `${copy.ranks[rankOf(squad)]} · ${squad.men}/${unitRule(squad.unit).men}`}
-								</Say>
-							</Row>
-							<Bar value={squad.morale / 100} label={copy.ui.morale} />
-						</Pressable>
-						{brief || squad.away ? null : (
-							<Button
-								label={copy.ui.disband}
+					<Fragment key={squad.id}>
+						<Row>
+							<Pressable
+								accessibilityRole="checkbox"
+								accessibilityLabel={copy.units[squad.unit]}
+								accessibilityState={{ checked: on, disabled: squad.away }}
+								disabled={squad.away}
 								onPress={() => {
-									choose(others)
-									act(() => {
-										game.disband(squad.id)
-									})
+									choose(on ? others : [...chosen, squad.id])
 								}}
-							/>
+								style={[
+									kit.card,
+									s.grow,
+									on && s.chosen,
+									squad.away && kit.off,
+								]}
+							>
+								<Row style={s.between}>
+									<Say as="strong">{copy.units[squad.unit]}</Say>
+									<Say as="small">
+										{squad.away
+											? copy.ui.away
+											: `${copy.ranks[rankOf(squad)]} · ${squad.men}/${unitRule(squad.unit).men}`}
+									</Say>
+								</Row>
+								<Bar value={squad.morale / 100} label={copy.ui.morale} />
+							</Pressable>
+							{brief || squad.away ? null : (
+								<Button
+									label={copy.ui.disband}
+									onPress={() => {
+										choose(others)
+										act(() => {
+											game.disband(squad.id)
+										})
+									}}
+								/>
+							)}
+						</Row>
+						{brief || !(rising === undefined || rising === 'cost') ? null : (
+							<Button
+								label={copy.ui.rise}
+								disabled={Boolean(rising)}
+								onPress={() => {
+									act(() => game.rise(squad))
+								}}
+							>
+								<Cost
+									cost={unitRule('eagle').cost}
+									game={game}
+									locale={locale}
+								/>
+							</Button>
 						)}
-					</Row>
+					</Fragment>
 				)
 			})}
 		</>
@@ -539,8 +591,6 @@ export function EmpirePanel(props: Desk & Command) {
 
 type EnvoyProps = Pick<Desk, 'game' | 'locale' | 'act'> & { id: Province }
 
-const BURDEN = { light: 1, heavy: 2, ally: 0.5 } as const
-
 function ProvinceCard({
 	game,
 	locale,
@@ -569,7 +619,7 @@ function ProvinceCard({
 						goods={Object.fromEntries(
 							Object.entries(tribute).map(([good, n]) => [
 								good,
-								n * (held ? BURDEN[burden] : 1),
+								held ? Math.round(n * game.dues(id) * 10) / 10 : n,
 							]),
 						)}
 						locale={locale}
@@ -835,7 +885,7 @@ export function Inspector({
 					))}
 				</>
 			) : null}
-			<Facts kind={kind} locale={locale} />
+			<Facts game={game} kind={kind} locale={locale} />
 			<Say color={COLOR.faint}>{HOUSE_NOTES[kind][locale]}</Say>
 			<Row style={s.wrap}>
 				{jobs && built === 1 ? (

@@ -10,6 +10,7 @@ import {
 import { random } from '../../city'
 import type { LandmarkModel } from '../kit'
 import type { Mesher } from '../mesher'
+import { brazier } from '../pottery'
 
 // Sahagún, book 2 appendix: a walled wood with made crags and the plants of dry country,
 // sacred to Mixcoatl; the hunting procession set out from it.
@@ -19,7 +20,6 @@ const C = {
 	shade: '#d3c6ac',
 	red: '#96382a',
 	black: '#2a2522',
-	ochre: '#c08a3a',
 	timber: '#6b4a2f',
 	earth: '#9a7c58',
 	path: '#b9a27e',
@@ -408,16 +408,6 @@ function altar(m: Mesher) {
 	})
 }
 
-function brazier(m: Mesher, z: number) {
-	m.made('stone', () => {
-		m.round([-0.6, FLOOR, z], 0.38, 0.2, 0.5, '#a2603e', { sides: 8 })
-		m.round([-0.6, FLOOR + 0.5, z], 0.2, 0.48, 0.5, '#a2603e', {
-			sides: 8,
-			top: C.black,
-		})
-	})
-}
-
 /** Ground kept free of scrub: the way in, the altar and the crags. */
 function free(x: number, z: number, margin: number) {
 	if (x < 4.5 && Math.abs(z) < 4 + margin) return false
@@ -434,7 +424,7 @@ export const teotlalpan: LandmarkModel = {
 		wall(m)
 		for (const c of CRAGS) crag(m, rand, c)
 		altar(m)
-		for (const z of [-2.9, 2.9]) brazier(m, z)
+		for (const z of [-2.9, 2.9]) brazier(m, [-0.6, FLOOR, z], 1, { sides: 10 })
 
 		// A jittered grid, one plant to a cell.
 		const kinds = [

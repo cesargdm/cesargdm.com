@@ -3,6 +3,8 @@ import { PAINT } from '../kit'
 import type { HouseModel } from '../kit'
 import type { Mesher } from '../mesher'
 
+import { utensils } from './wares'
+
 type P = [number, number, number]
 
 const C = {
@@ -538,6 +540,7 @@ function hearth(m: Mesher, x: number, z: number) {
 		}
 	})
 	embers(m, x, 0.08, z, 0.8, 0.8, 3)
+	utensils(m, x + 1.1, 0.04, z)
 	m.made('timber', () => {
 		rod(m, [x - 0.55, 0.1, z - 0.3], [x + 0.1, 0.35, z + 0.05], 0.06, C.char)
 		rod(m, [x + 0.55, 0.1, z - 0.2], [x - 0.05, 0.34, z + 0.1], 0.06, C.char)

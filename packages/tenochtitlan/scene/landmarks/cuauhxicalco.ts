@@ -1,15 +1,10 @@
-import {
-	ConeGeometry,
-	CylinderGeometry,
-	IcosahedronGeometry,
-	LatheGeometry,
-	Vector2,
-} from 'three'
+import { ConeGeometry, IcosahedronGeometry } from 'three'
 
 import { random } from '../../city'
 import { PAINT } from '../kit'
 import type { LandmarkModel } from '../kit'
 import type { Mesher } from '../mesher'
+import { brazier } from '../pottery'
 
 type Point = [number, number, number]
 
@@ -27,17 +22,13 @@ const C = {
 	lime: '#e9e1d0',
 	grime: '#cfc2a8',
 	floor: '#d3c7ad',
-	head: '#c9bea6',
-	headDark: '#9d917c',
 	red: '#96382a',
 	blue: '#3f7f93',
-	ochre: '#c08a3a',
 	soot: '#6d6153',
 	blood: '#7a4636',
 	leaf: '#4c5a2c',
 	leafLight: '#66702f',
 	bark: '#5a4632',
-	ember: '#d2641e',
 	paper: '#e6dfce',
 }
 
@@ -115,182 +106,6 @@ function stair(m: Mesher, foot: number, h: number) {
 		)
 		m.box([-top + 0.07, h + 0.54, (z0 + z1) / 2], [0.42, 0.12, RAIL], C.lime)
 	}
-}
-
-/** Tenoned serpent head, jaws open, facing local +x: the big ones basalt, the rest tuff. */
-function head(m: Mesher, big: boolean) {
-	const s = big ? 1.05 : 0.9
-	const stone = big ? '#8b8173' : '#b3a58d'
-	const part = (profile: [number, number][], wide: number, color = stone) =>
-		slab(
-			m,
-			profile.map(([x, y]) => [x * s, y * s]),
-			(-wide / 2) * s,
-			(wide / 2) * s,
-			color,
-		)
-	m.made('stone', () => {
-		// Collar of the tenon, then skull, snout and the upturned nose.
-		part(
-			[
-				[-0.04, -0.23],
-				[-0.04, 0.22],
-				[0.08, 0.2],
-				[0.08, -0.21],
-			],
-			0.46,
-		)
-		part(
-			[
-				[0.08, -0.04],
-				[0.08, 0.16],
-				[0.17, 0.22],
-				[0.25, 0.15],
-				[0.25, -0.04],
-			],
-			0.4,
-		)
-		part(
-			[
-				[0.25, -0.04],
-				[0.25, 0.13],
-				[0.41, 0.09],
-				[0.46, -0.04],
-			],
-			0.3,
-		)
-		part(
-			[
-				[0.38, 0.07],
-				[0.41, 0.19],
-				[0.48, 0.2],
-				[0.49, 0.1],
-				[0.45, 0.04],
-			],
-			0.18,
-		)
-		part(
-			[
-				[0.08, -0.21],
-				[0.08, -0.13],
-				[0.42, -0.14],
-				[0.39, -0.21],
-			],
-			0.32,
-		)
-		part(
-			[
-				[0.08, -0.13],
-				[0.08, -0.04],
-				[0.2, -0.04],
-				[0.2, -0.135],
-			],
-			0.26,
-			'#4a3a30',
-		)
-		for (const side of [-1, 1])
-			m.box(
-				[0.19 * s, 0.17 * s, side * 0.15 * s],
-				[0.17 * s, 0.06, 0.11 * s],
-				stone,
-			)
-	})
-	m.detail(() => {
-		for (const side of [-1, 1]) {
-			// Ringed round eye.
-			for (const [radius, depth, color] of [
-				[0.06, 0.04, C.lime],
-				[0.028, 0.07, PAINT.black],
-			] as const)
-				m.add(
-					new CylinderGeometry(radius * s, radius * s, depth, 8),
-					[0.18 * s, 0.07 * s, side * 0.2 * s],
-					color,
-					{ turn: [Math.PI / 2, 0, 0] },
-				)
-			for (const x of [0.25, 0.32, 0.41]) {
-				const fang = x > 0.4
-				m.add(
-					new ConeGeometry(fang ? 0.025 : 0.022, fang ? 0.11 : 0.055, 4),
-					[x * s, (fang ? -0.09 : -0.065) * s, side * 0.12 * s],
-					C.lime,
-					{ turn: [Math.PI, 0, 0] },
-				)
-			}
-		}
-		m.box([0.44 * s, -0.135 * s, 0], [0.11, 0.035, 0.09 * s], C.red)
-	})
-}
-
-function brazier(m: Mesher, x: number, y: number, z: number) {
-	const profile = [
-		[0.001, 0],
-		[0.38, 0],
-		[0.36, 0.1],
-		[0.2, 0.42],
-		[0.22, 0.52],
-		[0.44, 0.88],
-		[0.46, 0.98],
-		[0.36, 0.98],
-		[0.3, 0.86],
-		[0.001, 0.86],
-	].map(([r, up]) => new Vector2(r, up))
-	m.add(new LatheGeometry(profile, 10), [x, y, z], C.lime)
-	m.round([x, y + 0.42, z], 0.25, 0.25, 0.11, C.red, { sides: 10 })
-	m.round([x, y + 0.87, z], 0.3, 0.14, 0.08, PAINT.black, { sides: 8 })
-	m.detail(() => {
-		for (let i = 0; i < 5; i++)
-			m.box(
-				[x + Math.cos(i * 2.4) * 0.14, y + 0.93, z + Math.sin(i * 2.4) * 0.14],
-				[0.07, 0.05, 0.07],
-				C.ember,
-				{ angle: i },
-			)
-		// The bow knot tied round Mexica braziers.
-		for (const side of [-1, 1])
-			m.box([x - 0.29, y + 0.3, z + side * 0.1], [0.05, 0.24, 0.14], C.paper)
-	})
-}
-
-/** The pierced "eagle vessel" stone that gives the platform its name. */
-function cuauhxicalli(m: Mesher, y: number) {
-	const profile = [
-		[0.001, 0],
-		[1.02, 0],
-		[1.02, 0.12],
-		[0.9, 0.16],
-		[0.9, 0.66],
-		[0.98, 0.72],
-		[0.96, 0.8],
-		[0.34, 0.8],
-		[0.26, 0.5],
-		[0.001, 0.5],
-	].map(([r, up]) => new Vector2(r, up))
-	m.made('stone', () =>
-		m.add(new LatheGeometry(profile, 24), [0, y, 0], '#8d8172'),
-	)
-	m.round([0, y + 0.3, 0], 0.93, 0.93, 0.14, C.red, { sides: 24 })
-	m.round([0, y + 0.5, 0], 0.25, 0.2, 0.08, PAINT.black, { sides: 10 })
-	m.detail(() => {
-		for (let i = 0; i < 24; i++) {
-			m.at(0, y, 0, (i / 24) * Math.PI * 2, () => {
-				// Eagle feathers above, jade beads below (Taube 2009).
-				m.box([0.93, 0.47, 0], [0.04, 0.2, 0.14], i % 2 ? C.paper : C.ochre)
-				m.box([0.93, 0.19, 0], [0.05, 0.09, 0.09], C.blue)
-				if (i % 3 === 0) {
-					m.box([0.62, 0.8, 0], [0.4, 0.035, 0.09], C.ochre)
-					m.box([0.48, 0.8, 0], [0.09, 0.05, 0.22], C.red)
-				}
-			})
-		}
-		for (let i = 0; i < 4; i++)
-			m.box(
-				[Math.cos(i * 1.7) * 0.11, y + 0.58, Math.sin(i * 1.7) * 0.11],
-				[0.07, 0.04, 0.07],
-				C.ember,
-				{ angle: i },
-			)
-	})
 }
 
 /** The sacred oak in its round stuccoed planter, found in front of the platform. */
@@ -385,16 +200,21 @@ export const cuauhxicalco: LandmarkModel = {
 			const y = i % 2 ? h * 0.72 : h * 0.34
 			const rr = radius(y)
 			if (Math.abs(Math.sin(a)) * rr < HALF + 0.25) continue
-			m.at(Math.cos(a) * rr, y, Math.sin(a) * rr, -a, () => head(m, i % 4 < 2))
+			m.piece(
+				'serpent-stone',
+				[Math.cos(a) * rr, y - 0.2, Math.sin(a) * rr],
+				Math.PI - a,
+				i % 4 < 2 ? 0.42 : 0.37,
+			)
 		}
 
 		// Soot and old blood round the stone; paper is burnt up here.
 		m.round([0, h, 0], 2.5, 2.5, 0.035, C.grime, { sides: 28 })
 		m.round([0.3, h, -0.1], 1.5, 1.5, 0.07, C.soot, { sides: 20 })
 		m.round([-1.3, h, 0.25], 0.55, 0.55, 0.1, C.blood, { sides: 11 })
-		cuauhxicalli(m, h)
+		m.piece('sun-stone', [0, h, 0])
 		for (const side of [-1, 1]) {
-			brazier(m, -inner + 0.9, h, side * 2.7)
+			brazier(m, [-inner + 0.9, h, side * 2.7], 0.98)
 			// Paper banners on poles, flanking the side towards the temple.
 			m.at(inner - 0.2, h, side * 2.7, 0, () => {
 				m.made('timber', () =>
