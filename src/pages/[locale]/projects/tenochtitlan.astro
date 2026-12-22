@@ -11,8 +11,8 @@ import type { Locale } from '@/lib/i18n'
 import { LOCALES } from '@/lib/i18n'
 import { buildWebAppJsonLd } from '@/lib/json-ld'
 import { getMetadata } from '@/lib/metadata'
-import { TENOCHTITLAN_COPY } from '@/lib/tenochtitlan/copy'
-import { LANDMARKS, ROUTE_LABELS, SOURCES } from '@/lib/tenochtitlan/data'
+import { TENOCHTITLAN_COPY } from '@tenochtitlan/copy'
+import { LANDMARKS, ROUTE_LABELS, SOURCES } from '@tenochtitlan/data'
 import { TOOL_PATHS } from '@/lib/tools'
 import { getTranslate } from '@/lib/translate'
 
@@ -50,23 +50,7 @@ const jsonLd = buildWebAppJsonLd({
 })
 ---
 
-<Layout
-	locale={locale}
-	meta={meta}
-	jsonLd={jsonLd}
-	wide
-	app={{
-		name: 'Tenochtitlan',
-		manifest: `/${locale}${path}.webmanifest`,
-		icon: '/tenochtitlan/icon-180.png',
-	}}
->
-	<script is:inline>
-		document.documentElement.toggleAttribute(
-			'data-app',
-			new URLSearchParams(location.search).has('app'),
-		)
-	</script>
+<Layout locale={locale} meta={meta} jsonLd={jsonLd} wide>
 	<Tenochtitlan client:only="react" locale={locale} />
 
 	<div class={text}>

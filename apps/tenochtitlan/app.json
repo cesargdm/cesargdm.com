@@ -1,0 +1,44 @@
+{
+	"expo": {
+		"name": "Tenochtitlan",
+		"slug": "tenochtitlan",
+		"version": "1.0.0",
+		"orientation": "landscape",
+		"userInterfaceStyle": "dark",
+		"scheme": "tenochtitlan",
+		"owner": "cesargdm",
+		"icon": "./assets/icon.png",
+		"backgroundColor": "#1c1813",
+		"ios": {
+			"bundleIdentifier": "com.cesargdm.tenochtitlan",
+			"supportsTablet": true,
+			"config": {
+				"usesNonExemptEncryption": false
+			},
+			"infoPlist": {
+				"LSApplicationCategoryType": "public.app-category.strategy-games",
+				"CFBundleAllowMixedLocalizations": true,
+				"UIRequiresFullScreen": true
+			}
+		},
+		"locales": {
+			"en": "./assets/locales/en.json",
+			"es": "./assets/locales/es.json"
+		},
+		"plugins": [
+			"expo-asset",
+			"expo-localization",
+			"expo-iap",
+			[
+				"expo-audio",
+				{
+					"microphonePermission": false,
+					"recordAudioAndroid": false
+				}
+			]
+		],
+		"experiments": {
+			"tsconfigPaths": false
+		}
+	}
+}
