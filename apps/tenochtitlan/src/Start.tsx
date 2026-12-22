@@ -49,7 +49,7 @@ export default function Start({
 	)
 	const [founding, setFounding] = useState(false)
 	const [sight, setSight] = useState<Sight>()
-	const [clan, setClan] = useState<Clan>('huitznahuac')
+	const [clan, setClan] = useState<Clan>(CLANS[0])
 	const [difficulty, setDifficulty] = useState<Difficulty>('even')
 
 	useEffect(() => {
@@ -266,7 +266,7 @@ const s = StyleSheet.create({
 		maxHeight: '100%',
 		borderRadius: 24,
 		borderCurve: 'continuous',
-		backgroundColor: COLOR.glass,
+		backgroundColor: COLOR.ink,
 		overflow: 'hidden',
 	},
 	body: { padding: 18, gap: 10 },

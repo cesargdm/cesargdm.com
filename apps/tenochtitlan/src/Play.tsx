@@ -450,10 +450,13 @@ export default function Play({
 			setToasts(
 				[
 					...toasts,
-					...fresh.map((item) => ({
-						item,
-						until: now.seconds + TOAST_SECONDS,
-					})),
+					...fresh
+						// Several a year, and the chronicle has them.
+						.filter(({ id }) => id !== 'feast')
+						.map((item) => ({
+							item,
+							until: now.seconds + TOAST_SECONDS,
+						})),
 				]
 					.filter(({ until }) => until > now.seconds)
 					.slice(-2),
@@ -847,7 +850,9 @@ export default function Play({
 						</Row>
 						{blocked ? (
 							<Say as="small" color={COLOR.red}>
-								{copy.refusals[blocked]}
+								{tool.type === 'claim' && blocked === 'land'
+									? copy.ui.claimHint
+									: copy.refusals[blocked]}
 							</Say>
 						) : near ? (
 							<Say as="small" color={company ? COLOR.jade : COLOR.faint}>
@@ -1206,7 +1211,7 @@ const s = StyleSheet.create({
 		borderTopLeftRadius: 20,
 		borderTopRightRadius: 20,
 		borderCurve: 'continuous',
-		backgroundColor: COLOR.glass,
+		backgroundColor: COLOR.ink,
 	},
 	bar: {
 		position: 'absolute',
@@ -1237,7 +1242,7 @@ const s = StyleSheet.create({
 		maxWidth: '75%',
 		paddingLeft: 16,
 		paddingTop: 8,
-		backgroundColor: COLOR.glass,
+		backgroundColor: COLOR.ink,
 	},
 	body: { gap: 10, paddingTop: 6 },
 })

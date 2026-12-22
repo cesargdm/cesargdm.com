@@ -840,11 +840,11 @@ export const ROUTE = 10
 
 /** The founding groups Tezozomoc names, and what each brings. */
 export const CLANS = [
-	'huitznahuac',
-	'yopico',
-	'tlacochcalco',
 	'cihuatecpan',
+	'yopico',
 	'chalman',
+	'tlacochcalco',
+	'huitznahuac',
 ] as const
 export type Clan = (typeof CLANS)[number]
 

@@ -47,7 +47,8 @@ ShaderChunk.fog_fragment = /* glsl */ `
 		float fogDepth = length(vFogView);
 		float fogFactor = 1.0 - exp(-fogDensity * fogDensity * fogDepth * fogDepth);
 		vec3 fogLight = fogColor;
-		#if NUM_DIR_LIGHTS > 0
+		// Materials without light have no sun to read.
+		#if NUM_DIR_LIGHTS > 0 && defined(RE_Direct)
 			vec3 fogRay = vFogView / fogDepth;
 			vec3 fogUp = viewMatrix[1].xyz;
 			vec3 fogSun = directionalLights[0].direction;
