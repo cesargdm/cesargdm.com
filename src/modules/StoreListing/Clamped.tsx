@@ -1,35 +1,33 @@
-import { useState } from 'react'
-import type { ReactNode } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 
 import * as s from './appStore.css'
 
 export default function Clamped({
 	text,
 	more,
-	children,
 }: {
 	text: string
 	more: string
-	children?: ReactNode
 }) {
-	const [open, setOpen] = useState(false)
-	const clamp =
-		!open && more !== '' && (text.length > 130 || text.split('\n').length > 3)
+	const paragraph = useRef<HTMLParagraphElement>(null)
+	const [open, setOpen] = useState(more === '')
+	const [overflows, setOverflows] = useState(false)
+
+	useLayoutEffect(() => {
+		const element = paragraph.current
+		if (element) setOverflows(element.scrollHeight > element.clientHeight)
+	}, [text])
+
 	return (
-		<>
-			<div className={s.clamped}>
-				<p className={clamp ? s.bodyClamped : s.body}>{text}</p>
-				{clamp && (
-					<button
-						className={s.more}
-						type="button"
-						onClick={() => setOpen(true)}
-					>
-						{more}
-					</button>
-				)}
-			</div>
-			{children}
-		</>
+		<div className={s.clamped}>
+			<p className={open ? s.body : s.bodyClamped} ref={paragraph}>
+				{text}
+			</p>
+			{!open && overflows && (
+				<button className={s.more} type="button" onClick={() => setOpen(true)}>
+					{more}
+				</button>
+			)}
+		</div>
 	)
 }

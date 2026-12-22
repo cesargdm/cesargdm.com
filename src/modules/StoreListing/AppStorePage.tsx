@@ -20,7 +20,8 @@ function formatAge(value: string, language: string) {
 	if (days < 1) return format.format(0, 'day')
 	if (days < 7) return format.format(-days, 'day')
 	if (days < 30) return format.format(-Math.floor(days / 7), 'week')
-	if (days < 365) return format.format(-Math.floor(days / 30), 'month')
+	if (days < 365)
+		return format.format(-Math.min(11, Math.floor(days / 30)), 'month')
 	return format.format(-Math.floor(days / 365), 'year')
 }
 
@@ -258,17 +259,16 @@ export default function AppStorePage({
 
 				{listing.description && (
 					<section className={s.section}>
-						<Clamped text={listing.description} more={listing.moreLabel}>
-							{developer && (
-								<div className={s.developer}>
-									<div>
-										<span className={s.developerName}>{developer.name}</span>
-										<span className={s.developerLabel}>{developer.label}</span>
-									</div>
-									{chevron}
+						<Clamped text={listing.description} more={listing.moreLabel} />
+						{developer && (
+							<div className={s.developer}>
+								<div>
+									<span className={s.developerName}>{developer.name}</span>
+									<span className={s.developerLabel}>{developer.label}</span>
 								</div>
-							)}
-						</Clamped>
+								{chevron}
+							</div>
+						)}
 					</section>
 				)}
 
