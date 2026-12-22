@@ -1078,7 +1078,7 @@ export class Game {
 			devout: favour > 75,
 			content: people > 0 && this.mood > 66,
 			renown: prestige > 200,
-			shunned: favour < 25,
+			shunned: favour < 15,
 			restless: unrest > 40,
 			thieves: have > need * 1.6 + 60,
 		}

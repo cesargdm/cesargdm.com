@@ -2,10 +2,11 @@ import { describe, expect, test } from 'bun:test'
 
 import { buildCity } from '../city'
 
-import { BUILDINGS } from './rules'
+import { BUILDINGS, unitRule } from './rules'
 import type { GameBuilding } from './rules'
 import { Game, newState } from './sim'
 import type { State } from './sim'
+import { order } from './war'
 
 const plan = buildCity()
 const start = (state = newState(7, 'huitznahuac', 'even')) =>
@@ -91,5 +92,58 @@ describe('the game', () => {
 		expect(game.state.squads).toHaveLength(0)
 		expect(game.state.news.some(({ id }) => id === 'sacked')).toBe(true)
 		expect(game.state.stocks.cacao).toBeLessThan(cacao)
+	})
+
+	test('warriors reach raiders who stop in the middle of a causeway', () => {
+		const game = start()
+		for (const [id, unit, side, x, men] of [
+			[1, 'spear', 'mexica', -647, 20],
+			[2, 'slinger', 'enemy', -706, 1],
+		] as const) {
+			const { hp } = unitRule(unit)
+			game.state.squads.push({
+				id,
+				unit,
+				side,
+				x,
+				z: 87,
+				facing: 0,
+				men,
+				health: men * hp,
+				morale: 100,
+				captives: 0,
+				path: [],
+				rest: 0,
+				skill: 0,
+			})
+		}
+		order(game, [1], -706, 87)
+		expect(game.state.squads[0]!.path.at(-1)).toEqual([-706, 87])
+	})
+
+	test('a petition no one answers takes its second course, once', () => {
+		const game = start()
+		game.state.petition = { id: 'fishers', until: game.state.day + 5 }
+		game.state.stocks.timber = 0
+		expect(game.answer(0)).toBe('cost')
+		days(game, 8)
+		expect(game.state.petition).toBeUndefined()
+		expect(game.state.news.filter(({ id }) => id === 'lapsed')).toHaveLength(1)
+	})
+
+	test('an ally sends half its tribute and never rebels', () => {
+		const game = start()
+		const town = game.state.provinces.azcapotzalco
+		town.status = 'held'
+		town.burden = 'light'
+		const sent = () =>
+			game.ledger('maize').find(({ from }) => from === 'tribute')?.amount ?? 0
+		const whole = sent()
+		game.state.verdicts = ['azcapotzalco']
+		game.impose('ally')
+		expect(sent()).toBe(whole / 2)
+		town.loyalty = 0
+		days(game, 600)
+		expect(town.status).toBe('held')
 	})
 })

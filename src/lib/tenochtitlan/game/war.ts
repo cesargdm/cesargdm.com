@@ -65,7 +65,13 @@ export function strengthOf(game: Game, squad: Squad) {
 }
 
 /** A route over streets or canals, ending as near as the way allows. */
-function route(game: Game, squad: Squad, x: number, z: number): Vec2[] {
+function route(
+	game: Game,
+	squad: Squad,
+	x: number,
+	z: number,
+	prey?: Squad,
+): Vec2[] {
 	const { world } = game
 	const { mode } = unitRule(squad.unit)
 	const from = world.nearestNode(squad.x, squad.z, mode)
@@ -84,8 +90,13 @@ function route(game: Game, squad: Squad, x: number, z: number): Vec2[] {
 		path.shift()
 	const ground = world.groundAt(x, z)
 	const reachable = mode === 'walk' ? ground : !ground
+	// Where a foe stands on the same ways, one can follow, even mid-causeway.
+	const follows = prey && unitRule(prey.unit).mode === mode
 	const last = path.at(-1)
-	if (reachable && last && Math.hypot(last[0] - x, last[1] - z) < 60)
+	if (
+		last &&
+		(follows || (reachable && Math.hypot(last[0] - x, last[1] - z) < 60))
+	)
 		path.push([x, z])
 	return path
 }
@@ -104,6 +115,7 @@ export function order(game: Game, ids: number[], x: number, z: number) {
 			squad,
 			x + (enemy ? 0 : ((i % 3) - 1) * 9),
 			z + (enemy ? 0 : Math.floor(i / 3) * 9),
+			enemy,
 		)
 	}
 }
@@ -206,7 +218,7 @@ export function battle(game: Game, seconds: number) {
 			}
 			if (chosen) squad.path = []
 		} else if (chosen && !squad.path.length)
-			squad.path = route(game, squad, chosen.x, chosen.z)
+			squad.path = route(game, squad, chosen.x, chosen.z, chosen)
 		else if (squad.side === 'enemy') {
 			if (
 				!squad.path.length &&
