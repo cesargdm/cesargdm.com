@@ -1,0 +1,417 @@
+import {
+	ACESFilmicToneMapping,
+	BoxGeometry,
+	EdgesGeometry,
+	LineBasicMaterial,
+	LineSegments,
+	MathUtils,
+	Mesh,
+	PerspectiveCamera,
+	Plane,
+	Raycaster,
+	Scene,
+	Vector2,
+	Vector3,
+	WebGLRenderer,
+} from 'three'
+import { MapControls } from 'three/addons/controls/MapControls.js'
+
+import type { City } from '@/lib/tenochtitlan/city'
+import { LANDMARKS } from '@/lib/tenochtitlan/data'
+import { TERRAIN } from '@/lib/tenochtitlan/terrain'
+import type { Building } from '@/lib/tenochtitlan/world'
+
+import { createCityView } from './city'
+import { createEnvironment, createWater } from './environment'
+import { heightSampler, loadHeights, terrainMesh } from './ground'
+import { createMatte } from './materials'
+import { createTraffic } from './traffic'
+
+export type Label = {
+	element: HTMLElement
+	x: number
+	y: number
+	z: number
+	/** Kept visible at any distance. */
+	major: boolean
+}
+
+export type View = {
+	x: number
+	z: number
+	/** Metres from the eye to the point looked at. */
+	distance: number
+	/** Compass heading in the city's grid: 0 looks north. */
+	heading: number
+	/** Degrees down from the horizon. */
+	pitch: number
+}
+
+export type TenochtitlanScene = Awaited<ReturnType<typeof createScene>>
+
+const RANGE = 14_000
+/** Height of the site's floating navigation, which labels keep clear of. */
+const NAV = 64
+
+export async function createScene(
+	canvas: HTMLCanvasElement,
+	{ world }: City,
+	options: {
+		hour: number
+		view: View
+		still: boolean
+		labels: Label[]
+		onPick: (building: Building | undefined) => void
+		signal: AbortSignal
+	},
+) {
+	const { signal } = options
+	const [nearHeights, farHeights] = await Promise.all([
+		loadHeights(TERRAIN.near, signal),
+		loadHeights(TERRAIN.far, signal),
+	])
+	const heightAt = heightSampler(TERRAIN.near, nearHeights)
+
+	const renderer = new WebGLRenderer({
+		canvas,
+		antialias: true,
+		powerPreference: 'high-performance',
+	})
+	renderer.setPixelRatio(Math.min(devicePixelRatio, 2))
+	renderer.toneMapping = ACESFilmicToneMapping
+	renderer.toneMappingExposure = 0.85
+	renderer.shadowMap.enabled = true
+	renderer.shadowMap.autoUpdate = false
+
+	const scene = new Scene()
+	const camera = new PerspectiveCamera(42, 1, 1, 180_000)
+	const environment = createEnvironment(renderer, scene)
+	environment.setHour(options.hour)
+
+	const time = environment.sky.uniforms['uTime'] as { value: number }
+	const water = createWater(time)
+	const materials = {
+		building: createMatte(0.22),
+		ground: createMatte(0.4),
+		foliage: createMatte(0.5),
+		terrain: createMatte(0.45),
+	}
+	scene.add(
+		water,
+		terrainMesh(TERRAIN.near, nearHeights, materials.terrain),
+		terrainMesh(TERRAIN.far, farHeights, materials.terrain, TERRAIN.near),
+	)
+	const city = createCityView(world, materials, heightAt)
+	scene.add(city.root)
+	const traffic = [
+		createTraffic(world, 'walk', 2600, materials.building),
+		createTraffic(world, 'canoe', 900, materials.building),
+	]
+	for (const { mesh } of traffic) scene.add(mesh)
+
+	const outline = new LineSegments(
+		new EdgesGeometry(new BoxGeometry(1, 1, 1)),
+		new LineBasicMaterial({ color: '#ffd166', depthTest: false }),
+	)
+	outline.visible = false
+	scene.add(outline)
+
+	const controls = new MapControls(camera, canvas)
+	controls.enableDamping = !options.still
+	controls.dampingFactor = 0.08
+	controls.minDistance = 25
+	controls.maxDistance = 18_000
+	controls.maxPolarAngle = MathUtils.degToRad(87.5)
+	controls.zoomToCursor = true
+
+	const place = (view: View, eye: Vector3, target: Vector3) => {
+		target.set(view.x, Math.max(1.5, heightAt(view.x, view.z)), view.z)
+		const heading = MathUtils.degToRad(view.heading)
+		const pitch = MathUtils.degToRad(view.pitch)
+		// Portrait screens see a narrow slice, so stand further back.
+		const distance =
+			view.distance * MathUtils.clamp(1.1 / camera.aspect, 1, 1.9)
+		eye.set(
+			target.x - Math.sin(heading) * Math.cos(pitch) * distance,
+			target.y + Math.sin(pitch) * distance,
+			target.z + Math.cos(heading) * Math.cos(pitch) * distance,
+		)
+	}
+	camera.aspect = canvas.clientWidth / Math.max(1, canvas.clientHeight)
+	place(options.view, camera.position, controls.target)
+
+	let flight:
+		| { t: number; eye: [Vector3, Vector3]; target: [Vector3, Vector3] }
+		| undefined
+	const flyTo = (view: View) => {
+		const eye = new Vector3()
+		const target = new Vector3()
+		place(view, eye, target)
+		if (options.still) {
+			camera.position.copy(eye)
+			controls.target.copy(target)
+			return
+		}
+		flight = {
+			t: 0,
+			eye: [camera.position.clone(), eye],
+			target: [controls.target.clone(), target],
+		}
+	}
+
+	const events = new AbortController()
+	const listen = { signal: events.signal }
+
+	const raycaster = new Raycaster()
+	const lake = new Plane(new Vector3(0, 1, 0), -1.5)
+	/** What lies under a point of the screen. */
+	const pick = (clientX: number, clientY: number) => {
+		const box = canvas.getBoundingClientRect()
+		raycaster.setFromCamera(
+			new Vector2(
+				((clientX - box.left) / box.width) * 2 - 1,
+				1 - ((clientY - box.top) / box.height) * 2,
+			),
+			camera,
+		)
+		const hit = raycaster.intersectObjects(city.pickable(), false)[0]
+		const id: number | undefined =
+			hit &&
+			(hit.instanceId === undefined
+				? hit.object.userData['building']
+				: hit.object.userData['buildings'][hit.instanceId])
+		return {
+			point: hit?.point ?? raycaster.ray.intersectPlane(lake, new Vector3()),
+			building: id === undefined ? undefined : world.buildings.get(id),
+		}
+	}
+	const select = (building: Building | undefined) => {
+		outline.visible = Boolean(building)
+		if (!building) return
+		const mark = LANDMARKS.find((item) => item.id === building.landmark)
+		const height = mark?.h ?? (building.kind === 'temple' ? 15 : 6)
+		const base =
+			building.district === 'mainland' && !mark
+				? heightAt(building.x, building.z)
+				: building.base
+		outline.position.set(building.x, base + height / 2, building.z)
+		outline.scale.set(building.w + 1, height, building.d + 1)
+		outline.rotation.y = building.angle
+	}
+
+	let down: { x: number; y: number } | undefined
+	canvas.addEventListener(
+		'pointerdown',
+		(event) => {
+			flight = undefined
+			down = event.isPrimary
+				? { x: event.clientX, y: event.clientY }
+				: undefined
+		},
+		listen,
+	)
+	canvas.addEventListener(
+		'pointerup',
+		(event) => {
+			const start = down
+			down = undefined
+			if (
+				!start ||
+				event.button !== 0 ||
+				Math.hypot(event.clientX - start.x, event.clientY - start.y) > 5
+			)
+				return
+			options.onPick(pick(event.clientX, event.clientY).building)
+		},
+		listen,
+	)
+	canvas.addEventListener(
+		'wheel',
+		() => {
+			flight = undefined
+		},
+		{ ...listen, passive: true },
+	)
+
+	const keys = new Set<string>()
+	canvas.addEventListener(
+		'keydown',
+		(event) => {
+			if (event.metaKey || event.ctrlKey || event.altKey) return
+			if (!/^(?:Key[WASDQERF]|Arrow\w+)$/.test(event.code)) return
+			event.preventDefault()
+			flight = undefined
+			keys.add(event.code)
+		},
+		listen,
+	)
+	window.addEventListener('keyup', (event) => keys.delete(event.code), listen)
+	canvas.addEventListener(
+		'blur',
+		() => {
+			keys.clear()
+		},
+		listen,
+	)
+	const held = (...codes: string[]) =>
+		codes.some((code) => keys.has(code)) ? 1 : 0
+	const offset = new Vector3()
+	const steer = (seconds: number) => {
+		if (!keys.size) return
+		offset.copy(camera.position).sub(controls.target)
+		const flat = Math.hypot(offset.x, offset.z) || 1
+		const speed = offset.length() * 0.9 * seconds
+		const ahead = (held('KeyW', 'ArrowUp') - held('KeyS', 'ArrowDown')) * speed
+		const side =
+			(held('KeyD', 'ArrowRight') - held('KeyA', 'ArrowLeft')) * speed
+		const fx = -offset.x / flat
+		const fz = -offset.z / flat
+		const dx = fx * ahead - fz * side
+		const dz = fz * ahead + fx * side
+		controls.target.x += dx
+		controls.target.z += dz
+		offset.applyAxisAngle(
+			camera.up,
+			(held('KeyQ') - held('KeyE')) * seconds * 1.2,
+		)
+		const zoom = 1 + (held('KeyF') - held('KeyR')) * seconds
+		const length = offset.length()
+		offset.setLength(
+			MathUtils.clamp(
+				length * zoom,
+				controls.minDistance,
+				controls.maxDistance,
+			),
+		)
+		camera.position.copy(controls.target).add(offset)
+	}
+
+	const point = new Vector3()
+	const placeLabels = (width: number, height: number) => {
+		const taken: { x: number; y: number; w: number }[] = []
+		for (const { element, x, y, z, major } of options.labels) {
+			point.set(x, y, z)
+			const distance = point.distanceTo(camera.position)
+			point.project(camera)
+			const sx = ((point.x + 1) / 2) * width
+			const sy = ((1 - point.y) / 2) * height
+			const w = element.offsetWidth
+			const visible =
+				point.z < 1 &&
+				Math.abs(point.x) < 1 &&
+				Math.abs(point.y) < 1 &&
+				sy > NAV + 28 &&
+				distance < (major ? Math.max(1_600, camera.position.y * 40) : 1_600) &&
+				taken.every(
+					(other) =>
+						Math.abs(other.x - sx) > (other.w + w) / 2 + 6 ||
+						Math.abs(other.y - sy) > 30,
+				)
+			element.style.visibility = visible ? 'visible' : 'hidden'
+			if (!visible) continue
+			taken.push({ x: sx, y: sy, w })
+			element.style.transform = `translate(${sx}px, ${sy}px) translate(-50%, -100%)`
+		}
+	}
+
+	let width = 0
+	let height = 0
+	const resize = () => {
+		width = canvas.clientWidth
+		height = canvas.clientHeight
+		renderer.setSize(width, height, false)
+		camera.aspect = width / Math.max(1, height)
+		camera.updateProjectionMatrix()
+	}
+	const observer = new ResizeObserver(resize)
+	observer.observe(canvas)
+	resize()
+
+	const shadowEye = new Vector3()
+	let shadowStale = true
+	let last = performance.now()
+	renderer.setAnimationLoop((now) => {
+		const seconds = Math.min(0.1, (now - last) / 1000)
+		last = now
+		if (flight) {
+			flight.t = Math.min(1, flight.t + seconds / 2.2)
+			const ease = MathUtils.smootherstep(flight.t, 0, 1)
+			camera.position.lerpVectors(...flight.eye, ease)
+			controls.target.lerpVectors(...flight.target, ease)
+			if (flight.t === 1) flight = undefined
+		}
+		steer(seconds)
+		controls.target.x = MathUtils.clamp(controls.target.x, -RANGE, RANGE)
+		controls.target.z = MathUtils.clamp(controls.target.z, -RANGE, RANGE)
+		controls.target.y = Math.max(
+			1.5,
+			heightAt(controls.target.x, controls.target.z),
+		)
+		controls.update()
+		const floor =
+			Math.max(1.5, heightAt(camera.position.x, camera.position.z)) + 3
+		if (camera.position.y < floor) camera.position.y = floor
+
+		const altitude = camera.position.y - floor + 3
+		const near = MathUtils.clamp(altitude * 0.1, 0.5, 50)
+		if (Math.abs(near - camera.near) > camera.near * 0.05) {
+			camera.near = near
+			camera.updateProjectionMatrix()
+		}
+
+		if (!options.still) {
+			time.value += seconds
+			for (const { mesh, step } of traffic) {
+				mesh.visible = altitude < 1500
+				if (mesh.visible) step(seconds)
+			}
+		}
+		environment.dome.position.copy(camera.position)
+		for (const mesh of city.greenery) mesh.visible = altitude < 9000
+
+		if (city.refresh()) shadowStale = true
+		const distance = camera.position.distanceTo(controls.target)
+		if (
+			shadowStale ||
+			shadowEye.distanceTo(camera.position) > distance * 0.04
+		) {
+			shadowEye.copy(camera.position)
+			shadowStale = false
+			// Powers of 1.5, so zooming does not make the shadows crawl.
+			const reach =
+				1.5 **
+				Math.ceil(Math.log(MathUtils.clamp(distance, 90, 2600)) / Math.log(1.5))
+			environment.aimSun(controls.target, reach)
+			renderer.shadowMap.needsUpdate = true
+		}
+		renderer.render(scene, camera)
+		placeLabels(width, height)
+	})
+
+	return {
+		world,
+		renderer,
+		pick,
+		select,
+		flyTo,
+		setHour(hour: number) {
+			environment.setHour(hour)
+			shadowStale = true
+		},
+		dispose() {
+			events.abort()
+			observer.disconnect()
+			renderer.setAnimationLoop(null)
+			controls.dispose()
+			city.dispose()
+			environment.dispose()
+			scene.traverse((object) => {
+				if (object instanceof Mesh) object.geometry.dispose()
+			})
+			for (const { mesh } of traffic) mesh.dispose()
+			for (const material of [...Object.values(materials), water.material])
+				material.dispose()
+			renderer.dispose()
+		},
+	}
+}
