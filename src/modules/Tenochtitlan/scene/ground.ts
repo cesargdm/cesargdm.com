@@ -39,12 +39,12 @@ const TONES = {
 	bed: new Color('#3f4a38'),
 	reeds: new Color('#6f8345'),
 	fields: [
-		new Color('#8f9450'),
-		new Color('#84904a'),
-		new Color('#9c955a'),
-		new Color('#7c8a47'),
+		new Color('#a0985a'),
+		new Color('#8f8d50'),
+		new Color('#ad9e68'),
+		new Color('#83874a'),
 	],
-	scrub: new Color('#7c7a4a'),
+	scrub: new Color('#7f7650'),
 	forest: new Color('#2f4a2b'),
 	rock: new Color('#7b6d5f'),
 	snow: new Color('#f4f6f8'),
@@ -71,14 +71,16 @@ export function terrainMesh(
 		for (let i = 0; i < size; i++) {
 			const k = j * size + i
 			const y = at(i, j)
-			positions.set(
-				[center[0] - half + i * cell, y, center[1] - half + j * cell],
-				k * 3,
-			)
+			const px = center[0] - half + i * cell
+			const pz = center[1] - half + j * cell
+			positions.set([px, y, pz], k * 3)
 			const slope =
 				Math.hypot(at(i + 1, j) - at(i - 1, j), at(i, j + 1) - at(i, j - 1)) /
 				(cell * 2)
 			const n = hash(i, j)
+			// Groves and clearings a few hundred metres wide.
+			const grove =
+				Math.sin(px / 410 + Math.sin(pz / 530) * 2) * Math.cos(pz / 370)
 			if (y < 0) color.copy(TONES.bed)
 			else {
 				color.copy(
@@ -88,7 +90,10 @@ export function terrainMesh(
 				)
 				color.lerp(TONES.reeds, Math.max(0, 1 - y / 4))
 				color.lerp(TONES.scrub, Math.min(1, slope * 7))
-				const wood = Math.min(1, Math.max(0, (y - 130 + n * 120) / 260))
+				const wood = Math.min(
+					1,
+					Math.max(0, (y - 70 + n * 120 - grove * 130) / 220),
+				)
 				color.lerp(TONES.forest, wood * 0.9)
 				color.lerp(
 					TONES.rock,

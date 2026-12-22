@@ -91,6 +91,19 @@ export const controls = style({
 	},
 })
 
+export const play = style({
+	minHeight: 36,
+	padding: `0 ${vars.space.xlarge}`,
+	border: 0,
+	borderRadius: vars.borderRadius.full,
+	backgroundColor: '#ffd166',
+	color: '#1c1813',
+	fontWeight: vars.fontWeight.medium,
+	cursor: 'pointer',
+	':hover': { backgroundColor: '#ffe09a' },
+	':focus-visible': { outline: `2px solid ${INK}` },
+})
+
 export const select = style({
 	maxWidth: 200,
 	'@media': { [NARROW]: { maxWidth: '46%' } },

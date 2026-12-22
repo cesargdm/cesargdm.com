@@ -27,7 +27,7 @@ export const PAINT = {
 	stucco: '#efe6d3',
 	stuccoShade: '#dccfb6',
 	roof: '#cdb999',
-	adobe: '#c9a57a',
+	adobe: '#c2a683',
 	red: '#a63a26',
 	blue: '#2f7f9e',
 	black: '#2a2522',

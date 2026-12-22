@@ -19,6 +19,7 @@ import { MapControls } from 'three/addons/controls/MapControls.js'
 import type { City } from '@/lib/tenochtitlan/city'
 import { buildCrowd } from '@/lib/tenochtitlan/crowd'
 import { LANDMARKS } from '@/lib/tenochtitlan/data'
+import type { Vec2 } from '@/lib/tenochtitlan/geo'
 import { TERRAIN } from '@/lib/tenochtitlan/terrain'
 import type { Building } from '@/lib/tenochtitlan/world'
 
@@ -28,7 +29,7 @@ import { createEnvironment, createWater } from './environment'
 import { heightSampler, loadHeights, terrainMesh } from './ground'
 import { HOUSE_MODELS } from './houses'
 import { LANDMARK_MODELS } from './landmarks'
-import { createMatte } from './materials'
+import { createMatte, loadSurfaces } from './materials'
 
 export type Label = {
 	element: HTMLElement
@@ -52,7 +53,15 @@ export type View = {
 
 export type TenochtitlanScene = Awaited<ReturnType<typeof createScene>>
 
+/** What lies under a point of the screen. */
+export type Pick = {
+	point: Vector3 | null
+	building: Building | undefined
+}
+
 const RANGE = 14_000
+/** Seconds between redraws of the people of a growing city. */
+const CROWD_REST = 12
 /** Height of the site's floating navigation, which labels keep clear of. */
 const NAV = 64
 
@@ -64,14 +73,19 @@ export async function createScene(
 		view: View
 		still: boolean
 		labels: Label[]
-		onPick: (building: Building | undefined) => void
+		onPick: (pick: Pick) => void
+		/** A click of the right button, which a drag would turn into a turn. */
+		onOrder?: (pick: Pick) => void
+		/** Runs before each frame is drawn. */
+		onFrame?: (seconds: number) => void
 		signal: AbortSignal
 	},
 ) {
 	const { signal } = options
-	const [nearHeights, farHeights] = await Promise.all([
+	const [nearHeights, farHeights, surfaces] = await Promise.all([
 		loadHeights(TERRAIN.near, signal),
 		loadHeights(TERRAIN.far, signal),
+		loadSurfaces(signal),
 	])
 	const heightAt = heightSampler(TERRAIN.near, nearHeights)
 
@@ -94,10 +108,10 @@ export async function createScene(
 	const time = environment.sky.uniforms['uTime'] as { value: number }
 	const water = createWater(time)
 	const materials = {
-		building: createMatte(0.22),
-		ground: createMatte(0.4),
-		foliage: createMatte(0.5),
-		terrain: createMatte(0.45),
+		building: createMatte(surfaces, 0.3),
+		ground: createMatte(surfaces, 0.45),
+		foliage: createMatte(surfaces, 0.5, 'plant'),
+		terrain: createMatte(surfaces, 0.45, 'plant'),
 	}
 	scene.add(
 		water,
@@ -106,19 +120,23 @@ export async function createScene(
 	)
 	const city = createCityView(world, materials, heightAt)
 	scene.add(city.root)
-	const crowd = createCrowd(
-		buildCrowd(
-			world,
-			Object.fromEntries(
-				Object.entries({ ...LANDMARK_MODELS, ...HOUSE_MODELS }).map(
-					([id, { zones }]) => [id, zones],
-				),
-			),
+	const sun = environment.sky.uniforms['uSun'] as { value: Vector3 }
+	const zones = Object.fromEntries(
+		Object.entries({ ...LANDMARK_MODELS, ...HOUSE_MODELS }).map(
+			([id, model]) => [id, model.zones],
 		),
-		time,
-		environment.sky.uniforms['uSun'] as { value: Vector3 },
 	)
-	scene.add(crowd.root)
+	const gather = () => {
+		const people = createCrowd(buildCrowd(world, zones), time, sun)
+		scene.add(people.root)
+		return people
+	}
+	let crowd = gather()
+	let crowdStale = false
+	let crowdRest = CROWD_REST
+	const stopCrowd = world.onChange(({ type }) => {
+		if (type !== 'change') crowdStale = true
+	})
 
 	const outline = new LineSegments(
 		new EdgesGeometry(new BoxGeometry(1, 1, 1)),
@@ -175,8 +193,7 @@ export async function createScene(
 
 	const raycaster = new Raycaster()
 	const lake = new Plane(new Vector3(0, 1, 0), -1.5)
-	/** What lies under a point of the screen. */
-	const pick = (clientX: number, clientY: number) => {
+	const aim = (clientX: number, clientY: number) => {
 		const box = canvas.getBoundingClientRect()
 		raycaster.setFromCamera(
 			new Vector2(
@@ -185,15 +202,29 @@ export async function createScene(
 			),
 			camera,
 		)
+	}
+	/** Where the lake's level lies under a point of the screen. */
+	const spot = (clientX: number, clientY: number) => {
+		aim(clientX, clientY)
+		return raycaster.ray.intersectPlane(lake, new Vector3())
+	}
+	const pick = (clientX: number, clientY: number): Pick => {
+		aim(clientX, clientY)
 		const hit = raycaster.intersectObjects(city.pickable(), false)[0]
 		const id: number | undefined =
 			hit &&
 			(hit.instanceId === undefined
 				? hit.object.userData['building']
 				: hit.object.userData['buildings'][hit.instanceId])
+		const point = raycaster.ray.intersectPlane(lake, new Vector3())
 		return {
-			point: hit?.point ?? raycaster.ray.intersectPlane(lake, new Vector3()),
-			building: id === undefined ? undefined : world.buildings.get(id),
+			point,
+			building:
+				id === undefined
+					? point
+						? world.buildingAt(point.x, point.z)
+						: undefined
+					: world.buildings.get(id),
 		}
 	}
 	const select = (building: Building | undefined) => {
@@ -228,11 +259,12 @@ export async function createScene(
 			down = undefined
 			if (
 				!start ||
-				event.button !== 0 ||
 				Math.hypot(event.clientX - start.x, event.clientY - start.y) > 5
 			)
 				return
-			options.onPick(pick(event.clientX, event.clientY).building)
+			if (event.button === 0) options.onPick(pick(event.clientX, event.clientY))
+			else if (event.button === 2)
+				options.onOrder?.(pick(event.clientX, event.clientY))
 		},
 		listen,
 	)
@@ -338,14 +370,6 @@ export async function createScene(
 	observer.observe(canvas)
 	resize()
 
-	if (import.meta.env.DEV)
-		(globalThis as Record<string, unknown>)['__t'] = {
-			renderer,
-			scene,
-			camera,
-			controls,
-			place,
-		} // TEMP-HOOK
 	const shadowEye = new Vector3()
 	let shadowStale = true
 	let last = performance.now()
@@ -379,7 +403,16 @@ export async function createScene(
 			camera.updateProjectionMatrix()
 		}
 
+		options.onFrame?.(seconds)
 		if (!options.still) time.value += seconds
+		crowdRest -= seconds
+		if (crowdStale && crowdRest < 0) {
+			crowdStale = false
+			crowdRest = CROWD_REST
+			scene.remove(crowd.root)
+			crowd.dispose()
+			crowd = gather()
+		}
 		environment.dome.position.copy(camera.position)
 		crowd.update(camera)
 		city.update(camera)
@@ -404,7 +437,13 @@ export async function createScene(
 	})
 
 	return {
-		pick,
+		spot,
+		/** For whoever draws more on the map. */
+		stage: { root: scene, time, sun, camera, modelOf: city.modelOf },
+		/** Where the camera looks. */
+		get centre(): Vec2 {
+			return [controls.target.x, controls.target.z]
+		},
 		select,
 		flyTo,
 		setHour(hour: number) {
@@ -416,6 +455,7 @@ export async function createScene(
 			observer.disconnect()
 			renderer.setAnimationLoop(null)
 			controls.dispose()
+			stopCrowd()
 			city.dispose()
 			environment.dispose()
 			scene.traverse((object) => {
@@ -424,6 +464,7 @@ export async function createScene(
 			crowd.dispose()
 			for (const material of [...Object.values(materials), water.material])
 				material.dispose()
+			surfaces.dispose()
 			renderer.dispose()
 		},
 	}

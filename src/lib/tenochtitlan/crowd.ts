@@ -1,3 +1,4 @@
+/* oxlint-disable no-bitwise -- figure kinds are bit flags */
 import { PRECINCT, random, TLATELOLCO_PRECINCT } from './city'
 import type { Vec2 } from './geo'
 import type { Building, TravelMode, World } from './world'
@@ -56,6 +57,7 @@ const SQUARE: Mix = {
 	priest: 8,
 }
 const HOME: Mix = { woman: 60, commoner: 40 }
+const BUILDERS: Mix = { porter: 60, commoner: 40 }
 const FIELD: Mix = { commoner: 65, woman: 35 }
 
 /**
@@ -229,11 +231,12 @@ export function buildCrowd(
 			building.z - u * sin + v * cos,
 		]
 		const { still = 0.5, facing, selling } = zone
-		const y = building.base + (zone.y ?? 0)
+		const { size = 1 } = building
+		const y = building.base + (zone.y ?? 0) * size
 		const count = Math.floor(zone.people + rand())
 		for (let i = 0; i < count; i++) {
-			const u = zone.x + (rand() - 0.5) * zone.w
-			const v = zone.z + (rand() - 0.5) * zone.d
+			const u = (zone.x + (rand() - 0.5) * zone.w) * size
+			const v = (zone.z + (rand() - 0.5) * zone.d) * size
 			const stands = selling || rand() < still
 			const turn = facing ?? rand() * Math.PI * 2
 			const kind = person(zone.mix)
@@ -242,8 +245,8 @@ export function buildCrowd(
 			const to = stands
 				? place(u + Math.cos(turn), v - Math.sin(turn))
 				: place(
-						clamp(u + (rand() - 0.5) * SPAN, zone.x, zone.w),
-						clamp(v + (rand() - 0.5) * SPAN, zone.z, zone.d),
+						clamp(u + (rand() - 0.5) * SPAN, zone.x * size, zone.w * size),
+						clamp(v + (rand() - 0.5) * SPAN, zone.z * size, zone.d * size),
 					)
 			walkers.push({
 				from: place(u, v),
@@ -257,6 +260,11 @@ export function buildCrowd(
 	}
 	for (const building of world.buildings.values()) {
 		if (building.district === 'mainland') continue
+		if (building.built !== undefined) {
+			const { w, d } = building
+			gather(building, { x: 0, z: 0, w, d, people: 5, mix: BUILDERS })
+			continue
+		}
 		for (const zone of zones[building.landmark ?? building.kind] ?? [])
 			gather(building, zone)
 	}

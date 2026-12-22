@@ -37,7 +37,7 @@ export const TOP: Record<GroundKind, number> = {
 	dike: 2.4,
 }
 
-type Box = { x0: number; z0: number; x1: number; z1: number }
+export type Box = { x0: number; z0: number; x1: number; z1: number }
 
 /** Walled or paved compounds the street grid stops at. */
 export const PRECINCT: Box = { x0: -255, z0: -185, x1: 105, z1: 145 }
@@ -64,15 +64,10 @@ function footprint(id: string, margin: number): Box {
  * stand in for the smaller ones: x, z and side.
  */
 const PRECINCT_SHRINES = [
-	[-222, -130, 24],
 	[-222, -70, 20],
 	[-222, -28, 16],
 	[-222, 50, 20],
-	[-60, -150, 24],
-	[-60, 110, 22],
 	[-110, 116, 18],
-	[70, -140, 24],
-	[74, 40, 18],
 	[74, -40, 18],
 ] as const
 
@@ -138,7 +133,7 @@ function fillWays(
 			const jitter = (rand() - 0.5) * pitch * 0.16
 			const at = a.at + ((b.at - a.at) * k) / count + jitter
 			const pick = rand()
-			ways.push(pick < 0.4 ? both(at) : pick < 0.65 ? canal(at, 5) : street(at))
+			ways.push(pick < 0.7 ? both(at) : pick < 0.85 ? canal(at, 5) : street(at))
 		}
 	}
 	return [...ways, stops.at(-1)!]
@@ -156,7 +151,7 @@ function lanes(way: Way, axis: 'x' | 'z'): Lanes {
 	}
 }
 
-const toRect = (box: Box): Rect => ({
+export const toRect = (box: Box): Rect => ({
 	x: (box.x0 + box.x1) / 2,
 	z: (box.z0 + box.z1) / 2,
 	w: box.x1 - box.x0,
@@ -164,11 +159,11 @@ const toRect = (box: Box): Rect => ({
 	angle: 0,
 })
 
-function touches(a: Box, b: Box) {
+export function touches(a: Box, b: Box) {
 	return a.x0 < b.x1 && a.x1 > b.x0 && a.z0 < b.z1 && a.z1 > b.z0
 }
 
-function districtAt(x: number, z: number): District {
+export function districtAt(x: number, z: number): District {
 	if (z < TEZONTLALLI) return 'tlatelolco'
 	if (z < 12) return x < 0 ? 'cuepopan' : 'atzacoalco'
 	return x < 0 ? 'moyotlan' : 'teopan'
@@ -181,7 +176,16 @@ function urbanity(x: number, z: number) {
 	return Math.max(0, Math.min(1, Math.max(core, north)))
 }
 
-export type City = { world: World; island: Vec2[] }
+/** Land between ways, or one of the walled compounds the ways stop at. */
+export type Block = Box & { district: District; reserved: boolean }
+
+export type City = {
+	world: World
+	island: Vec2[]
+	blocks: Block[]
+	/** Stretches of road, as pairs of nodes, by causeway. */
+	roads: Record<string, [number, number][]>
+}
 
 export function buildCity(seed = 1325): City {
 	const rand = random(seed)
@@ -286,7 +290,12 @@ export function buildCity(seed = 1325): City {
 			}
 		}
 
-	addCauseways(world)
+	const roads = addCauseways(world)
+	const blocks: Block[] = RESERVED.map((box) => ({
+		...box,
+		district: districtAt((box.x0 + box.x1) / 2, (box.z0 + box.z1) / 2),
+		reserved: true,
+	}))
 
 	for (let i = 0; i + 1 < xs.length; i++)
 		for (let j = 0; j + 1 < zs.length; j++) {
@@ -296,13 +305,18 @@ export function buildCity(seed = 1325): City {
 				z0: zs[j]!.at + span(zs[j]!) / 2,
 				z1: zs[j + 1]!.at - span(zs[j + 1]!) / 2,
 			}
+			const [cx, cz] = [(block.x0 + block.x1) / 2, (block.z0 + block.z1) / 2]
+			if (inside(cx, cz) && !reserved(block))
+				blocks.push({ ...block, district: districtAt(cx, cz), reserved: false })
 			fillBlock(world, block, inside, reserved, random(seed + i * 977 + j))
 		}
 
-	layRoad(world, ALBARRADON.map(project), 7, 8, 'dike')
+	layRoad(world, ALBARRADON.map(project), 7, 8, 'dike', 'dike')
 	addTowns(world, random(seed + 7))
 	addLake(world)
-	return { world, island }
+	for (const feature of ['precinct', 'tlatelolco', 'aqueduct'] as const)
+		world.addFeature(feature)
+	return { world, island, blocks, roads }
 }
 
 function fillBlock(
@@ -513,6 +527,7 @@ function layRoad(
 	path: Vec2[],
 	width: number,
 	bridges: number,
+	work: string,
 	road: 'causeway' | 'dike' = 'causeway',
 ) {
 	const lengths = path
@@ -545,6 +560,7 @@ function layRoad(
 				d: kind === 'bridge' ? width * 0.6 : width,
 				angle: -Math.atan2(bz - az, bx - ax),
 				top: TOP[kind],
+				work,
 			})
 		}
 		// Neighbouring pieces overlap a little so bends leave no notch.
@@ -562,6 +578,7 @@ function layRoad(
 }
 
 function addCauseways(world: World) {
+	const roads: City['roads'] = {}
 	for (const route of CAUSEWAYS) {
 		const path = route.path.map(project)
 		const branch = route.id === 'mexicaltzingo'
@@ -572,14 +589,18 @@ function addCauseways(world: World) {
 				)
 			: world.nodes[world.nearestNode(x, z, 'walk')]!
 		const full: Vec2[] = [[start.x, start.z], ...path]
-		layRoad(world, full, route.width, route.bridges)
+		layRoad(world, full, route.width, route.bridges, route.id)
 		let previous = start.id
+		const stretches: [number, number][] = []
 		for (const [px, pz] of path) {
 			const id = world.addNode(px, pz)
 			world.connect(previous, id, { walk: [0, 0] })
+			stretches.push([previous, id])
 			previous = id
 		}
+		roads[route.id] = stretches
 	}
+	return roads
 }
 
 function addTowns(world: World, rand: () => number) {

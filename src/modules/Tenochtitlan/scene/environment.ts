@@ -106,7 +106,7 @@ export function createEnvironment(renderer: WebGLRenderer, scene: Scene) {
 		renderer.capabilities.maxTextureSize >= 8192 ? 4096 : 2048,
 	)
 	scene.add(sun, sun.target)
-	scene.fog = new FogExp2('white', 1.15e-5)
+	scene.fog = new FogExp2('white', 2.7e-5)
 
 	const direction = new Vector3()
 	let probe: ReturnType<PMREMGenerator['fromScene']> | undefined
@@ -135,7 +135,10 @@ export function createEnvironment(renderer: WebGLRenderer, scene: Scene) {
 
 			sun.color.copy(mix('#ff9a55', '#fff1dc', Math.min(1, day * 1.4)))
 			sun.intensity = 4.2 * low * (0.55 + 0.45 * day)
-			;(scene.fog as FogExp2).color.copy(uniforms['uHorizon']!.value)
+			// Haze over the lake is greyer than the sky it meets.
+			;(scene.fog as FogExp2).color
+				.copy(uniforms['uHorizon']!.value)
+				.lerp(mix('#6f7580', '#a9b4bf', day), 0.35 * low)
 
 			// The sky is lit in display space by the shader's tone mapping, which
 			// three skips when rendering to the probe's float target.
@@ -182,10 +185,9 @@ export function createEnvironment(renderer: WebGLRenderer, scene: Scene) {
 
 export function createWater(time: { value: number }) {
 	const material = new MeshStandardMaterial({
-		color: '#2b5a5c',
-		roughness: 0.16,
+		color: '#42524a',
+		roughness: 0.1,
 		metalness: 0,
-		envMapIntensity: 1.3,
 	})
 	material.onBeforeCompile = (shader) => {
 		shader.uniforms['uTime'] = time
@@ -202,42 +204,55 @@ export function createWater(time: { value: number }) {
 				uniform float uTime;
 				varying vec3 vWorld;
 				${NOISE}
-				float swell(vec2 p) {
-					return noise(p * 0.35 + uTime * vec2(0.22, 0.13)) * 0.55
-						+ noise(p * 0.9 - uTime * vec2(0.18, 0.31)) * 0.3
-						+ noise(p * 2.3 + uTime * vec2(0.4, -0.3)) * 0.12;
+				// Each octave is turned against the last so no grid shows, and
+				// fades out before it is finer than a pixel.
+				vec2 ripples(vec2 p, float away) {
+					const mat2 TURN = mat2(0.8, 0.6, -0.6, 0.8);
+					vec2 slope = vec2(0.0);
+					mat2 basis = mat2(1.0);
+					float scale = 0.11;
+					for (int i = 0; i < 4; i++) {
+						basis = TURN * basis;
+						float fade = 1.0 / (1.0 + away * scale * 0.012);
+						vec2 q = basis * p * scale + uTime * vec2(0.23, 0.17) * (1.0 + float(i) * 0.4);
+						float here = noise(q);
+						vec2 d = vec2(noise(q + vec2(0.12, 0.0)) - here, noise(q + vec2(0.0, 0.12)) - here) / 0.12;
+						slope += d * basis * fade * (i == 0 ? 0.035 : 0.05);
+						scale *= 2.7;
+					}
+					return slope;
 				}`,
 			)
 			.replace(
 				'#include <color_fragment>',
 				`#include <color_fragment>
 				float away = length(vWorld - cameraPosition);
-				float patches = noise(vWorld.xz * 0.0016) * 0.6 + noise(vWorld.xz * 0.006) * 0.4;
-				diffuseColor.rgb *= 0.72 + 0.6 * patches;
+				vec2 drift = mat2(0.8, 0.6, -0.6, 0.8) * vWorld.xz;
+				float patches = noise(drift * 0.0016) * 0.6 + noise(vWorld.xz * 0.0071) * 0.4;
+				diffuseColor.rgb *= 0.75 + 0.5 * patches;
 				// The eastern lake was brackish and shallower.
-				diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.16, 0.25, 0.22),
-					smoothstep(3500.0, 7000.0, vWorld.x) * 0.5);`,
+				diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.13, 0.15, 0.12),
+					smoothstep(2500.0, 7000.0, vWorld.x + (patches - 0.5) * 2500.0) * 0.7);
+				// Slicks and breeze-ruffled reaches.
+				float breeze = smoothstep(0.3, 0.7, noise(drift * vec2(0.004, 0.013) + uTime * 0.01));`,
 			)
 			.replace(
 				'#include <roughnessmap_fragment>',
 				// Distant ripples blur into a wide glitter instead of a mirror.
-				'float roughnessFactor = roughness + 0.3 * (1.0 - exp(-away * 0.0004));',
+				'float roughnessFactor = roughness + 0.08 * breeze + 0.24 * (1.0 - exp(-away * 0.0005));',
 			)
 			.replace(
 				'#include <lights_fragment_end>',
 				`#include <lights_fragment_end>
-				reflectedLight.directSpecular *= 0.1 + 0.9 * exp(-away * 0.0006);`,
+				reflectedLight.directSpecular *= 0.15 + 0.85 * exp(-away * 0.0004);
+				// Silty water greys the sky it mirrors.
+				reflectedLight.indirectSpecular = mix(reflectedLight.indirectSpecular,
+					vec3(dot(reflectedLight.indirectSpecular, vec3(0.3, 0.6, 0.1))), 0.3);`,
 			)
 			.replace(
 				'#include <normal_fragment_maps>',
-				`float calm = 1.0 / (1.0 + away * 0.004);
-				vec2 q = vWorld.xz;
-				float e = 0.25 + away * 0.0015;
-				float here = swell(q);
-				vec3 ripple = normalize(vec3(
-					(here - swell(q + vec2(e, 0.0))) / e * 0.42 * calm, 1.0,
-					(here - swell(q + vec2(0.0, e))) / e * 0.42 * calm));
-				normal = normalize((viewMatrix * vec4(ripple, 0.0)).xyz);`,
+				`vec2 slope = ripples(vWorld.xz, away) * (0.55 + 0.75 * breeze);
+				normal = normalize((viewMatrix * vec4(-slope.x, 1.0, -slope.y, 0.0)).xyz);`,
 			)
 	}
 	const { half, center } = TERRAIN.far

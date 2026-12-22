@@ -1,3 +1,4 @@
+/* oxlint-disable no-bitwise -- figure kinds are bit flags, shared with the shader */
 import {
 	BoxGeometry,
 	BufferAttribute,
@@ -432,6 +433,12 @@ const WALK = /* glsl */ `
 	vec2 headingOf(out vec3 spot, out float gone) {
 		vec2 along = way.zw - way.xy;
 		float span = max(length(along), 0.001);
+		// Below zero they march where they stand, for a squad others move.
+		if (gait.x < 0.0) {
+			gone = uTime * -gait.x;
+			spot = vec3(way.x, rise.x, way.y);
+			return along / span;
+		}
 		gone = mod(uTime * gait.x + gait.y * span * 2.0, span * 2.0);
 		float there = step(gone, span);
 		float t = (there > 0.5 ? gone : span * 2.0 - gone) / span;
@@ -463,7 +470,7 @@ function crowdMaterial(time: { value: number }) {
 				vec2 ahead = headingOf(spot, gone);
 				bool worn = (int(part.x + 0.5) & kind) != 0;
 				bool afloat = kind >= ${cargo};
-				float moving = step(0.01, gait.x);
+				float moving = step(0.01, abs(gait.x));
 				float stride = sin(gone * 4.6) * moving;
 				float swing = 0.0;
 				float hinge = 0.0;
@@ -668,6 +675,131 @@ export function createCrowd(
 				for (const mesh of close) mesh.visible = gap < CLOSE
 				far.visible = gap >= CLOSE && gap < limit
 			}
+		},
+		dispose() {
+			for (const child of root.children) (child as Mesh).geometry.dispose()
+			for (const material of materials) material.dispose()
+			shade.dispose()
+		},
+	}
+}
+
+/** Most warriors drawn at once, on foot and afloat. */
+const TROOPS = 2400
+const WAR_CANOES = 400
+export type Trooper = {
+	x: number
+	y: number
+	z: number
+	/** Radians counter-clockwise from the x axis. */
+	facing: number
+	marching: boolean
+	cloth: Color
+	trim: Color
+}
+
+/** Warriors that stand wherever each frame puts them. */
+export function createTroops(time: { value: number }, sun: { value: Vector3 }) {
+	const root = new Group()
+	const materials = [crowdMaterial(time), shadowMaterial(time, sun)] as const
+	const shade = new PlaneGeometry(1, 1)
+	const corps = (
+		size: number,
+		kind: number,
+		near: readonly (readonly [string, BufferAttribute])[],
+		far: readonly (readonly [string, BufferAttribute])[],
+	) => {
+		const own = Object.entries({ way: 4, gait: 4, rise: 3, cloth: 3, trim: 3 })
+		const attributes = Object.fromEntries(
+			own.map(([name, width]) => [
+				name,
+				new InstancedBufferAttribute(new Float32Array(size * width), width),
+			]),
+		) as Record<
+			'way' | 'gait' | 'rise' | 'cloth' | 'trim',
+			InstancedBufferAttribute
+		>
+		const draw = (
+			figure: readonly (readonly [string, BufferAttribute])[],
+			material: (typeof materials)[number],
+		) => {
+			const geometry = new InstancedBufferGeometry()
+			for (const [name, attribute] of [
+				...figure,
+				...Object.entries(attributes),
+			])
+				geometry.setAttribute(name, attribute)
+			geometry.instanceCount = 0
+			const mesh = new Mesh(geometry, material)
+			mesh.frustumCulled = false
+			root.add(mesh)
+			return mesh
+		}
+		const shadow = draw(
+			[['position', shade.attributes['position'] as BufferAttribute]],
+			materials[1],
+		)
+		const body = draw(near, materials[0])
+		const distant = draw(far, materials[0])
+		shadow.geometry.setIndex(shade.index)
+		return (troops: Trooper[], camera: Camera) => {
+			const count = Math.min(size, troops.length)
+			let gap = Infinity
+			for (let i = 0; i < count; i++) {
+				const { x, y, z, facing, marching, cloth, trim } = troops[i]!
+				attributes.way.setXYZW(
+					i,
+					x,
+					z,
+					x + Math.cos(facing),
+					z - Math.sin(facing),
+				)
+				attributes.gait.setXYZW(
+					i,
+					marching ? -1.7 : 0,
+					0,
+					kind,
+					(i * 0.618) % 1,
+				)
+				attributes.rise.setXYZ(i, y, y, 0)
+				cloth.toArray(attributes.cloth.array, i * 3)
+				trim.toArray(attributes.trim.array, i * 3)
+				gap = Math.min(
+					gap,
+					Math.hypot(
+						x - camera.position.x,
+						y - camera.position.y,
+						z - camera.position.z,
+					),
+				)
+			}
+			for (const attribute of Object.values(attributes))
+				attribute.needsUpdate = true
+			for (const mesh of [shadow, body, distant])
+				mesh.geometry.instanceCount = count
+			const close = gap < CLOSE * 2
+			shadow.visible = count > 0 && close
+			body.visible = count > 0 && close
+			distant.visible = count > 0 && !close
+		}
+	}
+	const foot = corps(
+		TROOPS,
+		warrior,
+		PERSON.attributes(warrior),
+		PERSON_FAR.attributes(warrior),
+	)
+	const afloat = corps(
+		WAR_CANOES,
+		ferry,
+		CANOE.attributes(ferry),
+		CANOE_FAR.attributes(ferry),
+	)
+	return {
+		root,
+		update(men: Trooper[], canoes: Trooper[], camera: Camera) {
+			foot(men, camera)
+			afloat(canoes, camera)
 		},
 		dispose() {
 			for (const child of root.children) (child as Mesh).geometry.dispose()

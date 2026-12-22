@@ -9,14 +9,18 @@ import {
 } from 'three'
 import type { Camera, Material, Object3D } from 'three'
 
-import { random, TOP } from '@/lib/tenochtitlan/city'
+import { random } from '@/lib/tenochtitlan/city'
 import { LANDMARKS } from '@/lib/tenochtitlan/data'
-import type { Building, World } from '@/lib/tenochtitlan/world'
-import { overlaps } from '@/lib/tenochtitlan/world'
+import type {
+	Building,
+	Ground,
+	GroundKind,
+	World,
+} from '@/lib/tenochtitlan/world'
 
 import { HOUSE_MODELS } from './houses'
 import { LANDMARK_MODELS } from './landmarks'
-import { linesGeometry } from './lines'
+import { drawWorks, linesGeometry } from './lines'
 import { Mesher } from './mesher'
 import { GROUND_MODELS, model, TREE, WILLOW } from './models'
 import type { Model } from './models'
@@ -57,9 +61,15 @@ const drawHouses = () =>
 const chunkKey = (x: number, z: number) =>
 	`${Math.floor(x / CHUNK)},${Math.floor(z / CHUNK)}`
 
+function push<K>(map: Map<K, Item[]>, key: K, item: Item) {
+	const list = map.get(key)
+	if (list) list.push(item)
+	else map.set(key, [item])
+}
+
 /**
- * Draws a `World`: one instanced mesh per model and chunk. Adding or removing
- * a building redraws only the chunk it stands in.
+ * Draws a `World`: one instanced mesh per model and chunk. A change redraws
+ * only the chunk it falls in.
  */
 export function createCityView(
 	world: World,
@@ -115,80 +125,98 @@ export function createCityView(
 	const pick = (list: string[], rand: () => number) =>
 		list[Math.floor(rand() * list.length)]!
 
-	// Ground never changes, so it is laid once.
-	const groundItems = new Map<string, Item[]>()
-	const trees = new Map<string, Item[]>()
-	const push = (map: Map<string, Item[]>, key: string, item: Item) => {
-		const list = map.get(key)
-		if (list) list.push(item)
-		else map.set(key, [item])
-	}
-	const rand = random(8)
-	const plant = (
-		kind: 'willow' | 'tree',
-		x: number,
-		y: number,
-		z: number,
-		size: number,
-	) => {
-		push(trees, `${kind}|${chunkKey(x, z)}`, {
-			x,
-			y,
-			z,
-			angle: rand() * 6.3,
-			w: size,
-			h: size * (0.85 + rand() * 0.3),
-			d: size,
-			tint: pick(TINTS.tree, rand),
-		})
-	}
-	for (const ground of world.ground) {
-		const { kind, x, z, w, d, angle, top } = ground
-		const tints =
-			kind === 'chinampa' || kind === 'lot' ? TINTS[kind] : TINTS.plain
-		push(groundItems, `${kind}|${chunkKey(x, z)}`, {
-			x,
-			// Overlapping pieces of one road would flicker at equal heights.
-			y: top + (ground.id % 7) * 0.004,
-			z,
-			angle,
-			w,
-			h: 1,
-			d,
-			tint: pick(tints, rand),
-		})
-		if (kind === 'chinampa') {
-			for (let t = 6 + rand() * 9; t < w; t += 7 + rand() * 13)
-				plant('willow', x - w / 2 + t, top, z + d * 0.44, 0.7 + rand() * 0.5)
-		} else if (kind === 'lot' && w > 12)
-			for (let i = 0; i < 5; i++) {
-				const tx = x + (rand() - 0.5) * (w - 4)
-				const tz = z + (rand() - 0.5) * (d - 4)
-				const crown = { x: tx, z: tz, w: 4, d: 4, angle: 0 }
-				if (!world.near(tx, tz, 30).some((b) => overlaps(b, crown)))
-					plant('tree', tx, top, tz, 0.6 + rand() * 0.5)
+	type Chunk = { ground: Ground[]; buildings: Building[] }
+
+	const groundIn = (pieces: Ground[]) => {
+		const ground = new Map<GroundKind, Item[]>()
+		const trees = new Map<Model, Item[]>()
+		for (const piece of pieces) {
+			const { id, kind, x, z, w, d, angle, top } = piece
+			const rand = random(id)
+			const plant = (tree: Model, tx: number, tz: number, size: number) => {
+				push(trees, tree, {
+					x: tx,
+					y: top,
+					z: tz,
+					angle: rand() * 6.3,
+					w: size,
+					h: size * (0.85 + rand() * 0.3),
+					d: size,
+					tint: pick(TINTS.tree, rand),
+				})
 			}
-	}
-	for (const [key, items] of groundItems) {
-		const kind = key.split('|')[0] as keyof typeof GROUND_MODELS
-		root.add(
-			...instance(GROUND_MODELS[kind], items, materials.ground, NEAR.ground),
-		)
+			push(ground, kind, {
+				x,
+				// Overlapping pieces of one road would flicker at equal heights.
+				y: top + (id % 7) * 0.004,
+				z,
+				angle,
+				w,
+				h: 1,
+				d,
+				tint: pick(
+					kind === 'chinampa' || kind === 'lot' ? TINTS[kind] : TINTS.plain,
+					rand,
+				),
+			})
+			if (kind === 'chinampa') {
+				for (let t = 6 + rand() * 9; t < w; t += 7 + rand() * 13)
+					plant(WILLOW, x - w / 2 + t, z + d * 0.44, 0.7 + rand() * 0.5)
+			} else if (kind === 'lot' && w > 12)
+				for (let i = 0; i < (w * d) / (w > 300 ? 420 : 130); i++) {
+					const tx = x + (rand() - 0.5) * (w - 4)
+					const tz = z + (rand() - 0.5) * (d - 4)
+					if (
+						world.groundAt(tx, tz)?.top === top &&
+						world.isClear({ x: tx, z: tz, w: 4, d: 4, angle: 0 })
+					)
+						plant(TREE, tx, tz, 0.6 + rand() * 0.5)
+				}
+		}
+		return { ground, trees }
 	}
 
 	const chunks = new Map<string, Group>()
-	const drawChunk = (key: string, buildings: Building[]) => {
-		const old = chunks.get(key)
-		if (old) {
-			for (const child of old.children) {
-				levels.delete(child as InstancedMesh)
-				;(child as InstancedMesh).dispose()
-			}
-			root.remove(old)
+	const erase = (group: Group, meshes: Object3D[]) => {
+		for (const child of meshes) {
+			if (child instanceof InstancedMesh) {
+				levels.delete(child)
+				child.dispose()
+			} else if (child instanceof Mesh) child.geometry.dispose()
+			group.remove(child)
 		}
-		const group = new Group()
+	}
+	const drawChunk = (key: string, { ground, buildings }: Chunk) => {
+		const group = chunks.get(key) ?? new Group()
+		erase(group, [...group.children])
 		chunks.set(key, group)
 		root.add(group)
+
+		const land = groundIn(ground)
+		for (const [kind, items] of land.ground)
+			group.add(
+				...instance(GROUND_MODELS[kind], items, materials.ground, NEAR.ground),
+			)
+		for (const [tree, items] of land.trees)
+			group.add(...instance(tree, items, materials.foliage, NEAR.foliage))
+
+		const mesher = new Mesher()
+		drawWorks(mesher, world, ground)
+		for (const [geometry, detail] of [
+			[mesher.build(), false],
+			[mesher.buildDetail(), true],
+		] as const) {
+			if (!geometry.getAttribute('position').count) continue
+			const mesh = new Mesh(geometry, materials.building)
+			mesh.castShadow = !detail
+			mesh.receiveShadow = true
+			geometry.computeBoundingSphere()
+			mesh.userData['detail'] = detail
+			group.add(mesh)
+		}
+		drawBuildings(group, buildings)
+	}
+	const drawBuildings = (group: Group, buildings: Building[]) => {
 		const byKind = new Map<string, Item[]>()
 		for (const building of buildings) {
 			if (building.kind === 'landmark') continue
@@ -200,7 +228,7 @@ export function createCityView(
 					building.district === 'mainland'
 						? heightAt(building.x, building.z)
 						: building.base,
-				h: 0.92 + tint() * 0.2,
+				h: (0.92 + tint() * 0.2) * Math.max(0.12, building.built ?? 1),
 				tint: building.kind === 'temple' ? '#ffffff' : pick(TINTS.house, tint),
 				building: building.id,
 			})
@@ -217,78 +245,114 @@ export function createCityView(
 			group.add(...pair)
 		}
 	}
-	const buildingsIn = (key?: string) => {
-		const found = new Map<string, Building[]>()
-		for (const building of world.buildings.values()) {
-			const at = chunkKey(building.x, building.z)
-			if (key && at !== key) continue
-			const list = found.get(at)
-			if (list) list.push(building)
-			else found.set(at, [building])
+	const chunksOf = (only?: Set<string>) => {
+		const found = new Map<string, Chunk>()
+		const sort = <T extends { x: number; z: number }>(
+			items: Iterable<T>,
+			list: (chunk: Chunk) => T[],
+		) => {
+			for (const item of items) {
+				const key = chunkKey(item.x, item.z)
+				if (only && !only.has(key)) continue
+				let chunk = found.get(key)
+				if (!chunk) {
+					chunk = { ground: [], buildings: [] }
+					found.set(key, chunk)
+				}
+				list(chunk).push(item)
+			}
 		}
+		sort(world.ground, (chunk) => chunk.ground)
+		sort(world.buildings.values(), (chunk) => chunk.buildings)
 		return found
 	}
-	for (const [key, buildings] of buildingsIn()) drawChunk(key, buildings)
+
+	const landmarks = new Map<
+		number,
+		{ body: Mesh; detail: Mesh; reach: number }
+	>()
+	const drawLandmark = (building: Building) => {
+		const mark = LANDMARKS.find((item) => item.id === building.landmark)
+		const drawn = landmarks.get(building.id)
+		if (!mark) return
+		if (!world.buildings.has(building.id)) {
+			if (!drawn) return
+			for (const mesh of [drawn.body, drawn.detail]) {
+				mesh.geometry.dispose()
+				root.remove(mesh)
+			}
+			landmarks.delete(building.id)
+			return
+		}
+		let shown = drawn
+		if (!shown) {
+			const mesher = new Mesher()
+			LANDMARK_MODELS[mark.id]?.draw(mesher, mark)
+			const [body, detail] = [mesher.build(), mesher.buildDetail()].map(
+				(geometry) => {
+					const mesh = new Mesh(geometry, materials.building)
+					mesh.position.set(building.x, building.base, building.z)
+					mesh.castShadow = true
+					mesh.receiveShadow = true
+					mesh.userData['building'] = building.id
+					root.add(mesh)
+					return mesh
+				},
+			) as [Mesh, Mesh]
+			shown = { body, detail, reach: Math.max(mark.w, mark.d) / 2 }
+			landmarks.set(building.id, shown)
+		}
+		const { size = 1, built = 1 } = building
+		for (const mesh of [shown.body, shown.detail])
+			mesh.scale.set(size, size * Math.max(0.04, built), size)
+	}
+
+	let lines: Mesh | undefined
+	const drawLines = () => {
+		if (lines) {
+			lines.geometry.dispose()
+			root.remove(lines)
+		}
+		lines = new Mesh(linesGeometry(world.features), materials.building)
+		lines.castShadow = true
+		lines.receiveShadow = true
+		root.add(lines)
+	}
+
+	for (const [key, chunk] of chunksOf()) drawChunk(key, chunk)
+	for (const building of world.buildings.values()) drawLandmark(building)
+	drawLines()
 
 	const dirty = new Set<string>()
-	const stop = world.onChange(({ building }) => {
-		dirty.add(chunkKey(building.x, building.z))
+	/** Chunks where only how far a building has come changed. */
+	const growing = new Set<string>()
+	const dirtyLandmarks = new Set<Building>()
+	let dirtyLines = false
+	const stop = world.onChange((change) => {
+		if (change.type === 'feature') dirtyLines = true
+		else if (change.type === 'ground')
+			dirty.add(chunkKey(change.ground.x, change.ground.z))
+		else if (change.building.landmark) {
+			dirtyLandmarks.add(change.building)
+			// Trees make way for it.
+			const { x, z } = change.building
+			const floor = change.type === 'add' && world.groundAt(x, z)
+			if (floor) dirty.add(chunkKey(floor.x, floor.z))
+		} else
+			(change.type === 'change' ? growing : dirty).add(
+				chunkKey(change.building.x, change.building.z),
+			)
 	})
-
-	const landmarkMeshes: Mesh[] = []
-	const details: { mesh: Mesh; reach: number }[] = []
-	for (const building of world.buildings.values()) {
-		const mark = LANDMARKS.find((item) => item.id === building.landmark)
-		if (!mark) continue
-		const mesher = new Mesher()
-		LANDMARK_MODELS[mark.id]?.draw(mesher, mark)
-		const [body, detail] = [mesher.build(), mesher.buildDetail()].map(
-			(geometry) => {
-				const mesh = new Mesh(geometry, materials.building)
-				mesh.position.set(building.x, building.base, building.z)
-				mesh.castShadow = true
-				mesh.receiveShadow = true
-				mesh.userData['building'] = building.id
-				root.add(mesh)
-				return mesh
-			},
-		) as [Mesh, Mesh]
-		landmarkMeshes.push(body)
-		details.push({ mesh: detail, reach: Math.max(mark.w, mark.d) / 2 })
-		if (mark.id === 'totocalli' || mark.id === 'moctezuma')
-			for (let i = 0; i < 26; i++) {
-				const side = i % 2 ? 1 : -1
-				const along = (Math.floor(i / 2) / 12 - 0.5) * (mark.w - 16)
-				plant(
-					'tree',
-					mark.x + along,
-					TOP.plaza,
-					mark.z + side * (mark.id === 'totocalli' ? 5 : mark.d * 0.13),
-					0.7 + rand() * 0.4,
-				)
-			}
-	}
-	for (const [key, items] of trees) {
-		root.add(
-			...instance(
-				key.startsWith('willow') ? WILLOW : TREE,
-				items,
-				materials.foliage,
-				NEAR.foliage,
-			),
-		)
-	}
-	const lines = new Mesh(linesGeometry(), materials.building)
-	lines.castShadow = true
-	lines.receiveShadow = true
-	root.add(lines)
 
 	return {
 		root,
+		modelOf: (kind: string) => houses.get(`${kind}|0`)!,
 		pickable: () => [
-			...landmarkMeshes,
+			...[...landmarks.values()].map(({ body }) => body),
 			...[...chunks.values()].flatMap((group) =>
-				group.children.filter((mesh) => mesh.visible),
+				group.children.filter(
+					(mesh) => mesh.visible && mesh.userData['buildings'],
+				),
 			),
 		],
 		/** Swaps far chunks to plainer models. */
@@ -298,15 +362,39 @@ export function createCityView(
 				mesh.visible = center.distanceTo(camera.position) - radius < near
 				plain.visible = !mesh.visible
 			}
-			for (const { mesh, reach } of details)
-				mesh.visible =
-					mesh.position.distanceTo(camera.position) - reach < DETAIL
+			for (const { detail, reach } of landmarks.values())
+				detail.visible =
+					detail.position.distanceTo(camera.position) - reach < DETAIL
+			for (const group of chunks.values())
+				for (const mesh of group.children)
+					if (mesh.userData['detail']) {
+						const { center, radius } = (mesh as Mesh).geometry.boundingSphere!
+						mesh.visible =
+							center.distanceTo(camera.position) - radius < NEAR.building
+					}
 		},
 		/** Redraws changed chunks; true when anything changed. */
 		refresh() {
-			if (!dirty.size) return false
-			for (const key of dirty) drawChunk(key, buildingsIn(key).get(key) ?? [])
+			if (!dirty.size && !growing.size && !dirtyLandmarks.size && !dirtyLines)
+				return false
+			for (const key of dirty) growing.delete(key)
+			if (dirty.size)
+				for (const [key, chunk] of chunksOf(dirty)) drawChunk(key, chunk)
+			if (growing.size)
+				for (const [key, { buildings }] of chunksOf(growing)) {
+					const group = chunks.get(key)!
+					erase(
+						group,
+						group.children.filter((mesh) => mesh.userData['buildings']),
+					)
+					drawBuildings(group, buildings)
+				}
+			growing.clear()
+			for (const building of dirtyLandmarks) drawLandmark(building)
+			if (dirtyLines) drawLines()
 			dirty.clear()
+			dirtyLandmarks.clear()
+			dirtyLines = false
 			return true
 		},
 		dispose() {

@@ -23,7 +23,13 @@ export type GroundKind =
 	| 'lot'
 	| 'chinampa'
 	| 'plaza'
-export type Ground = Rect & { id: number; kind: GroundKind; top: number }
+export type Ground = Rect & {
+	id: number
+	kind: GroundKind
+	top: number
+	/** The public work it belongs to, such as one causeway or the dike. */
+	work?: string
+}
 
 export type BuildingKind =
 	| 'hut'
@@ -31,6 +37,26 @@ export type BuildingKind =
 	| 'compound'
 	| 'noble'
 	| 'temple'
+	| 'farm'
+	| 'fishery'
+	| 'saltworks'
+	| 'granary'
+	| 'woodyard'
+	| 'stoneyard'
+	| 'weaver'
+	| 'potter'
+	| 'armoury'
+	| 'amantla'
+	| 'pochteca'
+	| 'tianquiztli'
+	| 'fountain'
+	| 'temazcal'
+	| 'telpochcalli'
+	| 'cuicacalli'
+	| 'teccalli'
+	| 'shipyard'
+	| 'garden'
+	| 'watchtower'
 	| 'landmark'
 export type District =
 	| 'cuepopan'
@@ -47,6 +73,10 @@ export type Building = Rect & {
 	district: District
 	/** Set when `kind` is `landmark`. */
 	landmark?: string
+	/** Share of the work done while it goes up; absent once finished. */
+	built?: number
+	/** Share of its full size, for a temple enlarged reign by reign. */
+	size?: number
 }
 
 export type TravelMode = 'walk' | 'canoe'
@@ -59,7 +89,13 @@ export type PathNode = { id: number; x: number; z: number }
 export type Lanes = Partial<Record<TravelMode, Vec2>>
 export type Edge = { to: number; length: number; lanes: Lanes }
 
-export type WorldChange = { type: 'add' | 'remove'; building: Building }
+/** Long works no single footprint describes. */
+export type Feature = 'precinct' | 'tlatelolco' | 'aqueduct'
+
+export type WorldChange =
+	| { type: 'add' | 'remove' | 'change'; building: Building }
+	| { type: 'ground'; ground: Ground }
+	| { type: 'feature' }
 
 const CELL = 64
 
@@ -157,6 +193,7 @@ export class World {
 	readonly buildings = new Map<number, Building>()
 	readonly nodes: PathNode[] = []
 	readonly edges: Edge[][] = []
+	readonly features = new Set<Feature>()
 
 	private nextBuilding = 0
 	private readonly groundIndex = new SpatialHash<Ground>()
@@ -167,7 +204,24 @@ export class World {
 		const added = { ...ground, id: this.ground.length }
 		this.ground.push(added)
 		this.groundIndex.add(added)
+		this.emit({ type: 'ground', ground: added })
 		return added
+	}
+
+	addFeature(feature: Feature) {
+		this.features.add(feature)
+		this.emit({ type: 'feature' })
+	}
+
+	private emit(change: WorldChange) {
+		for (const listener of this.listeners) listener(change)
+	}
+
+	/** Changes how far a building has come, and tells whoever draws it. */
+	update(id: number, change: Partial<Pick<Building, 'built' | 'size'>>) {
+		const building = this.buildings.get(id)
+		if (building)
+			this.emit({ type: 'change', building: Object.assign(building, change) })
 	}
 
 	/** Adds without checking the site; callers with user input want `place`. */
@@ -175,8 +229,7 @@ export class World {
 		const added = { ...building, id: this.nextBuilding++ }
 		this.buildings.set(added.id, added)
 		this.buildingIndex.add(added)
-		for (const listener of this.listeners)
-			listener({ type: 'add', building: added })
+		this.emit({ type: 'add', building: added })
 		return added
 	}
 
@@ -186,6 +239,12 @@ export class World {
 		for (const item of this.groundIndex.at(x, z) ?? [])
 			if (contains(item, x, z) && (!best || item.top > best.top)) best = item
 		return best
+	}
+
+	buildingAt(x: number, z: number) {
+		for (const item of this.buildingIndex.at(x, z) ?? [])
+			if (contains(item, x, z)) return item
+		return undefined
 	}
 
 	/** True when no ground has been laid under any part of the rectangle. */
@@ -235,8 +294,7 @@ export class World {
 		if (!building) return false
 		this.buildings.delete(id)
 		this.buildingIndex.remove(building)
-		for (const listener of this.listeners)
-			listener({ type: 'remove', building })
+		this.emit({ type: 'remove', building })
 		return true
 	}
 
