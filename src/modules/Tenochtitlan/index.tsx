@@ -23,6 +23,10 @@ export default function Tenochtitlan({ locale }: { locale: Locale }) {
 				keyboard?: { lock?: (keys: string[]) => Promise<void> }
 			}
 			await keyboard?.lock?.(['Escape'])
+			const { orientation } = screen as {
+				orientation?: { lock?: (to: string) => Promise<void> }
+			}
+			await orientation?.lock?.('landscape')
 		} catch {
 			// The game plays the same in the window.
 		}

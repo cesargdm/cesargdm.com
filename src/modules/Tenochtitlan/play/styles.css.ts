@@ -3,6 +3,10 @@ import { globalStyle, style } from '@vanilla-extract/css'
 import { vars } from '@/styles/theme.css'
 
 const NARROW = '(max-width: 760px)'
+/* A phone on its side. */
+const SHORT = '(max-height: 500px)'
+const LEFT = `max(${vars.space.medium}, env(safe-area-inset-left))`
+const RIGHT = `max(${vars.space.medium}, env(safe-area-inset-right))`
 const COARSE = '(pointer: coarse)'
 const INK = '#fdf6e6'
 const GOLD = '#ffd166'
@@ -87,7 +91,7 @@ export const top = style({
 	flexWrap: 'wrap',
 	alignItems: 'center',
 	gap: `4px ${vars.space.large}`,
-	padding: `6px max(${vars.space.medium}, env(safe-area-inset-left))`,
+	padding: `max(6px, env(safe-area-inset-top)) ${RIGHT} 6px ${LEFT}`,
 	backgroundColor: GLASS,
 	fontVariantNumeric: 'tabular-nums',
 })
@@ -120,11 +124,21 @@ export const vitals = style({
 			scrollbarWidth: 'none',
 			whiteSpace: 'nowrap',
 		},
+		[SHORT]: {
+			flex: '1 1 0',
+			flexWrap: 'nowrap',
+			alignItems: 'flex-end',
+			columnGap: vars.space.medium,
+			overflowX: 'auto',
+			scrollbarWidth: 'none',
+			whiteSpace: 'nowrap',
+		},
 	},
 })
 globalStyle(`${vitals} dt`, { fontSize: 11, opacity: 0.8 })
 globalStyle(`${vitals} dd`, { fontWeight: vars.fontWeight.medium })
 export const date = style({ marginLeft: 'auto', textAlign: 'right' })
+globalStyle(`${date} dt`, { '@media': { [SHORT]: { display: 'none' } } })
 export const pace = style({ display: 'flex', gap: 4 })
 
 export const round = style({
@@ -148,7 +162,7 @@ globalStyle(`${game} ${round}[aria-pressed=true]`, { color: '#1c1813' })
 export const side = style({
 	position: 'absolute',
 	top: 100,
-	right: vars.space.medium,
+	right: RIGHT,
 	display: 'flex',
 	flexDirection: 'column',
 	gap: vars.space.small,
@@ -157,7 +171,10 @@ export const side = style({
 	overflowY: 'auto',
 	scrollbarWidth: 'thin',
 	pointerEvents: 'none',
-	'@media': { [NARROW]: { top: 126, width: 200, maxHeight: '46%' } },
+	'@media': {
+		[NARROW]: { top: 126, width: 200, maxHeight: '46%' },
+		[SHORT]: { top: 88, width: 230, maxHeight: 'calc(100% - 156px)' },
+	},
 })
 globalStyle(`${side} > *`, { pointerEvents: 'auto', flex: 'none' })
 
@@ -205,12 +222,15 @@ globalStyle(`${alerts} button`, {
 export const toasts = style({
 	position: 'absolute',
 	top: 104,
-	left: vars.space.medium,
+	left: LEFT,
 	display: 'grid',
 	justifyItems: 'start',
 	gap: 4,
 	maxWidth: 300,
-	'@media': { [NARROW]: { top: 126, maxWidth: 160 } },
+	'@media': {
+		[NARROW]: { top: 126, maxWidth: 160 },
+		[SHORT]: { top: 88, maxWidth: 240 },
+	},
 })
 globalStyle(`${toasts} button`, {
 	padding: '6px 12px',
@@ -228,7 +248,7 @@ export const bottom = style({
 	display: 'grid',
 	justifyItems: 'center',
 	gap: vars.space.small,
-	width: `min(940px, calc(100% - 2 * ${vars.space.medium}))`,
+	width: `min(940px, calc(100% - 2 * max(${LEFT}, ${RIGHT})))`,
 	pointerEvents: 'none',
 })
 globalStyle(`${bottom} > *`, { pointerEvents: 'auto', maxWidth: '100%' })
@@ -288,8 +308,12 @@ export const menu = style({
 	overflowY: 'auto',
 	scrollbarWidth: 'thin',
 	padding: vars.space.large,
+	'@media': { [SHORT]: { maxHeight: 'calc(100dvh - 160px)' } },
 	borderRadius: vars.borderRadius.large,
 	backgroundColor: SOLID,
+})
+globalStyle(`${game}:has(${menu}, ${bar}) ${side}`, {
+	'@media': { [SHORT]: { visibility: 'hidden' } },
 })
 globalStyle(`${menu} h2`, {
 	margin: `0 0 ${vars.space.medium}`,
@@ -470,6 +494,9 @@ export const dialog = style({
 	backgroundColor: '#211b14',
 	color: INK,
 	lineHeight: 1.5,
+	'@media': {
+		[SHORT]: { width: 'min(760px, calc(100vw - 120px))', padding: 16 },
+	},
 	'::backdrop': { backgroundColor: 'rgba(0, 0, 0, 0.5)' },
 })
 globalStyle(
@@ -480,6 +507,17 @@ globalStyle(`${dialog} button`, { font: 'inherit', cursor: 'pointer' })
 globalStyle(`${dialog} h2`, { margin: 0, fontSize: vars.fontSize.large })
 globalStyle(`${dialog} p`, { margin: `${vars.space.medium} 0` })
 globalStyle(`${dialog} legend`, { fontWeight: vars.fontWeight.medium })
+globalStyle(`${dialog} > ${row}:last-child`, {
+	'@media': {
+		[SHORT]: {
+			position: 'sticky',
+			bottom: -16,
+			margin: '0 0 -16px',
+			padding: '8px 0',
+			backgroundColor: '#211b14',
+		},
+	},
+})
 export const saved = style({
 	display: 'flex',
 	alignItems: 'center',

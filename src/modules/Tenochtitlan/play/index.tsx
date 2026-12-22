@@ -158,7 +158,9 @@ export default function Play({
 	const [menu, setMenu] = useState<Menu>()
 	const [tool, setTool] = useState<Tool>()
 	// oxlint-disable-next-line react/hook-use-state -- decided once
-	const [wide] = useState(() => state.chapter === 0 || innerWidth > 760)
+	const [wide] = useState(
+		() => state.chapter === 0 || (innerWidth > 760 && innerHeight > 500),
+	)
 	const [angle, setAngle] = useState(0)
 	const [tint, setTint] = useState<Tint>('')
 	const [chosen, setChosen] = useState<number[]>([])
@@ -564,14 +566,16 @@ export default function Play({
 									{pace === 1 ? <Shape size={18} /> : `${pace}×`}
 								</button>
 							))}
-							<button
-								type="button"
-								className={s.round}
-								aria-label={copy.ui.fullscreen}
-								onClick={onFullscreen}
-							>
-								<IconMaximize size={18} />
-							</button>
+							{document.fullscreenEnabled ? (
+								<button
+									type="button"
+									className={s.round}
+									aria-label={copy.ui.fullscreen}
+									onClick={onFullscreen}
+								>
+									<IconMaximize size={18} />
+								</button>
+							) : null}
 							<button
 								type="button"
 								className={s.round}

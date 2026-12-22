@@ -3,6 +3,9 @@ import { globalStyle, style } from '@vanilla-extract/css'
 import { vars } from '@/styles/theme.css'
 
 const NARROW = '(max-width: 640px)'
+const SHORT = '(max-height: 500px)'
+const LEFT = `max(${vars.space.large}, env(safe-area-inset-left))`
+const RIGHT = `max(${vars.space.large}, env(safe-area-inset-right))`
 const INK = '#fdf6e6'
 const GLASS = 'rgba(24, 20, 15, 0.72)'
 
@@ -18,6 +21,9 @@ export const frame = style({
 	marginBottom: vars.space.xxlarge,
 	backgroundColor: '#8fb0c4',
 	color: INK,
+	'@media': {
+		[SHORT]: { height: 'calc(100svh - 48px)', minHeight: 260 },
+	},
 })
 
 export const canvas = style({
@@ -76,8 +82,8 @@ export const town = style([
 
 export const controls = style({
 	position: 'absolute',
-	left: vars.space.large,
-	bottom: vars.space.large,
+	left: LEFT,
+	bottom: `max(${vars.space.large}, env(safe-area-inset-bottom))`,
 	display: 'flex',
 	alignItems: 'center',
 	flexWrap: 'wrap',
@@ -147,7 +153,7 @@ export const status = style({
 export const panel = style({
 	position: 'absolute',
 	top: `calc(${vars.sizes.navBar} + ${vars.space.large})`,
-	right: vars.space.large,
+	right: RIGHT,
 	width: 320,
 	maxHeight: `calc(100% - ${vars.sizes.navBar} - 120px)`,
 	overflow: 'auto',
@@ -164,6 +170,7 @@ export const panel = style({
 			width: 'auto',
 			maxHeight: '42%',
 		},
+		[SHORT]: { maxHeight: `calc(100% - ${vars.sizes.navBar} - 88px)` },
 	},
 })
 
@@ -229,4 +236,21 @@ export const sourceList = style({
 	marginTop: vars.space.medium,
 	fontSize: vars.fontSize.small,
 	listStyle: 'none',
+})
+
+/* Opened from the home screen, the city is the whole app. */
+globalStyle('html[data-app]', {
+	overflow: 'hidden',
+	overscrollBehavior: 'none',
+})
+globalStyle(`html[data-app] body > :not(main), html[data-app] ${text}`, {
+	display: 'none',
+})
+globalStyle(`html[data-app] ${frame}`, {
+	position: 'fixed',
+	inset: 0,
+	width: 'auto',
+	height: 'auto',
+	minHeight: 0,
+	margin: 0,
 })

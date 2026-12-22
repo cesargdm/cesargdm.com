@@ -30,9 +30,11 @@ type Props = {
 	 * site-wide Person/WebSite graph rendered below. */
 	jsonLd?: Record<string, unknown>
 	wide?: boolean
+	/** Makes the page installable as an app of its own. */
+	app?: { name: string; manifest: string; icon: string }
 }
 
-const { locale, meta, jsonLd } = Astro.props
+const { locale, meta, jsonLd, app } = Astro.props
 const t = getTranslate(locale)
 
 const personAndWebsiteJsonLd = buildSiteGraph(locale)
@@ -117,8 +119,14 @@ const Y_MAP = ramp(true)
 			crossorigin="anonymous"
 		/>
 		<link rel="icon" href="/favicon.ico" sizes="any" />
-		<link rel="apple-touch-icon" href="/apple-touch-icon.png" />
-		<link rel="manifest" href="/site.webmanifest" />
+		<link rel="apple-touch-icon" href={app?.icon ?? '/apple-touch-icon.png'} />
+		<link rel="manifest" href={app?.manifest ?? '/site.webmanifest'} />
+		{app ? (
+			<>
+				<meta name="apple-mobile-web-app-capable" content="yes" />
+				<meta name="apple-mobile-web-app-title" content={app.name} />
+			</>
+		) : null}
 		<link rel="canonical" href={meta.canonical} />
 		{meta.alternates.map(({ hreflang, path }) => (
 			<link rel="alternate" hreflang={hreflang} href={`${BASE_URL}${path}`} />
