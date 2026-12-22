@@ -1,4 +1,5 @@
 import type { City } from '../city'
+import { groupBy } from '../group'
 import type { Rect } from '../world'
 
 import { COMPOUND, Land } from './land'
@@ -883,7 +884,7 @@ export class Game {
 	private survey() {
 		this.stale = false
 		this.cover.clear()
-		const farms = Map.groupBy(
+		const farms = groupBy(
 			this.state.buildings.filter((b) => b.kind === 'farm'),
 			(b) => this.land.blockAt(b.x, b.z),
 		)

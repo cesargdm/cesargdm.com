@@ -737,13 +737,14 @@ export async function createCrowd(
 				if (cell.level !== level) changed = true
 			}
 			if (!changed) return
-			const at = Map.groupBy(groups, ({ level }) => level)
-			const close = at.get('close') ?? []
+			const at = (level: (typeof groups)[number]['level']) =>
+				groups.filter((cell) => cell.level === level)
+			const close = at('close')
 			shadows.pack(close.map(({ all }) => all))
 			for (const [kind, bodies] of closeUps)
 				bodies.pack(close.flatMap(({ kinds }) => kinds.get(kind) ?? []))
 			for (const level of ['far', 'speck', 'canoe'] as const)
-				distant[level].pack((at.get(level) ?? []).map(({ all }) => all))
+				distant[level].pack(at(level).map(({ all }) => all))
 		},
 		dispose() {
 			for (const child of root.children) (child as Mesh).geometry.dispose()

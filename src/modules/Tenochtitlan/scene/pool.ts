@@ -10,6 +10,8 @@ import {
 } from 'three'
 import type { BufferGeometry, Frustum, Material } from 'three'
 
+import { groupBy } from '@/lib/tenochtitlan/group'
+
 import type { Model } from './models'
 
 /** Metres a side of the patches that are shown, hidden or simplified whole. */
@@ -140,7 +142,7 @@ export function createPool(model: Model, material: Material, near: number) {
 		/** Replaces what stands in a chunk. */
 		set(chunk: string, items: Item[] = []) {
 			if (!items.length && !chunks.has(chunk)) return
-			const patches = Map.groupBy(
+			const patches = groupBy(
 				items,
 				({ x, z }) => `${Math.floor(x / PATCH)},${Math.floor(z / PATCH)}`,
 			)
@@ -168,9 +170,10 @@ export function createPool(model: Model, material: Material, near: number) {
 				if (patch.level !== before) changed = true
 			}
 			if (!changed) return
-			const at = Map.groupBy(patches, (patch) => patch.level)
-			fine.pack(at.get('fine') ?? [], [])
-			plain.pack(at.get('plain') ?? [], at.get('shadow') ?? [])
+			const at = (level: Patch['level']) =>
+				patches.filter((patch) => patch.level === level)
+			fine.pack(at('fine'), [])
+			plain.pack(at('plain'), at('shadow'))
 		},
 		dispose() {
 			fine.mesh.dispose()

@@ -41,6 +41,7 @@ import {
 import type { GameBuilding } from '@/lib/tenochtitlan/game/rules'
 import type { Game, News, Refusal, State } from '@/lib/tenochtitlan/game/sim'
 import { mustered, order, spendSkill } from '@/lib/tenochtitlan/game/war'
+import { groupBy } from '@/lib/tenochtitlan/group'
 import type { Building, Rect } from '@/lib/tenochtitlan/world'
 
 import type { Label, Pick, TenochtitlanScene, View } from '../scene'
@@ -780,7 +781,7 @@ export default function Play({
 							<div className={s.bar}>
 								<span>{copy.ui.orderHint}</span>
 								{[
-									...Map.groupBy(
+									...groupBy(
 										mustered(engine.game).filter(
 											({ id, away }) => chosen.includes(id) && !away,
 										),
