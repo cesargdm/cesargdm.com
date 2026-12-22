@@ -295,7 +295,8 @@ export async function createScene(
 		const { ray } = raycaster
 		const eye = ray.origin
 		// Someone behind the ground that was tapped is not meant.
-		const farthest = (point?.distanceTo(eye) ?? 400) + 25
+		// Nor is anyone too small on the screen to point at.
+		const farthest = Math.min(250, (point?.distanceTo(eye) ?? 400) + 25)
 		let best: Figure | undefined
 		let least = 1
 		for (const person of life) {

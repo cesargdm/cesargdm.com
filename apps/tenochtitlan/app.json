@@ -35,10 +35,23 @@
 					"microphonePermission": false,
 					"recordAudioAndroid": false
 				}
+			],
+			[
+				"expo-splash-screen",
+				{
+					"image": "./assets/icon.png",
+					"imageWidth": 120,
+					"backgroundColor": "#1c1813"
+				}
 			]
 		],
 		"experiments": {
 			"tsconfigPaths": false
+		},
+		"extra": {
+			"eas": {
+				"projectId": "432ee291-8747-4418-8931-6da53bc1837e"
+			}
 		}
 	}
 }

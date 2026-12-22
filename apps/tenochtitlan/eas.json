@@ -1,0 +1,18 @@
+{
+	"cli": {
+		"version": ">= 23.2.0",
+		"appVersionSource": "remote"
+	},
+	"build": {
+		"production": {
+			"distribution": "store",
+			"environment": "production",
+			"autoIncrement": true
+		}
+	},
+	"submit": {
+		"production": {
+			"ios": {}
+		}
+	}
+}

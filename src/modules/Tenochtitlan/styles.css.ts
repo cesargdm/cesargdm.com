@@ -234,3 +234,14 @@ export const sourceList = style({
 	fontSize: vars.fontSize.small,
 	listStyle: 'none',
 })
+
+export const shots = style({
+	display: 'grid',
+	gap: vars.space.medium,
+	marginTop: vars.space.large,
+})
+globalStyle(`${shots} img`, {
+	width: '100%',
+	height: 'auto',
+	borderRadius: vars.borderRadius.large,
+})

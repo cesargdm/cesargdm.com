@@ -1,8 +1,10 @@
 ---
 import Tenochtitlan from '@/modules/Tenochtitlan'
+import { GAME_COPY } from '@/modules/Tenochtitlan/game'
 import {
 	catalog,
 	evidence,
+	shots,
 	sourceList,
 	text,
 } from '@/modules/Tenochtitlan/styles.css'
@@ -26,6 +28,7 @@ export function getStaticPaths() {
 
 const locale = Astro.params.locale as Locale
 const copy = TENOCHTITLAN_COPY[locale]
+const game = GAME_COPY[locale]
 const t = getTranslate(locale)
 const path = `/projects/${TOOL_PATHS.tenochtitlan[locale]}`
 
@@ -59,6 +62,22 @@ const jsonLd = buildWebAppJsonLd({
 		<noscript>
 			<p>{copy.noscript}</p>
 		</noscript>
+
+		<h2>{game.title}</h2>
+		{game.paragraphs.map((paragraph) => (
+			<p>{paragraph}</p>
+		))}
+		<div class={shots}>
+			{game.shots.map(({ file, alt }) => (
+				<img
+					src={`/images/tenochtitlan/${file}.webp`}
+					alt={alt}
+					width={1400}
+					height={644}
+					loading="lazy"
+				/>
+			))}
+		</div>
 
 		<h2>{copy.about}</h2>
 		{copy.method.map((paragraph) => (
