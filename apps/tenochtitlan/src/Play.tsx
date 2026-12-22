@@ -392,15 +392,18 @@ export default function Play({
 				if (tool) send({ type: 'aim', at: report.screen })
 				else if (chosen.length && !open) {
 					if (report.point) order(game, chosen, report.point.x, report.point.z)
-				} else if (report.person)
-					show({ type: 'person', person: report.person })
-				else
+				} else {
+					const { person, building } = report
 					show(
-						report.building && {
-							type: 'building',
-							building: report.building,
-						},
+						person
+							? { type: 'person', person }
+							: building && { type: 'building', building },
 					)
+					const { x, y } = report.screen
+					// The panel takes the right half.
+					if ((person || building) && x > screen.width * 0.4)
+						send({ type: 'slide', from: [x, y], to: [screen.width / 4, y] })
+				}
 				break
 			}
 			case 'person': {

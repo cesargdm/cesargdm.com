@@ -41,6 +41,8 @@ export type Order =
 	/** Asks where a point of the screen lies, whenever that changes. */
 	| { type: 'aim'; at: { x: number; y: number } | null }
 	| { type: 'fly'; view: View }
+	/** Brings what lies at one point of the screen to another. */
+	| { type: 'slide'; from: [number, number]; to: [number, number] }
 	| { type: 'select'; id: number | null }
 	| { type: 'follow'; id: string | null }
 	| { type: 'pace'; pace: number }

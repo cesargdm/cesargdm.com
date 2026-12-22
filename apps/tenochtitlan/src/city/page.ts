@@ -208,6 +208,10 @@ async function open(locale: Locale, state: State | undefined) {
 					made.flyTo(order.view)
 					break
 				}
+				case 'slide': {
+					made.slide(order.from, order.to)
+					break
+				}
 				case 'pace': {
 					made.setPace(order.pace)
 					break

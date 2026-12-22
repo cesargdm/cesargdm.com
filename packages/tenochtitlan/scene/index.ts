@@ -255,6 +255,20 @@ export async function createScene(
 		aim(clientX, clientY)
 		return raycaster.ray.intersectPlane(lake, new Vector3())
 	}
+	/** Moves the view until what lies at one point of the screen is at another. */
+	const slide = (from: Vec2, to: Vec2) => {
+		const delta = spot(...from)
+		const end = spot(...to)
+		if (!delta || !end) return
+		delta.sub(end)
+		const { position } = camera
+		const { target } = controls
+		flight = {
+			t: 0,
+			eye: [position.clone(), position.clone().add(delta)],
+			target: [target.clone(), target.clone().add(delta)],
+		}
+	}
 	const pick = (clientX: number, clientY: number): Pick => {
 		aim(clientX, clientY)
 		const hit = raycaster.intersectObjects(city.pickable(), false)[0]
@@ -580,6 +594,7 @@ export async function createScene(
 		},
 		select,
 		flyTo,
+		slide,
 		setHour(hour: number) {
 			life.setHour(hour)
 			light(hour)
