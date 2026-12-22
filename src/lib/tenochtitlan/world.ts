@@ -57,6 +57,9 @@ export type BuildingKind =
 	| 'shipyard'
 	| 'garden'
 	| 'watchtower'
+	| 'ahuehuete'
+	| 'brazier'
+	| 'statue'
 	| 'landmark'
 export type District =
 	| 'cuepopan'

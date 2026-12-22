@@ -59,7 +59,7 @@ function platform(m: Mesher, band: string) {
 }
 
 /** Tripod-waisted brazier heaped with burning pine. */
-function brazier(m: Mesher, x: number, y: number, z: number, s = 1) {
+export function brazier(m: Mesher, x: number, y: number, z: number, s = 1) {
 	m.round([x, y, z], 0.3 * s, 0.18 * s, 0.4 * s, SHADE, { sides: 8 })
 	m.round([x, y + 0.4 * s, z], 0.18 * s, 0.4 * s, 0.4 * s, RED, { sides: 8 })
 	m.round([x, y + 0.8 * s, z], 0.43 * s, 0.43 * s, 0.08 * s, BLACK, {
@@ -129,7 +129,7 @@ function spears(m: Mesher, x: number, z: number) {
 		)
 }
 
-function banner(
+export function banner(
 	m: Mesher,
 	x: number,
 	y: number,
@@ -172,7 +172,7 @@ function trumpeter(m: Mesher, x: number, y: number, z: number) {
 	m.round([x, y + 1.52, z - 0.68], 0.07, 0.11, 0.1, BONE, { sides: 6 })
 }
 
-function firewood(m: Mesher, x: number, y: number, z: number) {
+export function firewood(m: Mesher, x: number, y: number, z: number) {
 	m.made('timber', () => {
 		for (const [dx, dy] of [
 			[-0.16, 0],

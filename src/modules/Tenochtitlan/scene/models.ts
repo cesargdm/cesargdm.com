@@ -275,7 +275,7 @@ function clump(
 	)
 }
 
-function crown(m: Mesher, { seed, clumps, sprigs, size, tones }: Crown) {
+export function crown(m: Mesher, { seed, clumps, sprigs, size, tones }: Crown) {
 	const rand = random(seed)
 	for (const [at, r, h, tone] of clumps) clump(m, at, r, h, tones[tone]!, rand)
 	for (let i = 0; i < sprigs; i++) {
@@ -300,7 +300,7 @@ function crown(m: Mesher, { seed, clumps, sprigs, size, tones }: Crown) {
 }
 
 /** A trunk or limb from `a` to `b`. */
-function limb(
+export function limb(
 	m: Mesher,
 	a: readonly [number, number, number],
 	b: readonly [number, number, number],

@@ -50,6 +50,7 @@ export const BUILDINGS = {
 		d: 6,
 		cost: { cacao: 20, timber: 4 },
 		home: { class: 'macehualtin', people: 8 },
+		near: { kinds: ['hut', 'house'], count: 4, radius: 24, gain: 5 },
 	},
 	house: {
 		menu: 'homes',
@@ -57,6 +58,7 @@ export const BUILDINGS = {
 		d: 7,
 		cost: { cacao: 40, timber: 5, stone: 3 },
 		home: { class: 'macehualtin', people: 14 },
+		near: { kinds: ['hut', 'house'], count: 4, radius: 24, gain: 5 },
 	},
 	compound: {
 		menu: 'homes',
@@ -64,6 +66,7 @@ export const BUILDINGS = {
 		d: 18,
 		cost: { cacao: 140, timber: 14, stone: 14 },
 		home: { class: 'tolteca', people: 36 },
+		near: { kinds: ['compound'], count: 2, radius: 50, gain: 5 },
 	},
 	noble: {
 		menu: 'homes',
@@ -71,6 +74,7 @@ export const BUILDINGS = {
 		d: 26,
 		cost: { cacao: 480, timber: 30, stone: 50 },
 		home: { class: 'pipiltin', people: 22 },
+		near: { kinds: ['garden'], count: 1, radius: 60, gain: 6 },
 	},
 	farm: {
 		menu: 'food',
@@ -79,6 +83,7 @@ export const BUILDINGS = {
 		cost: { cacao: 40, timber: 6 },
 		jobs: { class: 'macehualtin', count: 8 },
 		makes: { out: { maize: 14, greens: 6 }, site: 'fields' },
+		near: { kinds: ['farm'], count: 2, radius: 45, gain: 10 },
 	},
 	fishery: {
 		menu: 'food',
@@ -128,6 +133,7 @@ export const BUILDINGS = {
 		cost: { cacao: 70, timber: 8 },
 		jobs: { class: 'macehualtin', count: 5 },
 		makes: { in: { timber: 1 }, out: { pottery: 9 } },
+		near: { kinds: ['woodyard'], count: 1, radius: 80, gain: 20 },
 	},
 	weaver: {
 		menu: 'crafts',
@@ -136,6 +142,7 @@ export const BUILDINGS = {
 		cost: { cacao: 90, timber: 8, stone: 4 },
 		jobs: { class: 'macehualtin', count: 7 },
 		makes: { in: { cotton: 4 }, out: { cloth: 7 } },
+		near: { kinds: ['tianquiztli'], count: 1, radius: 90, gain: 15 },
 	},
 	armoury: {
 		menu: 'war',
@@ -144,6 +151,7 @@ export const BUILDINGS = {
 		cost: { cacao: 160, timber: 16, stone: 16 },
 		jobs: { class: 'tolteca', count: 8 },
 		makes: { in: { obsidian: 3, timber: 2 }, out: { weapons: 6 } },
+		near: { kinds: ['telpochcalli'], count: 1, radius: 100, gain: 20 },
 	},
 	amantla: {
 		menu: 'crafts',
@@ -152,6 +160,7 @@ export const BUILDINGS = {
 		cost: { cacao: 220, timber: 14, stone: 14 },
 		jobs: { class: 'tolteca', count: 8 },
 		makes: { in: { feathers: 2, cotton: 1 }, out: { finery: 4 } },
+		near: { kinds: ['pochteca'], count: 1, radius: 90, gain: 20 },
 	},
 	tianquiztli: {
 		menu: 'crafts',
@@ -243,11 +252,32 @@ export const BUILDINGS = {
 		site: 'water',
 		trains: 1,
 	},
+	ahuehuete: {
+		menu: 'beauty',
+		w: 5,
+		d: 5,
+		cost: { cacao: 15 },
+		charm: { radius: 45, gain: 1.5 },
+	},
+	brazier: {
+		menu: 'beauty',
+		w: 4,
+		d: 4,
+		cost: { cacao: 35, stone: 4, timber: 2 },
+		charm: { radius: 55, gain: 2 },
+	},
+	statue: {
+		menu: 'beauty',
+		w: 5,
+		d: 5,
+		cost: { cacao: 120, stone: 24 },
+		charm: { radius: 90, gain: 4 },
+	},
 } as const satisfies Record<string, BuildingRule>
 
 export type Site = 'fields' | 'water'
 type BuildingRule = {
-	menu: 'homes' | 'food' | 'crafts' | 'life' | 'war'
+	menu: 'homes' | 'food' | 'crafts' | 'life' | 'war' | 'beauty'
 	w: number
 	d: number
 	cost: Amounts
@@ -265,7 +295,18 @@ type BuildingRule = {
 	/** Squads it can keep under arms. */
 	trains?: number
 	site?: Site
+	/** Gains from company: points of mood for a home, percent for a workshop. */
+	near?: {
+		kinds: readonly string[]
+		count: number
+		radius: number
+		gain: number
+	}
+	/** Points of mood it adds to the homes round it. */
+	charm?: { radius: number; gain: number }
 }
+/** Most points of mood fine surroundings can add. */
+export const CHARM = 8
 export type GameBuilding = keyof typeof BUILDINGS
 export const GAME_BUILDINGS = Object.keys(BUILDINGS) as GameBuilding[]
 export const rule = (kind: GameBuilding): BuildingRule => BUILDINGS[kind]
@@ -787,6 +828,7 @@ export const OPENS: Partial<Record<GameBuilding, number>> = {
 	shipyard: 1,
 	garden: 2,
 	amantla: 2,
+	statue: 1,
 }
 
 export type Goal =

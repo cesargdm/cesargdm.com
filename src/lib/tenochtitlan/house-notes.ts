@@ -106,4 +106,16 @@ export const HOUSE_NOTES: Record<
 		en: 'A ward watch platform: from here guards could keep an eye on streets and canals, keep a fire at night and sound a conch. Its form is an estimate; night vigils and causeway forts are recorded.',
 		es: 'Plataforma de vigilancia de barrio: desde aquí se cuidarían calles y canales, se mantendría fuego de noche y se tocaría el caracol. Su forma es estimada; hay registro de velas nocturnas y fuertes en calzadas.',
 	},
+	ahuehuete: {
+		en: 'The Montezuma cypress, "old one of the water". Nezahualcoyotl planted groves of them at Chapultepec and Texcotzinco, and rulers were likened to the shade they give.',
+		es: 'El ahuehuete, «viejo del agua». Nezahualcóyotl plantó arboledas en Chapultepec y Texcotzinco, y a los gobernantes se les comparaba con la sombra que da.',
+	},
+	brazier: {
+		en: 'A great clay brazier on a plastered base. Fires burned all night before the temples; braziers like this were found beside the stairs of the Templo Mayor. The base is an estimate.',
+		es: 'Gran brasero de barro sobre una base estucada. Los fuegos ardían toda la noche ante los templos; junto a las escaleras del Templo Mayor se hallaron braseros así. La base es una estimación.',
+	},
+	statue: {
+		en: 'Painted stone: a coiled rattlesnake or a standard-bearer who held a banner of paper. Both are known from many Mexica carvings; the plinth in a ward square is our estimate.',
+		es: 'Piedra pintada: una cascabel enroscada o un portaestandarte que sostenía una bandera de papel. Ambos se conocen por muchas tallas mexicas; el pedestal en una plaza de barrio es una estimación nuestra.',
+	},
 }

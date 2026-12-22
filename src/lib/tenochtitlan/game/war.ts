@@ -52,6 +52,7 @@ function might(game: Game, squad: Squad) {
 	if (squad.side === 'mexica') {
 		if (game.state.clan === 'huitznahuac') power *= 1.1
 		if (game.has('atlatl')) power *= 1.2
+		power *= 1 + game.rank('tlacateccatl') * 0.08
 	}
 	return power * (0.6 + squad.morale / 200)
 }

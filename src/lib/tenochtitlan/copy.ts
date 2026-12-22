@@ -76,6 +76,9 @@ export const TENOCHTITLAN_COPY: Record<Locale, Copy> = {
 			shipyard: 'Canoe yard',
 			garden: 'Flower garden',
 			watchtower: 'Watchtower',
+			ahuehuete: 'Ahuehuete tree',
+			brazier: 'Ceremonial brazier',
+			statue: 'Stone sculpture',
 		},
 		districts: {
 			cuepopan: 'Cuepopan',
@@ -143,6 +146,9 @@ export const TENOCHTITLAN_COPY: Record<Locale, Copy> = {
 			shipyard: 'Taller de canoas',
 			garden: 'Jardín de flores',
 			watchtower: 'Atalaya',
+			ahuehuete: 'Ahuehuete',
+			brazier: 'Brasero ceremonial',
+			statue: 'Escultura de piedra',
 		},
 		districts: {
 			cuepopan: 'Cuepopan',

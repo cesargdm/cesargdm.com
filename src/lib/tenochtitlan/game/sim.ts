@@ -2,6 +2,17 @@ import type { City } from '../city'
 import { groupBy } from '../group'
 import type { Rect } from '../world'
 
+import {
+	CONDITIONS,
+	LEVY,
+	LOOT,
+	PATIENCE,
+	PETITION_IDS,
+	petitionRule,
+	SEAT_RANKS,
+	SEATS,
+} from './council'
+import type { Condition, Effect, Petition, Seat, Terms } from './council'
 import { COMPOUND, Land } from './land'
 import type { Use } from './land'
 import { PROVINCE_IDS, provinceRule } from './provinces'
@@ -10,6 +21,7 @@ import {
 	APPETITE,
 	BUILDINGS,
 	CHAPTERS,
+	CHARM,
 	CLASSES,
 	DIFFICULTIES,
 	GOODS,
@@ -77,8 +89,10 @@ export type WorkState = { stage: number; progress?: number }
 export type ProvinceState = {
 	status: 'free' | 'held' | 'rebel'
 	loyalty: number
-	burden: 'light' | 'heavy'
+	/** An ally sends half, never turns, and lends its warriors. */
+	burden: 'light' | 'heavy' | 'ally'
 }
+const BURDENS = { ally: 0.5, light: 1, heavy: 2 } as const
 export type TradeRoute = { good: Good; way: 'buy' | 'sell' }
 
 export type Refusal =
@@ -123,7 +137,9 @@ export type News = {
 		| 'festival'
 		| 'fallen'
 		| 'flower'
-	/** What it is about: a work, a technique, a province or a building. */
+		| 'petition'
+		| 'lapsed'
+	/** What it is about: a work, a technique, a province, a petition… */
 	about?: string
 	at?: [x: number, z: number]
 }
@@ -163,6 +179,30 @@ export type State = {
 	siege: number
 	nextId: number
 	news: News[]
+	// Added after the first saves, which lack them.
+	petition?: { id: Petition; until: number }
+	council?: Partial<Record<Seat, number>>
+	/** Towns beaten and waiting to hear their terms, oldest first. */
+	verdicts?: Province[]
+}
+
+/** Why a home feels as it does. */
+export type Reason = {
+	id:
+		| Need
+		| 'tax'
+		| 'festival'
+		| 'prestige'
+		| 'near'
+		| 'charm'
+		| 'unrest'
+		| 'sick'
+		| 'fire'
+	points: number
+}
+export type LedgerRow = {
+	from: GameBuilding | 'meals' | 'homes' | 'trade' | 'tribute'
+	amount: number
 }
 
 export type Alert = {
@@ -274,6 +314,10 @@ export class Game {
 	>()
 	private stale = true
 	private fields = new Map<number, number>()
+	/** Buildings that gain from what stands beside them. */
+	private readonly company = new Set<number>()
+	private readonly charm = new Map<number, number>()
+	readonly conditions = new Set<Condition>()
 	private readonly missing = new Map<
 		Need,
 		{ count: number; at: [number, number] }
@@ -341,7 +385,7 @@ export class Game {
 	get capacity() {
 		return this.state.buildings.reduce(
 			(sum, b) => sum + (b.built === 1 ? (rule(b.kind).stores ?? 0) : 0),
-			250,
+			250 + this.rank('calpixqui') * 150,
 		)
 	}
 
@@ -352,7 +396,7 @@ export class Game {
 		)
 		return this.state.buildings.reduce(
 			(sum, b) => sum + (b.built === 1 ? (rule(b.kind).routes ?? 0) : 0),
-			1 + works,
+			1 + works + this.rank('pochtecatl'),
 		)
 	}
 
@@ -661,7 +705,8 @@ export class Game {
 	}
 
 	get festivalCost(): Amounts {
-		const size = Math.max(1, this.people / 100)
+		const size =
+			Math.max(1, this.people / 100) * (1 - this.rank('priest') * 0.2)
 		return {
 			cacao: Math.round(30 * size),
 			maize: Math.round(8 * size),
@@ -696,6 +741,164 @@ export class Game {
 
 	setBurden(id: Province, burden: ProvinceState['burden']) {
 		this.state.provinces[id].burden = burden
+	}
+
+	// The council, petitions and beaten towns
+
+	rank(seat: Seat) {
+		return this.state.council?.[seat] ?? 0
+	}
+
+	/** Offices the ruler may still fill: one for every reign begun. */
+	get seats() {
+		return (
+			this.state.chapter - SEATS.reduce((sum, seat) => sum + this.rank(seat), 0)
+		)
+	}
+
+	appoint(seat: Seat): Refusal | undefined {
+		const rank = this.rank(seat)
+		if (this.seats < 1) return 'chapter'
+		if (rank >= SEAT_RANKS) return 'done'
+		this.state.council = { ...this.state.council, [seat]: rank + 1 }
+		return undefined
+	}
+
+	private petitions() {
+		const { state } = this
+		if (state.petition) {
+			if (state.day < state.petition.until) return
+			this.tell('lapsed', state.petition.id)
+			this.decide(1)
+			return
+		}
+		if (state.day - state.since < 60 || this.roll() > 0.007) return
+		const open = PETITION_IDS.filter((id) => {
+			const { from, to, held, unheld, empire } = petitionRule(id)
+			return (
+				state.chapter >= from &&
+				state.chapter <= to &&
+				(!held || state.provinces[held].status === 'held') &&
+				(!unheld || state.provinces[unheld].status !== 'held') &&
+				(!empire || this.held().length > 0) &&
+				!state.events.includes(`${state.chapter}-${id}`)
+			)
+		})
+		const id = open[Math.floor(this.roll() * open.length)]
+		if (!id) return
+		state.events.push(`${state.chapter}-${id}`)
+		state.petition = { id, until: state.day + PATIENCE }
+		this.tell('petition', id)
+	}
+
+	/** What a choice would take, as a price. */
+	priceOf({ goods = {} }: Effect): Amounts {
+		return Object.fromEntries(
+			entries<Stock, number>(goods)
+				.filter(([, count]) => count < 0)
+				.map(([good, count]) => [good, -count]),
+		)
+	}
+
+	answer(choice: 0 | 1): Refusal | undefined {
+		const { petition } = this.state
+		if (!petition) return 'done'
+		const effect = petitionRule(petition.id).choices[choice]
+		if (!this.affords(this.priceOf(effect))) return 'cost'
+		this.decide(choice)
+		return undefined
+	}
+
+	private decide(choice: 0 | 1) {
+		const { state } = this
+		const {
+			goods = {},
+			people = 0,
+			favour = 0,
+			prestige = 0,
+			unrest = 0,
+			loyalty = 0,
+			raid,
+		} = petitionRule(state.petition!.id).choices[choice]
+		delete state.petition
+		for (const [good, count] of entries<Stock, number>(goods))
+			this.gain(good, count)
+		state.favour = clamp(state.favour + favour, 0, 100)
+		state.prestige = Math.max(0, state.prestige + prestige)
+		state.unrest = clamp(state.unrest + unrest, 0, 100)
+		for (const id of this.held()) {
+			const province = state.provinces[id]
+			province.loyalty = clamp(province.loyalty + loyalty, 0, 100)
+		}
+		this.move('macehualtin', people)
+		if (raid) this.raid(raid)
+	}
+
+	private gain(good: Stock, count: number) {
+		const { stocks } = this.state
+		const most =
+			good === 'cacao' ? Infinity : Math.max(this.capacity, stocks[good])
+		stocks[good] = clamp(stocks[good] + count, 0, most)
+	}
+
+	/** Settles people in free rooms of their class, or takes them away. */
+	private move(kind: SocialClass, count: number) {
+		let left = count
+		for (const home of this.state.buildings) {
+			const { home: dwelling } = rule(home.kind)
+			if (dwelling?.class !== kind || home.built < 1) continue
+			const moved = clamp(
+				left,
+				-home.people * 0.5,
+				Math.max(0, dwelling.people - home.people),
+			)
+			home.people += moved
+			left -= moved
+		}
+	}
+
+	/** Loot and captives a sack would bring. */
+	spoils(id: Province) {
+		const { tribute, strength } = provinceRule(id)
+		return {
+			goods: Object.fromEntries(
+				entries<Stock, number>(tribute).map(([good, n]) => [good, n * LOOT]),
+			) as Amounts,
+			captives: Math.round(strength / 10),
+		}
+	}
+
+	impose(terms: Terms) {
+		const { state } = this
+		const id = state.verdicts?.shift()
+		if (!id) return
+		const province = state.provinces[id]
+		if (province.status !== 'held') return
+		if (terms === 'ally') {
+			province.burden = 'ally'
+			province.loyalty = 100
+		}
+		if (terms === 'sack') {
+			const { goods, captives } = this.spoils(id)
+			for (const [good, count] of entries<Stock, number>(goods))
+				this.gain(good, count)
+			state.captives += captives
+			province.loyalty = 35
+			for (const other of this.held())
+				if (other !== id) state.provinces[other].loyalty -= 3
+		}
+	}
+
+	/** Warriors the allies add to a campaign. */
+	get allied() {
+		return this.held().reduce(
+			(sum, id) =>
+				sum +
+				(this.state.provinces[id].burden === 'ally'
+					? provinceRule(id).strength * LEVY
+					: 0),
+			0,
+		)
 	}
 
 	// War
@@ -762,14 +965,7 @@ export class Game {
 		const squad = this.state.squads.find((s) => s.id === id)
 		if (!squad || squad.side !== 'mexica') return
 		this.state.squads = this.state.squads.filter((s) => s !== squad)
-		let left = squad.men
-		for (const home of this.state.buildings) {
-			const { home: dwelling } = rule(home.kind)
-			if (dwelling?.class !== unitRule(squad.unit).class) continue
-			const room = Math.min(left, dwelling.people - home.people)
-			home.people += Math.max(0, room)
-			left -= Math.max(0, room)
-		}
+		this.move(unitRule(squad.unit).class, squad.men)
 	}
 
 	checkMarch(ids: number[], to: Province): Refusal | undefined {
@@ -828,6 +1024,7 @@ export class Game {
 		this.construct()
 		if (this.stale) this.survey()
 		if (state.day % 3 === 0) this.assign()
+		this.judge()
 		this.produce()
 		const fed = this.feed()
 		this.earn()
@@ -837,6 +1034,7 @@ export class Game {
 		if (state.day % MONTH === 0) this.month()
 		this.misfortune()
 		this.campaigns()
+		this.petitions()
 		this.goals()
 		for (const id of [...GOODS, 'cacao'] as const) {
 			const rate = (state.stocks[id] - before[id]) * MONTH
@@ -880,6 +1078,25 @@ export class Game {
 		}
 	}
 
+	/** Notes the conditions the whole city is under. */
+	private judge() {
+		const { favour, prestige, unrest } = this.state
+		const { have, need } = this.workers.macehualtin
+		const { people } = this
+		const now: Record<Condition, boolean> = {
+			plenty: people > 0 && this.larder > people * APPETITE * 4,
+			devout: favour > 75,
+			content: people > 0 && this.mood > 66,
+			renown: prestige > 200,
+			shunned: favour < 25,
+			restless: unrest > 40,
+			thieves: have > need * 1.6 + 60,
+		}
+		this.conditions.clear()
+		for (const id of Object.keys(CONDITIONS) as Condition[])
+			if (now[id]) this.conditions.add(id)
+	}
+
 	/** Works out who is within reach of which service. */
 	private survey() {
 		this.stale = false
@@ -917,6 +1134,37 @@ export class Game {
 			const site = this.site(id)
 			if (serves && site) serve(id, site, serves)
 		}
+		this.company.clear()
+		this.charm.clear()
+		for (const building of this.state.buildings) {
+			const { near, charm } = rule(building.kind)
+			if (near && this.hasCompany(building.kind, building))
+				this.company.add(building.id)
+			if (!charm || building.built < 1) continue
+			for (const home of homes)
+				if (Math.hypot(home.x - building.x, home.z - building.z) < charm.radius)
+					this.charm.set(
+						home.id,
+						Math.min(CHARM, (this.charm.get(home.id) ?? 0) + charm.gain),
+					)
+		}
+	}
+
+	/** Whether a building here would gain from its neighbours. */
+	hasCompany(kind: GameBuilding, at: { id?: number; x: number; z: number }) {
+		const { near } = rule(kind)
+		if (!near) return false
+		let left = near.count
+		for (const { id, kind: other, x, z, built } of this.state.buildings)
+			if (
+				id !== at.id &&
+				built === 1 &&
+				near.kinds.includes(other) &&
+				Math.hypot(x - at.x, z - at.z) < near.radius &&
+				--left === 0
+			)
+				return true
+		return false
 	}
 
 	/** Shares each class's hands out, food first. */
@@ -952,9 +1200,15 @@ export class Game {
 		}
 	}
 
-	private skillOf(kind: GameBuilding) {
+	private skillOf({ id, kind }: Placed) {
 		const { clan, famine } = this.state
-		let skill = 1
+		const { conditions } = this
+		let skill = 1 + this.rank('calpixqui') * 0.06
+		if (this.company.has(id)) skill *= 1 + rule(kind).near!.gain / 100
+		if (conditions.has('devout')) skill *= 1.05
+		if (conditions.has('content')) skill *= 1.05
+		if (conditions.has('shunned')) skill *= 0.92
+		if (conditions.has('restless')) skill *= 0.92
 		if (kind === 'farm') {
 			if (this.has('seedbeds')) skill *= 1.3
 			if (famine) skill *= 0.35
@@ -965,12 +1219,12 @@ export class Game {
 		if (kind === 'amantla' && this.has('featherwork')) skill *= 1.4
 		if (kind === 'armoury' && clan === 'tlacochcalco') skill *= 1.3
 		if (kind === 'weaver' && clan === 'cihuatecpan') skill *= 1.3
-		return skill
+		return kind === 'farm' ? skill * this.fieldShare(id) : skill
 	}
 
 	/** Share of full output a farm gets from the fields it shares. */
-	fieldShare(building: Placed) {
-		return this.fields.get(building.id) ?? 1
+	fieldShare(id: number) {
+		return this.fields.get(id) ?? 1
 	}
 
 	private produce() {
@@ -987,25 +1241,59 @@ export class Game {
 				continue
 			for (const [good, count] of entries(makes.in ?? {}))
 				stocks[good] = Math.max(0, stocks[good] - count * rate)
-			const yielded =
-				rate *
-				this.skillOf(building.kind) *
-				(building.kind === 'farm' ? this.fieldShare(building) : 1)
+			const yielded = rate * this.skillOf(building)
 			for (const [good, count] of made)
 				if (stocks[good] < capacity)
 					stocks[good] = Math.min(capacity, stocks[good] + count * yielded)
 		}
 	}
 
+	get larder() {
+		return FOODS.reduce((sum, food) => sum + this.state.stocks[food], 0)
+	}
+
+	private get eaters() {
+		return mustered(this).reduce((sum, s) => sum + s.men, this.people)
+	}
+
+	/** Who makes and who uses a good, a month, the largest first. */
+	ledger(good: Good): LedgerRow[] {
+		const { state } = this
+		const sums = new Map<LedgerRow['from'], number>()
+		const add = (from: LedgerRow['from'], count: number) => {
+			if (count) sums.set(from, (sums.get(from) ?? 0) + count)
+		}
+		for (const building of state.buildings) {
+			const { makes } = rule(building.kind)
+			if (!makes || !building.staff) continue
+			add(
+				building.kind,
+				(makes.out[good] ?? 0) * building.staff * this.skillOf(building),
+			)
+			add(building.kind, -(makes.in?.[good] ?? 0) * building.staff)
+		}
+		if ((FOODS as readonly Good[]).includes(good) && this.larder)
+			add('meals', (-this.eaters * APPETITE * state.stocks[good]) / this.larder)
+		for (const kind of CLASSES)
+			add('homes', -(WANTS[kind].uses[good] ?? 0) * this.peopleOf(kind))
+		for (const { good: moved, way } of state.routes)
+			if (moved === good) add('trade', way === 'buy' ? this.load : -this.load)
+		for (const id of this.held())
+			add(
+				'tribute',
+				(provinceRule(id).tribute[good] ?? 0) *
+					BURDENS[state.provinces[id].burden],
+			)
+		return [...sums]
+			.map(([from, count]) => ({ from, amount: count }))
+			.toSorted((a, b) => b.amount - a.amount)
+	}
+
 	/** Meals for the city and its warriors; returns the share who ate. */
 	private feed() {
-		const { stocks, squads } = this.state
-		const men = squads.reduce(
-			(sum, s) => sum + (s.side === 'mexica' ? s.men : 0),
-			0,
-		)
-		const hungry = ((this.people + men) * APPETITE) / MONTH
-		const larder = FOODS.reduce((sum, food) => sum + stocks[food], 0)
+		const { stocks } = this.state
+		const { larder } = this
+		const hungry = (this.eaters * APPETITE) / MONTH
 		if (hungry <= 0) return 1
 		const share = Math.min(1, larder / hungry)
 		if (larder > 0)
@@ -1027,7 +1315,9 @@ export class Game {
 				return kind
 					? sum + b.people * TAX[kind] * tax * (0.4 + b.mood / 100)
 					: sum
-			}, 0) * (this.has('stewards') ? 1.2 : 1)
+			}, 0) *
+			(this.has('stewards') ? 1.2 : 1) *
+			(this.conditions.has('thieves') ? 0.9 : 1)
 		)
 	}
 
@@ -1042,8 +1332,17 @@ export class Game {
 						: (rule(kind).cost.cacao ?? 0) * UPKEEP),
 				0,
 			) +
-			mustered(this).length * SQUAD_UPKEEP +
+			mustered(this).length *
+				SQUAD_UPKEEP *
+				(1 - this.rank('tlacateccatl') * 0.15) +
 			this.people ** 2 / COURT
+		)
+	}
+
+	/** Moved by one route in a month. */
+	get load() {
+		return (
+			(ROUTE * (this.has('porters') ? 1.5 : 1) * (this.state.chapter + 2)) / 2
 		)
 	}
 
@@ -1054,17 +1353,17 @@ export class Game {
 			0,
 			stocks.cacao + (this.income - this.upkeep) / MONTH,
 		)
-		const keep = (this.state.clan === 'chalman' ? 1.2 : 1) / MONTH
-		const load =
-			(ROUTE * (this.has('porters') ? 1.5 : 1) * (state.chapter + 2)) /
-			2 /
-			MONTH
+		const thrift =
+			(state.clan === 'chalman' ? 1.2 : 1) *
+			(1 + this.rank('pochtecatl') * 0.1) *
+			(this.conditions.has('renown') ? 1.1 : 1)
+		const load = this.load / MONTH
 		for (const { good, way } of state.routes.slice(0, this.routeSlots)) {
 			const price = PRICES[good][way] / 10
 			if (way === 'sell') {
 				const moved = Math.min(load, stocks[good])
 				stocks[good] -= moved
-				stocks.cacao += moved * price * keep * MONTH
+				stocks.cacao += moved * price * thrift
 			} else {
 				const moved = Math.min(
 					load,
@@ -1072,7 +1371,7 @@ export class Game {
 					Math.max(0, stocks.cacao / price),
 				)
 				stocks[good] += moved
-				stocks.cacao -= (moved * price) / (keep * MONTH)
+				stocks.cacao -= (moved * price) / thrift
 			}
 		}
 	}
@@ -1107,37 +1406,55 @@ export class Game {
 		return best
 	}
 
+	/** All that lifts or lowers a home's mood, as points out of a hundred. */
+	reasons(home: Placed, fed = 1): Reason[] {
+		const { state } = this
+		const list: Reason[] = []
+		const wanted = entries(WANTS[rule(home.kind).home!.class].needs).filter(
+			// Early villages do not miss what no one there has seen.
+			([need]) => this.expects(need),
+		)
+		const weight = wanted.reduce((sum, [, share]) => sum + share, 0)
+		for (const [need, share] of wanted)
+			list.push({
+				id: need,
+				points: (this.meets(home, need, fed) * share * 82) / weight,
+			})
+		const add = (id: Reason['id'], points: number) => {
+			if (points) list.push({ id, points })
+		}
+		add('tax', (1 - state.tax) * 14)
+		add('festival', state.festival ? 6 : 0)
+		add('prestige', Math.min(6, state.prestige / 80))
+		add('near', this.company.has(home.id) ? rule(home.kind).near!.gain : 0)
+		add('charm', this.charm.get(home.id) ?? 0)
+		add('unrest', -state.unrest / 8)
+		add('sick', home.sick ? -15 : 0)
+		add('fire', home.fire ? -20 : 0)
+		return list
+	}
+
 	/** People come, stay or leave by how well they live. */
 	private settle(fed: number) {
 		const { state } = this
 		this.missing.clear()
-		const { stocks } = state
-		const larder = FOODS.reduce((sum, food) => sum + stocks[food], 0)
-		const plenty = larder > this.people * APPETITE * 0.8
+		const plenty = this.larder > this.people * APPETITE * 0.8
 		const pull = this.pull()
 		for (const home of state.buildings) {
 			const { home: dwelling } = rule(home.kind)
 			if (!dwelling || home.built < 1) continue
-			const { needs } = WANTS[dwelling.class]
-			let sum = 0
-			let weight = 0
-			for (const [need, share] of entries(needs)) {
-				// Early villages do not miss what no one there has seen.
-				if (!this.expects(need)) continue
-				const met = this.meets(home, need, fed)
-				sum += met * share
-				weight += share
-				if (met < 0.3 && home.people > 1) {
+			for (const [need] of entries(WANTS[dwelling.class].needs))
+				if (
+					home.people > 1 &&
+					this.expects(need) &&
+					this.meets(home, need, fed) < 0.3
+				) {
 					const gap = this.missing.get(need)
 					if (gap) gap.count++
 					else this.missing.set(need, { count: 1, at: [home.x, home.z] })
 				}
-			}
-			let target = 2 + (sum / weight) * 82
-			target += (1 - state.tax) * 14
-			target += state.festival ? 6 : 0
-			target += Math.min(6, state.prestige / 80)
-			target -= state.unrest / 8 + (home.sick ? 15 : 0) + (home.fire ? 20 : 0)
+			let target = 2
+			for (const { points } of this.reasons(home, fed)) target += points
 			if (fed < 0.95) target -= 25
 			home.mood = clamp(home.mood + (target - home.mood) * 0.14, 0, 100)
 			const room = dwelling.people - home.people
@@ -1150,7 +1467,7 @@ export class Game {
 				home.people = Math.max(0, home.people - dwelling.people * 0.04)
 		}
 		const anger = clamp((52 - this.mood) * 2.4, 0, 100)
-		const calm = this.has('law') ? 1.5 : 1
+		const calm = (this.has('law') ? 1.5 : 1) + this.rank('cihuacoatl') * 0.25
 		state.unrest += (anger / calm - state.unrest) * 0.05
 	}
 
@@ -1161,9 +1478,11 @@ export class Game {
 
 	private pull() {
 		const { clan, difficulty, prestige } = this.state
-		const idle = this.workers.macehualtin
+		const { conditions } = this
 		// Too few jobs, and word gets round.
-		const work = idle.have > idle.need * 1.6 + 60 ? 0.4 : 1
+		const work =
+			(conditions.has('thieves') ? 0.4 : 1) *
+			(conditions.has('plenty') ? 1.2 : 1)
 		return (
 			(work * (clan === 'cihuatecpan' ? 1.25 : 1) * (1 + prestige / 400)) /
 			Math.sqrt(DIFFICULTIES[difficulty])
@@ -1181,6 +1500,7 @@ export class Game {
 				(workRule(id).favour ?? 0) * Math.sqrt(this.state.works[id]!.stage)
 		if (this.has('calendar')) given *= 1.25
 		if (state.clan === 'yopico') given *= 1.2
+		given *= 1 + this.rank('priest') * 0.12
 		const owed = 1.5 + this.people / 170 + state.chapter * 1.2
 		const target = clamp((given / owed) * 62, 0, 100)
 		state.favour += (target - state.favour) * 0.008
@@ -1201,20 +1521,21 @@ export class Game {
 		for (const id of PROVINCE_IDS) {
 			const province = state.provinces[id]
 			if (province.status !== 'held') continue
-			const heavy = province.burden === 'heavy'
+			const { burden } = province
 			for (const [good, count] of entries(provinceRule(id).tribute))
-				state.stocks[good] = Math.min(
-					good === 'cacao' ? Infinity : this.capacity,
-					state.stocks[good] + count * (heavy ? 2 : 1),
-				)
-			const steady = this.has('garrisons') ? 1 : 0
+				this.gain(good, count * BURDENS[burden])
+			const steady =
+				(this.has('garrisons') ? 1 : 0) + this.rank('cihuacoatl') * 0.5
 			const awe = Math.min(1.5, state.prestige / 250)
 			province.loyalty = clamp(
-				province.loyalty + (heavy ? -3.4 : 0.6) + steady + awe * 0.4,
+				province.loyalty +
+					(burden === 'heavy' ? -3.4 : 0.6) +
+					steady +
+					awe * 0.4,
 				0,
 				100,
 			)
-			if (province.loyalty < 25 && this.roll() < 0.15) {
+			if (burden !== 'ally' && province.loyalty < 25 && this.roll() < 0.15) {
 				province.status = 'rebel'
 				this.tell('rebel', id)
 			}
@@ -1510,8 +1831,7 @@ export class Game {
 		if (enemy) list.push({ id: 'enemy', at: [enemy.x, enemy.z] })
 		const burning = state.buildings.find((b) => b.fire)
 		if (burning) list.push({ id: 'fire', at: [burning.x, burning.z] })
-		const larder = FOODS.reduce((sum, food) => sum + state.stocks[food], 0)
-		if (this.people && larder < this.people * APPETITE)
+		if (this.people && this.larder < this.people * APPETITE)
 			list.push({ id: 'hungry' })
 		if (state.unrest > 40)
 			list.push({ id: 'unrest', count: Math.round(state.unrest) })
@@ -1551,7 +1871,7 @@ export class Game {
 		const target = provinceRule(expedition.to)
 		const squads = state.squads.filter((s) => expedition.squads.includes(s.id))
 		const ours =
-			squads.reduce((sum, s) => sum + strengthOf(this, s), 0) *
+			squads.reduce((sum, s) => sum + strengthOf(this, s), this.allied) *
 			(0.85 + this.roll() * 0.3)
 		const rebel = state.provinces[expedition.to].status === 'rebel' ? 0.7 : 1
 		const theirs = target.strength * rebel * DIFFICULTIES[state.difficulty]
@@ -1585,6 +1905,7 @@ export class Game {
 			loyalty: 70,
 			burden: 'light',
 		}
+		;(state.verdicts ??= []).push(expedition.to)
 		this.tell('won', expedition.to)
 		if (expedition.to === 'tlatelolco') {
 			if (!this.land.claimed.has(COMPOUND.tlatelolco)) {

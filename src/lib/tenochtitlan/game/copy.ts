@@ -1,5 +1,6 @@
 import type { Locale } from '@/lib/i18n'
 
+import type { Condition, Petition, Seat, Terms } from './council'
 import type { Use } from './land'
 import type {
 	Clan,
@@ -11,13 +12,14 @@ import type {
 	Unit,
 	UnitRule,
 } from './rules'
-import type { Alert, News, Refusal } from './sim'
+import type { Alert, LedgerRow, News, Reason, Refusal } from './sim'
 
 export type Menu =
 	| 'homes'
 	| 'food'
 	| 'crafts'
 	| 'life'
+	| 'beauty'
 	| 'war'
 	| 'land'
 	| 'works'
@@ -64,6 +66,19 @@ type GameCopy = {
 	/** `{x}` is what the news is about. */
 	news: Record<News['id'], string>
 	alerts: Record<Alert['id'], string>
+	/** The first choice does something, the second lets it be. */
+	petitions: Record<
+		Petition,
+		{ title: string; story: string; choices: [string, string] }
+	>
+	seats: Record<Seat, { name: string; about: string }>
+	conditions: Record<Condition, { name: string; about: string }>
+	terms: Record<Terms, { name: string; about: string }>
+	reasons: Record<Exclude<Reason['id'], Need>, string>
+	flows: Record<
+		Extract<LedgerRow['from'], 'meals' | 'homes' | 'trade' | 'tribute'>,
+		string
+	>
 	chapters: { title: string; story: string }[]
 	steps: Record<Step, string>
 	taxes: [string, string, string]
@@ -164,7 +179,29 @@ type GameCopy = {
 		| 'net'
 		| 'stock'
 		| 'opens'
-		| 'burdenHint',
+		| 'burdenHint'
+		| 'ally'
+		| 'allies'
+		| 'beside'
+		| 'charm'
+		| 'waits'
+		| 'later'
+		| 'council'
+		| 'councilHint'
+		| 'appoint'
+		| 'raise'
+		| 'demolishSure'
+		| 'conditions'
+		| 'reasons'
+		| 'valley'
+		| 'empire'
+		| 'sound'
+		| 'silence'
+		| 'raidOf'
+		| 'loyaltyOf'
+		| 'nothing'
+		| 'settle'
+		| 'ledger',
 		string
 	>
 }
@@ -232,6 +269,7 @@ export const GAME_COPY: Record<Locale, GameCopy> = {
 			food: 'Food',
 			crafts: 'Crafts and trade',
 			life: 'Ward life',
+			beauty: 'Adornment',
 			war: 'War and watch',
 			land: 'New land',
 			works: 'Great works',
@@ -376,6 +414,8 @@ export const GAME_COPY: Record<Locale, GameCopy> = {
 			festival: 'A festival begins',
 			fallen: 'A squad has fallen: {x}',
 			flower: 'Captives come home from the flower war with {x}',
+			petition: 'A petition: {x}',
+			lapsed: 'No answer was given: {x}',
 		},
 		alerts: {
 			hungry: 'Food is running out',
@@ -396,6 +436,232 @@ export const GAME_COPY: Record<Locale, GameCopy> = {
 			order: 'Homes without order: {n}',
 			learning: 'Homes without schooling: {n}',
 			garden: 'Homes without gardens: {n}',
+		},
+		petitions: {
+			fishers: {
+				title: 'The fishers’ canoes',
+				story:
+					'The lake folk have more hands than canoes. They ask for trunks to hollow and poles for their nets.',
+				choices: ['Give them the timber', 'Let them make do'],
+			},
+			newcomers: {
+				title: 'Families on the shore',
+				story:
+					'Families driven off the mainland wait by the water with their mats and their grindstones. They ask for ground among you.',
+				choices: [
+					'Feed them and let them build',
+					'Take a crossing fee and send them on',
+				],
+			},
+			culhuacan: {
+				title: 'A prince from Culhuacan',
+				story:
+					'The lords of Culhuacan carry the old Toltec blood. They would give you one of their own, young Acamapichtli, to raise as your ruler.',
+				choices: [
+					'Send gifts and welcome him',
+					'Trust in Huitzilopochtli alone',
+				],
+			},
+			'lake-shrine': {
+				title: 'A shrine in the lake',
+				story:
+					'The old men of the reeds say Tlaloc gave leave to settle here, and that he has had nothing in return.',
+				choices: ['Build him a shrine', 'Tell them to wait'],
+			},
+			raft: {
+				title: 'The raft of maize',
+				story:
+					'Tezozomoc of Azcapotzalco wants a new tribute: a floating field towed across the lake, its maize in ear, with a heron and a duck sitting on their eggs.',
+				choices: ['Plant the raft and tow it over', 'Refuse him'],
+			},
+			cuauhnahuac: {
+				title: 'A bride from Cuauhnahuac',
+				story:
+					'Huitzilihuitl would marry the daughter of the lord of Cuauhnahuac, where cotton grows. Her father wants gifts worthy of her.',
+				choices: ['Send the gifts', 'Look for a bride nearer home'],
+			},
+			envoys: {
+				title: 'Tezozomoc’s daughter',
+				story:
+					'The nobles would ask Tezozomoc for his daughter Ayauhcihuatl. A grandson in Tenochtitlan might soften the old man’s tribute.',
+				choices: ['Send the matchmakers', 'Keep your pride'],
+			},
+			lands: {
+				title: 'The fields of Azcapotzalco',
+				story:
+					'The Tepanec fields are yours to share out. Tlacaelel names the lords and captains who fought. The wards say they fought too.',
+				choices: ['Give them to the lords', 'Share them among the wards'],
+			},
+			books: {
+				title: 'The painted books',
+				story:
+					'Itzcoatl’s council finds that the old books tell of a poor and wandering people. It is not fitting, they say, that everyone should know it.',
+				choices: ['Burn them and paint new ones', 'Keep them in the temple'],
+			},
+			songs: {
+				title: 'A contest of songs',
+				story:
+					'The house of song asks to hold a contest in the square, with cacao and flowers for the best singers.',
+				choices: ['Pay for the prizes', 'Not this year'],
+			},
+			merchants: {
+				title: 'Merchants killed on the road',
+				story:
+					'Pochteca carrying your goods were robbed and killed in a far town. Their guild asks what their lives are worth.',
+				choices: ['Send warriors to avenge them', 'Make good their loss'],
+			},
+			'chalco-stone': {
+				title: 'Chalco keeps its stone',
+				story:
+					'You asked Chalco for stone and hands to raise the temple of Huitzilopochtli. Its lords answer that they are no one’s servants.',
+				choices: ['Buy stone elsewhere', 'Take it as an insult'],
+			},
+			nezahualcoyotl: {
+				title: 'Nezahualcoyotl’s plan',
+				story:
+					'The ruler of Texcoco has watched the lake climb your streets. He offers men, timber and his own plan for a wall across the water.',
+				choices: ['Accept, and feed his workers', 'Thank him and decline'],
+			},
+			totonacs: {
+				title: 'The year One Rabbit',
+				story:
+					'The harvests have failed again. Families are selling their children on the coast, where there is still maize.',
+				choices: ['Open the granaries', 'Let them go to the coast'],
+			},
+			harvest: {
+				title: 'The provinces are hungry',
+				story:
+					'Frost took the harvest of the subject towns. They ask to be fed this year by the city they feed.',
+				choices: ['Send them maize', 'Tribute is tribute'],
+			},
+			measures: {
+				title: 'False measures',
+				story:
+					'A market judge has caught sellers using short measures. The law is to break the measures before everyone and take their goods. They offer to pay instead.',
+				choices: ['Uphold the law', 'Take the fine'],
+			},
+			moquihuix: {
+				title: 'Word from Tlatelolco',
+				story:
+					'Chalchiuhnenetzin, sister of the king and wife of Moquihuix, says her husband is gathering allies to fall on Tenochtitlan by night.',
+				choices: ['Arm the wards at once', 'Call it a wife’s quarrel'],
+			},
+			'round-stone': {
+				title: 'The great round stone',
+				story:
+					'The carvers have found a stone wide enough to bear the face of the sun. Moving it will take thousands of men and a great deal of rope.',
+				choices: ['Bring it and carve it', 'Leave it in the quarry'],
+			},
+			spring: {
+				title: 'The spring of Coyoacan',
+				story:
+					'Ahuitzotl wants the water of the Acuecuexatl. Tzutzuma, lord of Coyoacan, warns that the spring runs wild and will flood you.',
+				choices: ['Bring the water', 'Heed the warning'],
+			},
+			guests: {
+				title: 'Guests who must not be seen',
+				story:
+					'The lords of enemy towns could be brought in by night, to watch the feast from behind a screen of flowers and go home with gifts, and with fear.',
+				choices: ['Invite them', 'Enemies are not guests'],
+			},
+			household: {
+				title: 'The king’s household',
+				story:
+					'Motecuhzoma would send away every servant of common birth who served Ahuitzotl, and be waited on only by the sons of lords.',
+				choices: ['Let him have nobles', 'Keep those who serve well'],
+			},
+			comet: {
+				title: 'A flame in the night sky',
+				story:
+					'Every night a tongue of fire stands in the east. People strike their mouths and cry out. The priests cannot say what it means.',
+				choices: ['Hold great rites', 'Say it is nothing'],
+			},
+			strangers: {
+				title: 'Towers on the eastern sea',
+				story:
+					'A man from the coast says he saw towers moving on the water, and pale men fishing from them.',
+				choices: ['Send painters with gifts', 'Lock him up'],
+			},
+		},
+		seats: {
+			tlacateccatl: {
+				name: 'Tlacateccatl, general',
+				about: 'Squads fight 8% harder and cost 15% less to keep',
+			},
+			cihuacoatl: {
+				name: 'Cihuacoatl, chief judge',
+				about: 'Unrest fades sooner and provinces grow more loyal',
+			},
+			calpixqui: {
+				name: 'Huey calpixqui, high steward',
+				about: 'Workshops make 6% more and stores hold 150 more',
+			},
+			pochtecatl: {
+				name: 'Pochtecatlailotlac, head of merchants',
+				about: 'One more trade route, and trade pays 10% better',
+			},
+			priest: {
+				name: 'Quetzalcoatl Totec tlamacazqui, high priest',
+				about: 'Temples win 12% more favour and festivals cost 20% less',
+			},
+		},
+		conditions: {
+			plenty: { name: 'Plenty', about: 'Food for months: more families come' },
+			devout: {
+				name: 'Devout',
+				about: 'The gods are pleased: workshops make 5% more',
+			},
+			content: {
+				name: 'Content',
+				about: 'People are happy: workshops make 5% more',
+			},
+			renown: {
+				name: 'Renown',
+				about: 'The city is famous: trade pays 10% better',
+			},
+			shunned: {
+				name: 'Shunned by the gods',
+				about: 'Favour is very low: workshops make 8% less',
+			},
+			restless: {
+				name: 'Restless',
+				about: 'Unrest is high: workshops make 8% less',
+			},
+			thieves: {
+				name: 'Thieves',
+				about:
+					'Too many idle hands: less cacao comes in and few newcomers arrive',
+			},
+		},
+		terms: {
+			tribute: {
+				name: 'Take tribute',
+				about: 'It pays every month and may rebel',
+			},
+			sack: {
+				name: 'Sack the town',
+				about: 'A year of tribute at once, and nothing after',
+			},
+			ally: {
+				name: 'Make it an ally',
+				about: 'It pays half, stays loyal and lends warriors',
+			},
+		},
+		reasons: {
+			tax: 'Tax',
+			festival: 'Festival',
+			prestige: 'Prestige',
+			near: 'Good neighbours',
+			charm: 'Beauty nearby',
+			unrest: 'Unrest',
+			sick: 'Sickness',
+			fire: 'Fire',
+		},
+		flows: {
+			meals: 'Eaten',
+			homes: 'Used at home',
+			trade: 'Trade',
+			tribute: 'Tribute',
 		},
 		chapters: [
 			{
@@ -537,6 +803,28 @@ export const GAME_COPY: Record<Locale, GameCopy> = {
 			net: 'A month',
 			stock: 'In store',
 			opens: 'Opens',
+			ally: 'Ally',
+			allies: 'Lent by allies',
+			beside: 'Near {x}',
+			charm: 'Mood of homes nearby',
+			waits: 'Waits {n} days',
+			later: 'Decide later',
+			council: 'Council of the palace',
+			councilHint: 'Offices to fill: {n}. Each new reign brings one more.',
+			appoint: 'Appoint',
+			raise: 'Raise',
+			demolishSure: 'Demolish and recover',
+			conditions: 'State of the city',
+			reasons: 'Why',
+			valley: 'Valley',
+			empire: 'Empire',
+			sound: 'Sound on',
+			silence: 'Sound off',
+			raidOf: 'Enemies attack',
+			loyaltyOf: 'Loyalty of provinces',
+			nothing: 'Nothing changes',
+			settle: '{x} has fallen',
+			ledger: 'Where it comes from and goes',
 			burdenHint: 'Double tribute wears loyalty down.',
 		},
 	},
@@ -556,6 +844,7 @@ export const GAME_COPY: Record<Locale, GameCopy> = {
 			food: 'Alimento',
 			crafts: 'Oficios y comercio',
 			life: 'Vida del barrio',
+			beauty: 'Ornato',
 			war: 'Guerra y guardia',
 			land: 'Tierra nueva',
 			works: 'Grandes obras',
@@ -734,6 +1023,8 @@ export const GAME_COPY: Record<Locale, GameCopy> = {
 			festival: 'Empieza una fiesta',
 			fallen: 'Cayó un escuadrón: {x}',
 			flower: 'Llegan cautivos de la guerra florida con {x}',
+			petition: 'Una petición: {x}',
+			lapsed: 'Nadie respondió: {x}',
 		},
 		alerts: {
 			hungry: 'Se acaba el alimento',
@@ -754,6 +1045,236 @@ export const GAME_COPY: Record<Locale, GameCopy> = {
 			order: 'Casas sin orden: {n}',
 			learning: 'Casas sin escuela: {n}',
 			garden: 'Casas sin jardines: {n}',
+		},
+		petitions: {
+			fishers: {
+				title: 'Las canoas de los pescadores',
+				story:
+					'La gente del lago tiene más manos que canoas. Pide troncos para ahuecar y varas para sus redes.',
+				choices: ['Darles la madera', 'Que se las arreglen'],
+			},
+			newcomers: {
+				title: 'Familias en la orilla',
+				story:
+					'Familias expulsadas de tierra firme esperan junto al agua con sus petates y sus metates. Piden un lugar entre ustedes.',
+				choices: [
+					'Darles de comer y dejar que construyan',
+					'Cobrarles el paso y despedirlas',
+				],
+			},
+			culhuacan: {
+				title: 'Un príncipe de Culhuacan',
+				story:
+					'Los señores de Culhuacan llevan la antigua sangre tolteca. Darían a uno de los suyos, el joven Acamapichtli, para que los gobierne.',
+				choices: [
+					'Enviar regalos y recibirlo',
+					'Confiar solo en Huitzilopochtli',
+				],
+			},
+			'lake-shrine': {
+				title: 'Un adoratorio en el lago',
+				story:
+					'Los viejos de los tulares dicen que Tláloc dio permiso de asentarse aquí y que no ha recibido nada a cambio.',
+				choices: ['Levantarle un adoratorio', 'Pedirles que esperen'],
+			},
+			raft: {
+				title: 'La balsa de maíz',
+				story:
+					'Tezozómoc de Azcapotzalco quiere un tributo nuevo: una sementera flotante remolcada por el lago, con el maíz en mazorca y una garza y un pato echados sobre sus huevos.',
+				choices: ['Sembrar la balsa y llevársela', 'Negarse'],
+			},
+			cuauhnahuac: {
+				title: 'Una novia de Cuauhnáhuac',
+				story:
+					'Huitzilíhuitl quiere casarse con la hija del señor de Cuauhnáhuac, tierra de algodón. El padre pide regalos dignos de ella.',
+				choices: ['Enviar los regalos', 'Buscar novia más cerca'],
+			},
+			envoys: {
+				title: 'La hija de Tezozómoc',
+				story:
+					'Los nobles quieren pedir a Tezozómoc a su hija Ayauhcíhuatl. Un nieto en Tenochtitlan ablandaría el tributo del viejo.',
+				choices: ['Enviar a los casamenteros', 'Guardar el orgullo'],
+			},
+			lands: {
+				title: 'Las tierras de Azcapotzalco',
+				story:
+					'Las tierras tepanecas son suyas para repartir. Tlacaélel nombra a los señores y capitanes que pelearon. Los barrios dicen que ellos también pelearon.',
+				choices: ['Darlas a los señores', 'Repartirlas entre los barrios'],
+			},
+			books: {
+				title: 'Los libros pintados',
+				story:
+					'El consejo de Itzcóatl ve que los libros viejos hablan de un pueblo pobre y errante. No conviene, dicen, que todos lo sepan.',
+				choices: ['Quemarlos y pintar otros', 'Guardarlos en el templo'],
+			},
+			songs: {
+				title: 'Un concurso de cantos',
+				story:
+					'La casa del canto pide hacer un concurso en la plaza, con cacao y flores para los mejores cantores.',
+				choices: ['Pagar los premios', 'Este año no'],
+			},
+			merchants: {
+				title: 'Mercaderes muertos en el camino',
+				story:
+					'Unos pochtecas que llevaban sus bienes fueron robados y muertos en un pueblo lejano. Su gremio pregunta cuánto valen sus vidas.',
+				choices: ['Enviar guerreros a vengarlos', 'Reponer lo perdido'],
+			},
+			'chalco-stone': {
+				title: 'Chalco guarda su piedra',
+				story:
+					'Pidieron a Chalco piedra y manos para levantar el templo de Huitzilopochtli. Sus señores responden que no son sirvientes de nadie.',
+				choices: ['Comprar la piedra en otra parte', 'Tomarlo como ofensa'],
+			},
+			nezahualcoyotl: {
+				title: 'El plan de Nezahualcóyotl',
+				story:
+					'El señor de Texcoco ha visto al lago subir por sus calles. Ofrece hombres, madera y su propio plan para un muro a través del agua.',
+				choices: ['Aceptar y alimentar a sus obreros', 'Agradecer y rechazar'],
+			},
+			totonacs: {
+				title: 'El año Uno Conejo',
+				story:
+					'Las cosechas fallaron otra vez. Hay familias que venden a sus hijos en la costa, donde todavía hay maíz.',
+				choices: ['Abrir las trojes', 'Dejar que se vayan a la costa'],
+			},
+			harvest: {
+				title: 'Hambre en las provincias',
+				story:
+					'La helada se llevó la cosecha de los pueblos sujetos. Piden que este año los alimente la ciudad que ellos alimentan.',
+				choices: ['Enviarles maíz', 'El tributo es el tributo'],
+			},
+			measures: {
+				title: 'Medidas falsas',
+				story:
+					'Un juez del mercado sorprendió a vendedores con medidas cortas. La ley manda romper las medidas frente a todos y quitarles sus bienes. Ellos ofrecen pagar.',
+				choices: ['Aplicar la ley', 'Aceptar la multa'],
+			},
+			moquihuix: {
+				title: 'Aviso de Tlatelolco',
+				story:
+					'Chalchiuhnenetzin, hermana del rey y esposa de Moquíhuix, dice que su marido junta aliados para caer de noche sobre Tenochtitlan.',
+				choices: ['Armar a los barrios ya', 'Decir que es pleito de esposos'],
+			},
+			'round-stone': {
+				title: 'La gran piedra redonda',
+				story:
+					'Los canteros hallaron una piedra tan ancha que puede llevar el rostro del sol. Moverla pide miles de hombres y muchísima cuerda.',
+				choices: ['Traerla y labrarla', 'Dejarla en la cantera'],
+			},
+			spring: {
+				title: 'El manantial de Coyoacan',
+				story:
+					'Ahuítzotl quiere el agua del Acuecuéxatl. Tzutzuma, señor de Coyoacan, advierte que el manantial es bravo y los inundará.',
+				choices: ['Traer el agua', 'Escuchar la advertencia'],
+			},
+			guests: {
+				title: 'Invitados que nadie debe ver',
+				story:
+					'Se podría traer de noche a los señores enemigos, para que vean la fiesta tras una celosía de flores y vuelvan a casa con regalos y con miedo.',
+				choices: ['Invitarlos', 'Un enemigo no es invitado'],
+			},
+			household: {
+				title: 'La casa del rey',
+				story:
+					'Motecuhzoma quiere despedir a todo servidor plebeyo que sirvió a Ahuítzotl y ser atendido solo por hijos de señores.',
+				choices: ['Darle nobles', 'Conservar a quien sirve bien'],
+			},
+			comet: {
+				title: 'Una llama en el cielo',
+				story:
+					'Cada noche una lengua de fuego se alza en el oriente. La gente se golpea la boca y grita. Los sacerdotes no saben qué anuncia.',
+				choices: ['Hacer grandes ritos', 'Decir que no es nada'],
+			},
+			strangers: {
+				title: 'Torres en el mar de oriente',
+				story:
+					'Un hombre de la costa dice que vio torres moverse sobre el agua, y hombres pálidos que pescaban desde ellas.',
+				choices: ['Enviar pintores con regalos', 'Encerrarlo'],
+			},
+		},
+		seats: {
+			tlacateccatl: {
+				name: 'Tlacatéccatl, general',
+				about: 'Los escuadrones pelean 8% mejor y mantenerlos cuesta 15% menos',
+			},
+			cihuacoatl: {
+				name: 'Cihuacóatl, juez mayor',
+				about: 'El malestar baja antes y las provincias son más leales',
+			},
+			calpixqui: {
+				name: 'Huey calpixqui, mayordomo mayor',
+				about: 'Los talleres hacen 6% más y caben 150 bienes más',
+			},
+			pochtecatl: {
+				name: 'Pochtecatlailótlac, jefe de mercaderes',
+				about: 'Una ruta más, y el comercio paga 10% mejor',
+			},
+			priest: {
+				name: 'Quetzalcóatl Tótec tlamacazqui, sumo sacerdote',
+				about:
+					'Los templos ganan 12% más favor y las fiestas cuestan 20% menos',
+			},
+		},
+		conditions: {
+			plenty: {
+				name: 'Abundancia',
+				about: 'Comida para meses: llegan más familias',
+			},
+			devout: {
+				name: 'Devoción',
+				about: 'Los dioses están contentos: los talleres hacen 5% más',
+			},
+			content: {
+				name: 'Contento',
+				about: 'La gente está feliz: los talleres hacen 5% más',
+			},
+			renown: {
+				name: 'Renombre',
+				about: 'La ciudad es famosa: el comercio paga 10% mejor',
+			},
+			shunned: {
+				name: 'Sin el favor de los dioses',
+				about: 'El favor es muy bajo: los talleres hacen 8% menos',
+			},
+			restless: {
+				name: 'Inquietud',
+				about: 'Hay mucho malestar: los talleres hacen 8% menos',
+			},
+			thieves: {
+				name: 'Ladrones',
+				about:
+					'Hay demasiada gente sin trabajo: entra menos cacao y llegan pocas familias',
+			},
+		},
+		terms: {
+			tribute: {
+				name: 'Cobrar tributo',
+				about: 'Paga cada mes y puede rebelarse',
+			},
+			sack: {
+				name: 'Saquear el pueblo',
+				about: 'Un año de tributo de una vez, y nada después',
+			},
+			ally: {
+				name: 'Hacerlo aliado',
+				about: 'Paga la mitad, es leal y presta guerreros',
+			},
+		},
+		reasons: {
+			tax: 'Impuesto',
+			festival: 'Fiesta',
+			prestige: 'Prestigio',
+			near: 'Buenos vecinos',
+			charm: 'Belleza cercana',
+			unrest: 'Malestar',
+			sick: 'Enfermedad',
+			fire: 'Fuego',
+		},
+		flows: {
+			meals: 'Se come',
+			homes: 'Se usa en casas',
+			trade: 'Comercio',
+			tribute: 'Tributo',
 		},
 		chapters: [
 			{
@@ -897,6 +1418,28 @@ export const GAME_COPY: Record<Locale, GameCopy> = {
 			net: 'Al mes',
 			stock: 'En almacén',
 			opens: 'Se abre',
+			ally: 'Aliado',
+			allies: 'Prestan los aliados',
+			beside: 'Cerca de {x}',
+			charm: 'Ánimo de las casas cercanas',
+			waits: 'Espera {n} días',
+			later: 'Decidir después',
+			council: 'Consejo del palacio',
+			councilHint: 'Cargos por dar: {n}. Cada reinado trae uno más.',
+			appoint: 'Nombrar',
+			raise: 'Ascender',
+			demolishSure: 'Demoler y recuperar',
+			conditions: 'Estado de la ciudad',
+			reasons: 'Por qué',
+			valley: 'Valle',
+			empire: 'Imperio',
+			sound: 'Con sonido',
+			silence: 'Sin sonido',
+			raidOf: 'Ataque enemigo',
+			loyaltyOf: 'Lealtad de las provincias',
+			nothing: 'Nada cambia',
+			settle: '{x} ha caído',
+			ledger: 'De dónde viene y a dónde va',
 			burdenHint: 'El tributo doble desgasta la lealtad.',
 		},
 	},

@@ -2,8 +2,10 @@ import type { BuildingKind } from '@/lib/tenochtitlan/world'
 
 import type { HouseModel } from '../kit'
 
+import { ahuehuete } from './ahuehuete'
 import { amantla } from './amantla'
 import { armoury } from './armoury'
+import { brazier } from './brazier'
 import { compound } from './compound'
 import { cuicacalli } from './cuicacalli'
 import { farm } from './farm'
@@ -18,6 +20,7 @@ import { pochteca } from './pochteca'
 import { potter } from './potter'
 import { saltworks } from './saltworks'
 import { shipyard } from './shipyard'
+import { statue } from './statue'
 import { stoneyard } from './stoneyard'
 import { teccalli } from './teccalli'
 import { telpochcalli } from './telpochcalli'
@@ -57,4 +60,7 @@ export const HOUSE_MODELS: Record<
 	shipyard,
 	garden,
 	watchtower,
+	ahuehuete,
+	brazier,
+	statue,
 }
