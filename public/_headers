@@ -32,6 +32,9 @@
 /site.webmanifest
   Cache-Control: public, max-age=86400, stale-while-revalidate=604800
 
+/*/projects/tenochtitlan.webmanifest
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+
 /robots.txt
   Cache-Control: public, max-age=86400, stale-while-revalidate=604800
 

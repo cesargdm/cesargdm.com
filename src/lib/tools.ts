@@ -27,6 +27,7 @@ export const TOOL_PATHS = {
 	cvReview: { en: 'cv-review', es: 'revisor-cv' },
 	photoMosaic: { en: 'photo-mosaic', es: 'mosaico-de-fotos' },
 	ogPreview: { en: 'og-image-preview', es: 'vista-previa-og' },
+	tenochtitlan: { en: 'tenochtitlan', es: 'tenochtitlan' },
 	storeListing: { en: 'app-store-preview', es: 'vista-previa-app-store' },
 } as const
 
@@ -34,6 +35,12 @@ export type ToolKey = keyof typeof TOOL_PATHS
 
 const TOOLS: Record<Locale, Tool[]> = {
 	en: [
+		{
+			path: TOOL_PATHS.tenochtitlan.en,
+			title: 'Tenochtitlan in 3D',
+			description:
+				'The Mexica capital in November 1519, at true scale and on its real coordinates: temples, canals, chinampas and causeways on Lake Texcoco. Explore it, or play from its founding in 1325.',
+		},
 		{
 			path: TOOL_PATHS.coffeeAtlas.en,
 			title: 'Coffee Atlas',
@@ -72,6 +79,12 @@ const TOOLS: Record<Locale, Tool[]> = {
 		},
 	],
 	es: [
+		{
+			path: TOOL_PATHS.tenochtitlan.es,
+			title: 'Tenochtitlan en 3D',
+			description:
+				'La capital mexica en noviembre de 1519, a escala real y en sus coordenadas: templos, canales, chinampas y calzadas sobre el lago de Texcoco. Recórrela, o juega desde su fundación en 1325.',
+		},
 		{
 			path: TOOL_PATHS.coffeeAtlas.es,
 			title: 'Atlas del café',

@@ -1,0 +1,104 @@
+---
+import Tenochtitlan from '@/modules/Tenochtitlan'
+import {
+	catalog,
+	evidence,
+	sourceList,
+	text,
+} from '@/modules/Tenochtitlan/styles.css'
+
+import type { Locale } from '@/lib/i18n'
+import { LOCALES } from '@/lib/i18n'
+import { buildWebAppJsonLd } from '@/lib/json-ld'
+import { getMetadata } from '@/lib/metadata'
+import { TENOCHTITLAN_COPY } from '@/lib/tenochtitlan/copy'
+import { LANDMARKS, ROUTE_LABELS, SOURCES } from '@/lib/tenochtitlan/data'
+import { TOOL_PATHS } from '@/lib/tools'
+import { getTranslate } from '@/lib/translate'
+
+import Layout from '@/layouts/Layout.astro'
+
+export const prerender = true
+
+export function getStaticPaths() {
+	return LOCALES.map((locale) => ({ params: { locale } }))
+}
+
+const locale = Astro.params.locale as Locale
+const copy = TENOCHTITLAN_COPY[locale]
+const t = getTranslate(locale)
+const path = `/projects/${TOOL_PATHS.tenochtitlan[locale]}`
+
+const meta = getMetadata({
+	locale,
+	title: `${copy.title} — ${t('projects.title')}`,
+	description: copy.description,
+	canonicalPath: path,
+})
+
+const jsonLd = buildWebAppJsonLd({
+	locale,
+	name: copy.title,
+	description: copy.description,
+	canonical: meta.canonical,
+	applicationCategory: 'EducationalApplication',
+	breadcrumbs: [
+		{ name: t('nav.about'), path: `/${locale}` },
+		{ name: t('projects.title'), path: `/${locale}/projects` },
+		{ name: copy.title, path: `/${locale}${path}` },
+	],
+})
+---
+
+<Layout
+	locale={locale}
+	meta={meta}
+	jsonLd={jsonLd}
+	wide
+	app={{
+		name: 'Tenochtitlan',
+		manifest: `/${locale}${path}.webmanifest`,
+		icon: '/tenochtitlan/icon-180.png',
+	}}
+>
+	<script is:inline>
+		document.documentElement.toggleAttribute(
+			'data-app',
+			new URLSearchParams(location.search).has('app'),
+		)
+	</script>
+	<Tenochtitlan client:only="react" locale={locale} />
+
+	<div class={text}>
+		<h1>{copy.title}</h1>
+		<p>{copy.description}</p>
+		<noscript>
+			<p>{copy.noscript}</p>
+		</noscript>
+
+		<h2>{copy.about}</h2>
+		{copy.method.map((paragraph) => (
+			<p>{paragraph}</p>
+		))}
+
+		<div class={catalog}>
+			{[...LANDMARKS, ...ROUTE_LABELS].map((place) => (
+				<article>
+					<h3>{place.name[locale]}</h3>
+					<p class={evidence}>{copy.evidence[place.evidence]}</p>
+					<p>{place.description[locale]}</p>
+				</article>
+			))}
+		</div>
+
+		<h2>{copy.sources}</h2>
+		<ul class={sourceList}>
+			{Object.values(SOURCES).map((source) => (
+				<li>
+					<a href={source.url}>{source.title}</a>
+				</li>
+			))}
+		</ul>
+		<p>{copy.credits}</p>
+	</div>
+</Layout>
