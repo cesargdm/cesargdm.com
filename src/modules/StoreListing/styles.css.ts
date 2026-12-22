@@ -55,18 +55,20 @@ export const hint = style({
 	fontSize: vars.fontSize.small,
 })
 
-// A phone-sized viewport (iPhone 16 Pro, in points) with no device frame.
+// A phone-sized viewport with no device frame: iPhone 17 (402 × 874 pt) or
+// Pixel 10 (411 × 923 dp).
 export const screen = style({
+	position: 'relative',
 	width: '100%',
 	maxWidth: 402,
 	height: 874,
 	maxHeight: '85vh',
-	overflowY: 'auto',
-	overscrollBehavior: 'contain',
+	overflow: 'hidden',
 	borderRadius: 24,
 	border: `1px solid ${vars.colors.border}`,
 	backgroundColor: '#FFFFFF',
 	selectors: {
 		'&[aria-busy="true"]': { opacity: 0.5 },
+		'&[data-store="google"]': { maxWidth: 411, height: 923 },
 	},
 })

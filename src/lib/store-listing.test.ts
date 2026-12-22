@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 
 import { parseAppTarget } from './app-target'
-import { parsePlayStorePage } from './store-listing'
+import { parseAppStorePage, parsePlayStorePage } from './store-listing'
 
 describe('parseAppTarget', () => {
 	test.each([
@@ -46,5 +46,33 @@ test('Play screenshots keep their orientation: the page stores [height, width]',
 
 	expect(parsePlayStorePage(html, '', 'en').screenshots).toEqual([
 		{ url: 'https://img/shot=h720-rw', width: 1080, height: 1920 },
+	])
+})
+
+test("the editors' note among App Store reviews keeps its text and has no byline", () => {
+	const page = {
+		title: 'App',
+		canonicalURL: '',
+		lockup: { title: 'App' },
+		shelfMapping: {
+			informationRibbon: {
+				items: [
+					{
+						key: 'editorsChoice',
+						type: 'editorsChoice',
+						accessibilityTitle: 'Editors’ Choice',
+						content: {},
+					},
+				],
+			},
+			allProductReviews: {
+				items: [{ review: { $kind: 'EditorsChoice', notes: 'A classic.' } }],
+			},
+		},
+	}
+	const html = `<script id="serialized-server-data">${JSON.stringify({ data: [{ data: page }] })}</script>`
+
+	expect(parseAppStorePage(html).reviews).toEqual([
+		{ title: 'Editors’ Choice', body: 'A classic.' },
 	])
 })

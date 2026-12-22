@@ -224,7 +224,9 @@ export default function StoreListing({
 			{listing && (
 				<>
 					<div
+						key={listing.url}
 						className={s.screen}
+						data-store={listing.store}
 						aria-busy={status === 'loading'}
 						lang={listing.language}
 					>

@@ -9,6 +9,10 @@ export type AppStoreListing = {
 	title: string
 	subtitle: string
 	icon: string
+	headerArt: string
+	tabs: string[]
+	moreLabel: string
+	developer?: { name: string; label: string }
 	offer: { label: string; subtitle: string }
 	badges: {
 		key: string
@@ -23,17 +27,27 @@ export type AppStoreListing = {
 	ratings?: {
 		title: string
 		average: number
+		outOf: string
 		count: string
 		histogram: number[]
 	}
 	reviews: {
 		title: string
 		body: string
-		rating: number
-		author: string
-		date: string
+		/** Missing on the editors' own note, which has no author or stars. */
+		byline?: { rating: number; author: string; date: string }
 	}[]
+	privacy?: {
+		title: string
+		text: string
+		types: { title: string; detail: string; categories: string[] }[]
+	}
 	information?: { title: string; items: { label: string; value: string }[] }
+	links: string[]
+	related: {
+		title: string
+		apps: { title: string; subtitle: string; icon: string }[]
+	}[]
 }
 
 export type PlayStoreListing = {
@@ -46,6 +60,7 @@ export type PlayStoreListing = {
 	icon: string
 	badges: { value: string; image: string; caption: string }[]
 	installLabel: string
+	tabs: { games: string; apps: string; search: string; books: string }
 	screenshots: Screenshot[]
 	about: {
 		title: string
@@ -54,6 +69,12 @@ export type PlayStoreListing = {
 		updatedLabel: string
 		updated: string
 		tags: string[]
+	}
+	dataSafety?: {
+		title: string
+		summary: string
+		items: { icon: string; text: string; detail: string }[]
+		detailsLabel: string
 	}
 	ratings?: {
 		title: string
@@ -90,25 +111,44 @@ export function playStoreUrl(id: string, country: string, language: string) {
 
 // --- App Store -------------------------------------------------------------
 
-type Artwork = { template: string; width: number; height: number }
+type Artwork = {
+	template: string
+	width: number
+	height: number
+	crop?: string
+}
 
-function artwork(art: Artwork | undefined, width: number): string {
+// The header fills a 402pt-wide screen down to 260pt.
+const HEADER_ART = { width: 1206, height: 780 }
+
+function artwork(
+	art: Artwork | null | undefined,
+	width: number,
+	height = art ? Math.round((width * art.height) / art.width) : 0,
+	crop = 'bb',
+): string {
 	if (!art?.template || art.template.startsWith('systemimage:')) return ''
 
-	const height = Math.round((width * art.height) / art.width)
 	return art.template
 		.replace('{w}', String(width))
 		.replace('{h}', String(height))
-		.replace('{c}', 'bb')
+		.replace('{c}', crop)
 		.replace('{f}', 'jpg')
 }
 
 type AppleShelf<T> = { title?: string | null; items?: T[] } | null | undefined
 
+type AppleLockup = { title: string; subtitle?: string; icon?: Artwork }
+
+type AppleText = { bodyText?: { styledText?: { rawText?: string } } }
+
 type ApplePage = {
 	title: string
 	canonicalURL: string
-	lockup: { title: string; subtitle?: string; icon: Artwork }
+	lockup: AppleLockup
+	uber?: { artwork?: Artwork | null } | null
+	developerAction?: { title?: string } | null
+	webNavigation?: { tabs?: { action?: { title?: string } }[] }
 	titleOfferDisplayProperties?: {
 		titles?: { standard?: string }
 		subtitles?: { standard?: string }
@@ -119,6 +159,7 @@ type ApplePage = {
 			type: string
 			heading?: string
 			caption?: string
+			accessibilityTitle?: string
 			content: {
 				rating?: number
 				ratingFormatted?: string
@@ -139,15 +180,27 @@ type ApplePage = {
 			ratingCounts: number[]
 		}>
 		allProductReviews?: AppleShelf<{
-			review?: {
-				title: string
-				contents: string
-				rating: number
-				reviewerName: string
-				date: string
-			}
+			review?:
+				| { $kind: 'EditorsChoice'; notes?: string }
+				| {
+						$kind: 'Review'
+						title: string
+						contents: string
+						rating: number
+						reviewerName: string
+						date: string
+				  }
 		}>
 		information?: AppleShelf<{ title: string; summary?: string }>
+		privacyHeader?: AppleShelf<AppleText>
+		privacyTypes?: AppleShelf<{
+			title: string
+			detail?: string
+			categories?: { title: string }[]
+		}>
+		notPurchasedLinks?: AppleShelf<{ text?: string }>
+		moreByDeveloper?: AppleShelf<AppleLockup>
+		similarItems?: AppleShelf<AppleLockup>
 	}
 }
 
@@ -174,6 +227,11 @@ export function parseAppStorePage(html: string): AppStoreListing {
 	const ratingBadge = ribbon.find((badge) => badge.type === 'rating')
 	const version = shelves.mostRecentVersion?.items?.[0]
 	const ratings = shelves.productRatings?.items?.[0]
+	const editorsChoice = ribbon.find(
+		(badge) => badge.type === 'editorsChoice',
+	)?.accessibilityTitle
+	const developerName = page.developerAction?.title
+	const header = page.uber?.artwork
 
 	return {
 		store: 'apple',
@@ -181,18 +239,39 @@ export function parseAppStorePage(html: string): AppStoreListing {
 		url: page.canonicalURL,
 		title: page.lockup.title,
 		subtitle: page.lockup.subtitle ?? '',
-		icon: artwork(page.lockup.icon, 256),
+		icon: artwork(page.lockup.icon, 354),
+		headerArt: artwork(
+			header,
+			HEADER_ART.width,
+			HEADER_ART.height,
+			header?.crop,
+		),
+		tabs: (page.webNavigation?.tabs ?? []).map(
+			({ action }) => action?.title ?? '',
+		),
+		moreLabel: $('#mostRecentVersion button').last().text().trim(),
+		developer: developerName
+			? {
+					name: developerName,
+					label:
+						ribbon.find((badge) => badge.key === 'developer')?.heading ?? '',
+				}
+			: undefined,
 		offer: {
 			label: page.titleOfferDisplayProperties?.titles?.standard ?? '',
 			subtitle: page.titleOfferDisplayProperties?.subtitles?.standard ?? '',
 		},
-		badges: ribbon.map((badge) => {
+		badges: ribbon.flatMap((badge) => {
 			const { content } = badge
 			const value =
 				content.ratingFormatted ??
 				content.contentRating ??
 				(content.position ? `#${content.position}` : content.paragraphText) ??
+				(badge.type === 'editorsChoice' ? editorsChoice : '') ??
 				''
+
+			// Friends playing needs a signed-in account; category is only an SF Symbol.
+			if (!value && badge.key !== 'developer') return []
 
 			return {
 				key: badge.key,
@@ -207,7 +286,7 @@ export function parseAppStorePage(html: string): AppStoreListing {
 				screenshot
 					? [
 							{
-								url: artwork(screenshot, 600),
+								url: artwork(screenshot, 705),
 								width: screenshot.width,
 								height: screenshot.height,
 							},
@@ -227,19 +306,59 @@ export function parseAppStorePage(html: string): AppStoreListing {
 			? {
 					title: shelves.productRatings?.title ?? '',
 					average: ratings.ratingAverage,
+					outOf: $('[data-testid="amp-rating__total-text"]')
+						.first()
+						.text()
+						.trim(),
 					count: ratingBadge?.heading ?? '',
 					histogram: ratings.ratingCounts,
 				}
 			: undefined,
-		reviews: (shelves.allProductReviews?.items ?? []).flatMap(({ review }) =>
-			review
-				? [
-						{
-							title: review.title,
-							body: review.contents,
+		reviews: (shelves.allProductReviews?.items ?? []).flatMap(({ review }) => {
+			if (review?.$kind === 'Review') {
+				return [
+					{
+						title: review.title,
+						body: review.contents,
+						byline: {
 							rating: review.rating,
 							author: review.reviewerName,
 							date: review.date,
+						},
+					},
+				]
+			}
+			return review?.notes
+				? [{ title: editorsChoice ?? '', body: htmlToText(review.notes) }]
+				: []
+		}),
+		privacy: shelves.privacyTypes?.items?.length
+			? {
+					title: shelves.privacyHeader?.title ?? '',
+					text: htmlToText(
+						shelves.privacyHeader?.items?.[0]?.bodyText?.styledText?.rawText ??
+							'',
+					),
+					types: shelves.privacyTypes.items.map((type) => ({
+						title: type.title,
+						detail: type.detail ?? '',
+						categories: (type.categories ?? []).map(({ title }) => title),
+					})),
+				}
+			: undefined,
+		links: (shelves.notPurchasedLinks?.items ?? []).flatMap(
+			({ text }) => text ?? [],
+		),
+		related: [shelves.moreByDeveloper, shelves.similarItems].flatMap((shelf) =>
+			shelf?.items?.length
+				? [
+						{
+							title: shelf.title ?? '',
+							apps: shelf.items.slice(0, 9).map((app) => ({
+								title: app.title,
+								subtitle: app.subtitle ?? '',
+								icon: artwork(app.icon, 192),
+							})),
 						},
 					]
 				: [],
@@ -306,6 +425,14 @@ export function parsePlayStorePage(
 	if (!title) throw new Error('Play page ds:5 has no title')
 
 	const $ = load(html)
+	const searchLabel =
+		$('button[aria-label] i')
+			.filter((_, icon) => $(icon).text() === 'search')
+			.first()
+			.closest('button')
+			.attr('aria-label') ?? ''
+	const tab = (path: string) =>
+		$(`a[href^="/store/${path}"]`).first().text().trim()
 	// Icon-font glyphs render as their ligature names ("star", "info") in text.
 	$('.google-material-icons, .material-icons-extended').remove()
 	const sectionTitle = (selector: string) =>
@@ -336,6 +463,9 @@ export function parsePlayStorePage(
 	})
 	const score = str(at(app, 51, 0, 0))
 
+	const safety = $('a[href*="/datasafety"]').first().closest('section')
+	const safetyList = safety.find('[role="list"]').first()
+
 	const about = $('meta[itemprop="description"]').first().closest('section')
 
 	return {
@@ -363,6 +493,12 @@ export function parsePlayStorePage(
 				.find('button[aria-label]')
 				.first()
 				.attr('aria-label') ?? '',
+		tabs: {
+			games: tab('games'),
+			apps: tab('apps'),
+			search: searchLabel,
+			books: tab('books'),
+		},
 		screenshots: ((at(app, 78, 0) as unknown[] | undefined) ?? []).flatMap(
 			(shot) => {
 				const url = str(at(shot, 3, 2))
@@ -386,6 +522,37 @@ export function parsePlayStorePage(
 				.map((tag) => $(tag).text().trim())
 				.filter(Boolean),
 		},
+		dataSafety: safetyList.length
+			? {
+					title: safety.find('h2').first().text().trim(),
+					summary: safetyList
+						.parent()
+						.parent()
+						.contents()
+						.first()
+						.text()
+						.trim(),
+					items: safetyList
+						.children()
+						.toArray()
+						.map((item) => {
+							const body = $(item).children('div').first()
+							const detail = body.children('div').first().text().trim()
+							return {
+								icon: $(item).find('img').attr('src') ?? '',
+								text: body.contents().first().text().trim(),
+								detail,
+							}
+						}),
+					detailsLabel: safety
+						.find('a[href*="/datasafety"]')
+						.last()
+						.siblings('span')
+						.first()
+						.text()
+						.trim(),
+				}
+			: undefined,
 		ratings: score
 			? {
 					title: sectionTitle('[id^="formFactor_"]'),
