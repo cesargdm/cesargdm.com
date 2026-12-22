@@ -28,6 +28,7 @@ export const TOOL_PATHS = {
 	photoMosaic: { en: 'photo-mosaic', es: 'mosaico-de-fotos' },
 	ogPreview: { en: 'og-image-preview', es: 'vista-previa-og' },
 	tenochtitlan: { en: 'tenochtitlan', es: 'tenochtitlan' },
+	storeListing: { en: 'app-store-preview', es: 'vista-previa-app-store' },
 } as const
 
 export type ToolKey = keyof typeof TOOL_PATHS
@@ -70,6 +71,12 @@ const TOOLS: Record<Locale, Tool[]> = {
 			description:
 				'See how a link or an Open Graph image will look when shared on X, Facebook, LinkedIn, Slack, Discord, WhatsApp and iMessage.',
 		},
+		{
+			path: TOOL_PATHS.storeListing.en,
+			title: 'App Store Listing Preview',
+			description:
+				'See an app’s live App Store or Google Play listing as it appears in any country and language.',
+		},
 	],
 	es: [
 		{
@@ -107,6 +114,12 @@ const TOOLS: Record<Locale, Tool[]> = {
 			title: 'Vista previa de imágenes OG',
 			description:
 				'Mira cómo se verá un enlace o una imagen Open Graph al compartirse en X, Facebook, LinkedIn, Slack, Discord, WhatsApp e iMessage.',
+		},
+		{
+			path: TOOL_PATHS.storeListing.es,
+			title: 'Vista previa de fichas de App Store',
+			description:
+				'Mira la ficha en vivo de una app en App Store o Google Play tal como aparece en cualquier país e idioma.',
 		},
 	],
 }
