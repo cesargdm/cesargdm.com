@@ -46,9 +46,10 @@ export const loading = style({
 	position: 'absolute',
 	inset: 0,
 	display: 'grid',
-	placeItems: 'center',
+	placeContent: 'center',
+	justifyItems: 'center',
+	gap: 12,
 	color: '#1c1813',
-	pointerEvents: 'none',
 })
 
 export const tags = style({

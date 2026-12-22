@@ -126,7 +126,7 @@ const STEPS: [Step, Menu, (game: Game) => boolean][] = [
 	],
 	['water', 'life', (game) => count(game, 'fountain') > 0],
 	['faith', 'life', (game) => count(game, 'temple') > 0],
-	['market', 'life', (game) => count(game, 'tianquiztli') > 0],
+	['market', 'crafts', (game) => count(game, 'tianquiztli') > 0],
 	['land', 'land', ({ state }) => state.blocks.length > 2],
 	['temple', 'works', ({ state }) => Boolean(state.works['templo-mayor'])],
 ]
@@ -483,6 +483,11 @@ export default function Play({
 			{desk ? null : (
 				<output className={s.loading}>
 					{failed ? copy.failed : TENOCHTITLAN_COPY[locale].loading}
+					{failed ? (
+						<button type="button" className={s.primary} onClick={onLeave}>
+							{copy.ui.close}
+						</button>
+					) : null}
 				</output>
 			)}
 
