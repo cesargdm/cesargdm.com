@@ -33,6 +33,7 @@ import { openPack, writeSave } from './store'
 import BuildSheet from './ui/BuildSheet'
 import type { BuildTab, Tool } from './ui/BuildSheet'
 import { APP_COPY } from './ui/copy'
+import GodsPanel from './ui/GodsPanel'
 import type { IconId } from './ui/icons'
 import {
 	Button,
@@ -74,8 +75,16 @@ const SPEEDS = [1, 3, 8]
 const LEVELS = ['#d64533', '#e5a93a', '#4caf6a'] as const
 const TOAST_SECONDS = 7
 
-const CITY_TABS = ['city', 'council', 'goods', 'trade', 'learning'] as const
-const WAR_TABS = ['army', 'empire'] as const
+const CITY_TABS = [
+	'city',
+	'gods',
+	'goods',
+	'trade',
+	'empire',
+	'learning',
+	'council',
+] as const
+const WAR_TABS = ['army'] as const
 type Panel =
 	| (typeof CITY_TABS)[number]
 	| (typeof WAR_TABS)[number]
@@ -528,6 +537,14 @@ export default function Play({
 				setLetter('petition')
 			},
 		})
+	if (state.wish)
+		calls.push({
+			icon: 'favour',
+			text: fill(copy.news.wish, { x: copy.gods[state.wish.god].name }),
+			onPress() {
+				show({ type: 'panel', panel: 'gods' })
+			},
+		})
 	if (step)
 		calls.push({
 			icon: 'goals',
@@ -543,6 +560,7 @@ export default function Play({
 			onPress() {
 				if (at) flyTo(at)
 				if (id in copy.needs) setTint(id as Tint)
+				if (id === 'favour') show({ type: 'panel', panel: 'gods' })
 			},
 		})
 	const panel = open?.type === 'panel' ? open.panel : undefined
@@ -945,9 +963,11 @@ export default function Play({
 							label:
 								id === 'council'
 									? copy.ui.council
-									: id === 'goods'
-										? copy.ui.summary
-										: copy.menus[id],
+									: id === 'gods'
+										? copy.ui.gods
+										: id === 'goods'
+											? copy.ui.summary
+											: copy.menus[id],
 						}))}
 						at={panel as (typeof CITY_TABS)[number]}
 						onChange={(id) => {
@@ -1007,6 +1027,7 @@ export default function Play({
 						{panel === 'city' ? (
 							<CityPanel {...desk} tint={tint} setTint={setTint} />
 						) : null}
+						{panel === 'gods' ? <GodsPanel {...desk} /> : null}
 						{panel === 'council' ? <CouncilPanel {...desk} /> : null}
 						{panel === 'goods' ? <GoodsPanel {...desk} /> : null}
 						{panel === 'trade' ? <TradePanel {...desk} /> : null}
@@ -1084,6 +1105,7 @@ export default function Play({
 
 const TAB_ICONS = {
 	city: 'city',
+	gods: 'favour',
 	council: 'letter',
 	goods: 'trade',
 	trade: 'cacao',

@@ -146,4 +146,50 @@ describe('the game', () => {
 		days(game, 600)
 		expect(town.status).toBe('held')
 	})
+
+	test('a kept feast is paid for on its day and pleases its god', () => {
+		const game = start()
+		game.keepFeast('etzalcualiztli', true)
+		game.state.day = 90
+		game.state.stocks.cacao = 500
+		const before = game.state.gods.tlaloc
+		days(game, 15)
+		expect(game.state.news.filter(({ id }) => id === 'feast')).toHaveLength(1)
+		expect(game.state.gods.tlaloc).toBeGreaterThan(before)
+	})
+
+	test('a god left waiting takes offence', () => {
+		const game = start()
+		const gods = { ...game.state.gods }
+		game.state.wish = { god: 'tlaloc', gift: { fish: 9999 }, until: 2 }
+		expect(game.grant()).toBe('cost')
+		days(game, 4)
+		expect(game.state.wish).toBeUndefined()
+		expect(game.state.gods.tlaloc).toBeLessThan(gods.tlaloc)
+	})
+
+	test('envoys win Tlatelolco without a blow, and it survives loading', () => {
+		const game = start()
+		game.state.chapter = 4
+		Object.assign(game.state.stocks, { cacao: 9999, cloth: 500 })
+		expect(game.sendEmbassy('tlatelolco')).toBe('prestige')
+		game.state.prestige = 999
+		expect(game.sendEmbassy('tlatelolco')).toBeUndefined()
+		game.state.day = game.state.embassy!.until
+		days(game, 1)
+		expect(game.state.provinces.tlatelolco).toMatchObject({
+			status: 'held',
+			burden: 'ally',
+		})
+		expect(start(copy(game.state)).tlatelolco).toBe(true)
+	})
+
+	test('the frost of 1450 comes once, in its year', () => {
+		const game = start()
+		game.state.chapter = 3
+		game.state.day = (1450 - 1325) * 365 + 235
+		days(game, 20)
+		expect(game.state.news.filter(({ id }) => id === 'frost')).toHaveLength(1)
+		expect(game.state.dearth).toBeGreaterThan(0)
+	})
 })

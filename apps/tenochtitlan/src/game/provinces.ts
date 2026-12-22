@@ -79,7 +79,7 @@ export const PROVINCES = {
 		strength: 200,
 		march: 18,
 		chapter: 3,
-		tribute: { stone: 9, maize: 4 },
+		tribute: { lime: 8, maize: 6 },
 		prestige: 8,
 	},
 	tepequacuilco: {
@@ -88,7 +88,7 @@ export const PROVINCES = {
 		strength: 260,
 		march: 26,
 		chapter: 3,
-		tribute: { cloth: 5, cacao: 30 },
+		tribute: { cloth: 5, copal: 4 },
 		prestige: 9,
 	},
 	coaixtlahuacan: {
@@ -115,7 +115,7 @@ export const PROVINCES = {
 		strength: 360,
 		march: 26,
 		chapter: 3,
-		tribute: { stone: 6, weapons: 3 },
+		tribute: { lime: 6, weapons: 3 },
 		prestige: 12,
 	},
 	tlatelolco: {

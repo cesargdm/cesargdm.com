@@ -14,6 +14,7 @@ import { garden } from './garden'
 import { granary } from './granary'
 import { house } from './house'
 import { hut } from './hut'
+import { magueyes } from './magueyes'
 import { noble } from './noble'
 import { pochteca } from './pochteca'
 import { potter } from './potter'
@@ -45,6 +46,7 @@ export const HOUSE_MODELS: Record<
 	granary,
 	woodyard,
 	stoneyard,
+	magueyes,
 	weaver,
 	potter,
 	armoury,

@@ -2,7 +2,10 @@ import type { City } from '@city/city'
 import { groupBy } from '@city/group'
 import type { Rect } from '@city/world'
 
+import { CHRONICLE, DATED } from './chronicle'
+import type { Omen } from './chronicle'
 import {
+	embassy,
 	priceOf,
 	spoils,
 	CONDITIONS,
@@ -14,6 +17,18 @@ import {
 	SEATS,
 } from './council'
 import type { Condition, Petition, Seat, Terms } from './council'
+import {
+	FEAST_FAVOUR,
+	FEAST_IDS,
+	feastRule,
+	GOD_RULES,
+	GODS,
+	NEAR_GAIN,
+	NEAR_RADIUS,
+	WISH,
+	WISH_DAYS,
+} from './gods'
+import type { Feast, God } from './gods'
 import { COMPOUND, Land } from './land'
 import type { Use } from './land'
 import { PROVINCE_IDS, provinceRule } from './provinces'
@@ -26,9 +41,9 @@ import {
 	CLASSES,
 	DIFFICULTIES,
 	GOODS,
-	LABOUR,
 	OPENS,
 	PRICES,
+	ROTA,
 	ROUTE,
 	SQUAD_UPKEEP,
 	rule,
@@ -59,7 +74,7 @@ import type {
 import { battle, mustered, strengthOf, TEMPLE } from './war'
 import type { Expedition, Squad } from './war'
 
-export const VERSION = 1
+export const VERSION = 2
 export const MONTH = 20
 export const YEAR = 365
 /** Real seconds a day lasts at normal speed. */
@@ -82,10 +97,14 @@ export type Placed = {
 	/** Share of its jobs filled. */
 	staff: number
 	paused?: boolean
-	/** Days a fire or sickness still lasts. */
+	/** Days a fire still lasts. */
 	fire?: number
-	sick?: number
+	sick?: { id: Ailment; days: number }
+	/** Whose temple it is. */
+	god?: God
 }
+/** Bloody flux, chest cough and skin sores: tlaelli, tlatlaciztli, xiyotl. */
+export type Ailment = 'flux' | 'cough' | 'sores'
 export type WorkState = { stage: number; progress?: number }
 export type ProvinceState = {
 	status: 'free' | 'held' | 'rebel'
@@ -110,6 +129,7 @@ export type Refusal =
 	| 'people'
 	| 'done'
 	| 'wait'
+	| 'prestige'
 
 export type News = {
 	day: number
@@ -128,14 +148,20 @@ export type News = {
 		| 'won'
 		| 'lost'
 		| 'rebel'
-		| 'flood'
+		| Omen
 		| 'dike'
-		| 'famine'
 		| 'rains'
 		| 'due'
 		| 'paid'
 		| 'unpaid'
-		| 'festival'
+		| 'feast'
+		| 'missed'
+		| 'wish'
+		| 'granted'
+		| 'spurned'
+		| 'embassy'
+		| 'ally'
+		| 'insult'
 		| 'fallen'
 		| 'flower'
 		| 'petition'
@@ -159,13 +185,20 @@ export type State = {
 	extras: number[]
 	won: boolean
 	stocks: Record<Stock, number>
-	favour: number
+	gods: Record<God, number>
+	/** Feasts the city keeps each year. */
+	feasts: Feast[]
+	wish?: { god: God; gift: Amounts; until: number }
 	prestige: number
 	unrest: number
 	captives: number
 	tax: number
+	/** Which of `ROTA` the wards work. */
+	rota: number
+	/** Days people still remember the last feast. */
 	festival: number
-	famine: number
+	/** Days the fields still fail. */
+	dearth: number
 	events: string[]
 	blocks: [index: number, use: Use][]
 	buildings: Placed[]
@@ -176,11 +209,11 @@ export type State = {
 	provinces: Record<Province, ProvinceState>
 	squads: Squad[]
 	expeditions: Expedition[]
+	embassy?: { to: Province; until: number }
 	/** Seconds the enemy has held the foot of the great temple. */
 	siege: number
 	nextId: number
 	news: News[]
-	// Added after the first saves, which lack them.
 	petition?: { id: Petition; until: number }
 	council?: Partial<Record<Seat, number>>
 	/** Towns beaten and waiting to hear their terms, oldest first. */
@@ -192,6 +225,7 @@ export type Reason = {
 	id:
 		| Need
 		| 'tax'
+		| 'rota'
 		| 'festival'
 		| 'prestige'
 		| 'near'
@@ -229,6 +263,7 @@ const PRIORITY: Partial<Record<GameBuilding, number>> = {
 	granary: 1,
 	woodyard: 2,
 	stoneyard: 2,
+	magueyes: 2,
 	temple: 2,
 	tianquiztli: 2,
 	telpochcalli: 5,
@@ -263,18 +298,26 @@ export function newState(
 			...zeroes([...GOODS, 'cacao']),
 			cacao: 900,
 			maize: 90,
+			greens: 30,
 			fish: 60,
 			timber: 110,
 			stone: 70,
+			lime: 40,
+			maguey: 20,
 			weapons: 8,
 		},
-		favour: 40,
+		gods: Object.fromEntries(GODS.map((god) => [god, 40])) as Record<
+			God,
+			number
+		>,
+		feasts: ['etzalcualiztli', 'panquetzaliztli'],
 		prestige: 0,
 		unrest: 0,
 		captives: 0,
 		tax: 1,
+		rota: 1,
 		festival: 0,
-		famine: 0,
+		dearth: 0,
 		events: [],
 		blocks: [],
 		buildings: [],
@@ -399,6 +442,11 @@ export class Game {
 			(sum, b) => sum + (b.built === 1 ? (rule(b.kind).routes ?? 0) : 0),
 			1 + works + this.rank('pochtecatl'),
 		)
+	}
+
+	/** Day of the year, from 0. */
+	get dayOfYear() {
+		return this.state.day % YEAR
 	}
 
 	get year() {
@@ -533,6 +581,7 @@ export class Game {
 			people: 0,
 			mood: 60,
 			staff: 0,
+			...(kind === 'temple' && { god: this.neglected }),
 		}
 		this.state.buildings.push(building)
 		this.raiseBuilding(building)
@@ -702,16 +751,17 @@ export class Game {
 			0,
 		)
 		return (
-			2 +
-			works +
-			this.state.buildings.reduce(
-				(sum, b) =>
-					sum +
-					(b.kind === 'telpochcalli' || b.kind === 'cuicacalli'
-						? b.staff * 0.6
-						: 0),
-				0,
-			)
+			this.boon('quetzalcoatl') *
+			(2 +
+				works +
+				this.state.buildings.reduce(
+					(sum, b) =>
+						sum +
+						(b.kind === 'telpochcalli' || b.kind === 'cuicacalli'
+							? b.staff * 0.6
+							: 0),
+					0,
+				))
 		)
 	}
 
@@ -719,22 +769,122 @@ export class Game {
 		this.state.routes = routes.slice(0, this.routeSlots)
 	}
 
-	get festivalCost(): Amounts {
-		const size =
-			Math.max(1, this.people / 100) * (1 - this.rank('priest') * 0.2)
-		return {
-			cacao: Math.round(30 * size),
-			maize: Math.round(8 * size),
-		}
+	/** Gods the city already keeps a cult of. */
+	get pantheon() {
+		return GODS.filter((god) => GOD_RULES[god].chapter <= this.state.chapter)
 	}
 
-	celebrate(): Refusal | undefined {
-		if (this.state.festival > MONTH * 4) return 'wait'
-		if (!this.affords(this.festivalCost)) return 'cost'
-		this.pay(this.festivalCost)
-		this.state.festival = MONTH * 6
-		this.state.favour = Math.min(100, this.state.favour + 10)
-		this.tell('festival')
+	private get neglected() {
+		const { gods } = this.state
+		return this.pantheon.reduce((a, b) => (gods[b] < gods[a] ? b : a))
+	}
+
+	/** How the gods look on the city, taken together. */
+	get favour() {
+		const { pantheon } = this
+		return (
+			pantheon.reduce((sum, god) => sum + this.state.gods[god], 0) /
+			pantheon.length
+		)
+	}
+
+	private please(gods: readonly God[], points: number) {
+		for (const god of gods)
+			this.state.gods[god] = clamp(this.state.gods[god] + points, 0, 100)
+	}
+
+	/** What a god's pleasure or anger does to the work under its care. */
+	boon(god: God) {
+		if (!this.pantheon.includes(god)) return 1
+		if (this.state.gods[god] > 70) return 1.15
+		return this.state.gods[god] < 20 && this.state.difficulty !== 'calm'
+			? 0.85
+			: 1
+	}
+
+	dedicate(id: number, god: God) {
+		const temple = this.state.buildings.find((b) => b.id === id)
+		if (temple?.kind !== 'temple' || !this.pantheon.includes(god)) return
+		temple.god = god
+		this.stale = true
+	}
+
+	/** Scales an amount given for a hundred people to the city. */
+	private forAll(amounts: Amounts, thrift = 1): Amounts {
+		const size = Math.max(1, this.people / 100) * thrift
+		return Object.fromEntries(
+			entries(amounts).map(([good, count]) => [good, Math.ceil(count * size)]),
+		)
+	}
+
+	feastCost(id: Feast): Amounts {
+		const { cost } = feastRule(id)
+		return this.forAll(
+			this.state.chapter ? { ...cost, copal: 0.3 } : cost,
+			1 - this.rank('priest') * 0.2,
+		)
+	}
+
+	/** Gods of a feast the city already honours. */
+	feastGods(id: Feast) {
+		return feastRule(id).gods.filter((god) => this.pantheon.includes(god))
+	}
+
+	keepFeast(id: Feast, keep: boolean) {
+		this.state.feasts = FEAST_IDS.filter((feast) =>
+			feast === id ? keep : this.state.feasts.includes(feast),
+		)
+	}
+
+	private feasts() {
+		const { state, dayOfYear } = this
+		const id = state.feasts.find(
+			(feast) => feastRule(feast).veintena * MONTH === dayOfYear,
+		)
+		if (!id) return
+		const cost = this.feastCost(id)
+		const gods = this.feastGods(id)
+		if (!this.affords(cost)) {
+			this.please(gods, -5)
+			this.tell('missed', id)
+			return
+		}
+		this.pay(cost)
+		this.please(gods, FEAST_FAVOUR)
+		state.festival = MONTH * 2
+		state.unrest = Math.max(0, state.unrest - 5 - (feastRule(id).calms ?? 0))
+		this.tell('feast', id)
+	}
+
+	private wishes() {
+		const { state } = this
+		const { wish } = state
+		if (wish) {
+			if (state.day < wish.until) return
+			delete state.wish
+			this.please([wish.god], WISH.spurned)
+			this.tell('spurned', wish.god)
+			return
+		}
+		if (state.day - state.since < 60 || this.roll() > 0.006) return
+		const { pantheon } = this
+		const god = pantheon[Math.floor(this.roll() * pantheon.length)]!
+		state.wish = {
+			god,
+			gift: this.forAll(GOD_RULES[god].gift),
+			until: state.day + WISH_DAYS,
+		}
+		this.tell('wish', god)
+	}
+
+	grant(): Refusal | undefined {
+		const { wish } = this.state
+		if (!wish) return 'done'
+		if (!this.affords(wish.gift)) return 'cost'
+		this.pay(wish.gift)
+		delete this.state.wish
+		this.please([wish.god], WISH.granted)
+		this.tell('granted', wish.god)
 		return undefined
 	}
 
@@ -742,7 +892,7 @@ export class Game {
 	offer() {
 		const { state } = this
 		if (!state.captives) return 'people'
-		state.favour = Math.min(100, state.favour + state.captives * 0.8)
+		this.please(['huitzilopochtli'], state.captives * 0.8)
 		state.prestige += state.captives * 0.2
 		for (const province of Object.values(state.provinces))
 			province.loyalty -= province.status === 'held' ? 2 : 0
@@ -752,6 +902,11 @@ export class Game {
 
 	setTax(level: number) {
 		this.state.tax = clamp(level, 0, 2)
+	}
+
+	setRota(level: number) {
+		this.state.rota = clamp(level, 0, ROTA.length - 1)
+		this.assign()
 	}
 
 	setBurden(id: Province, burden: ProvinceState['burden']) {
@@ -787,23 +942,55 @@ export class Game {
 			this.decide(1)
 			return
 		}
+		if (this.chronicled()) return
 		if (state.day - state.since < 60 || this.roll() > 0.007) return
-		const open = PETITION_IDS.filter((id) => {
-			const { from, to, held, unheld, empire } = petitionRule(id)
-			return (
-				state.chapter >= from &&
-				state.chapter <= to &&
-				(!held || state.provinces[held].status === 'held') &&
-				(!unheld || state.provinces[unheld].status !== 'held') &&
-				(!empire || this.held().length > 0) &&
-				!state.events.includes(`${state.chapter}-${id}`)
-			)
-		})
+		const open = PETITION_IDS.filter(
+			(id) =>
+				!DATED.has(id) &&
+				this.fits(id) &&
+				!state.events.includes(`${state.chapter}-${id}`),
+		)
 		const id = open[Math.floor(this.roll() * open.length)]
 		if (!id) return
 		state.events.push(`${state.chapter}-${id}`)
-		state.petition = { id, until: state.day + PATIENCE }
+		this.hear(id)
+	}
+
+	private fits(id: Petition) {
+		const { from, to, held, unheld, empire } = petitionRule(id)
+		const { chapter, provinces } = this.state
+		return (
+			chapter >= from &&
+			chapter <= to &&
+			(!held || provinces[held].status === 'held') &&
+			(!unheld || provinces[unheld].status !== 'held') &&
+			(!empire || this.held().length > 0)
+		)
+	}
+
+	private hear(id: Petition) {
+		this.state.petition = { id, until: this.state.day + PATIENCE }
 		this.tell('petition', id)
+	}
+
+	/** Brings the petition the annals set in this season, if one is due. */
+	private chronicled() {
+		for (const entry of CHRONICLE)
+			if (
+				'petition' in entry &&
+				this.due(entry, entry.petition) &&
+				this.fits(entry.petition)
+			) {
+				this.hear(entry.petition)
+				return true
+			}
+		return false
+	}
+
+	/** True once, when a year and day of the annals come. */
+	private due({ year, day }: { year: number; day: number }, id: string) {
+		if (this.year !== year || this.dayOfYear < day) return false
+		return this.once(`${year}-${id}`)
 	}
 
 	answer(choice: 0 | 1): Refusal | undefined {
@@ -825,11 +1012,12 @@ export class Game {
 			unrest = 0,
 			loyalty = 0,
 			raid,
+			takes,
 		} = petitionRule(state.petition!.id).choices[choice]
 		delete state.petition
 		for (const [good, count] of entries<Stock, number>(goods))
 			this.gain(good, count)
-		state.favour = clamp(state.favour + favour, 0, 100)
+		this.please(this.pantheon, favour)
 		state.prestige = Math.max(0, state.prestige + prestige)
 		state.unrest = clamp(state.unrest + unrest, 0, 100)
 		for (const id of this.held()) {
@@ -837,6 +1025,7 @@ export class Game {
 			province.loyalty = clamp(province.loyalty + loyalty, 0, 100)
 		}
 		this.move('macehualtin', people)
+		if (takes) this.befriend(takes)
 		if (raid) this.raid(raid)
 	}
 
@@ -882,6 +1071,34 @@ export class Game {
 			for (const other of this.held())
 				if (other !== id) state.provinces[other].loyalty -= 3
 		}
+	}
+
+	checkEmbassy(id: Province): Refusal | undefined {
+		const { state } = this
+		const { chapter, flower } = provinceRule(id)
+		const { cost, prestige } = embassy(id)
+		if (flower || state.provinces[id].status === 'held') return 'done'
+		if (chapter > state.chapter) return 'chapter'
+		if (state.embassy) return 'wait'
+		if (state.prestige < prestige) return 'prestige'
+		return this.affords(cost) ? undefined : 'cost'
+	}
+
+	sendEmbassy(id: Province) {
+		const refusal = this.checkEmbassy(id)
+		if (refusal) return refusal
+		const { cost, days } = embassy(id)
+		this.pay(cost)
+		this.state.embassy = { to: id, until: this.state.day + days }
+		this.tell('embassy', id)
+		return undefined
+	}
+
+	private embassies() {
+		const { embassy: sent, day } = this.state
+		if (!sent || day < sent.until) return
+		delete this.state.embassy
+		if (this.state.provinces[sent.to].status !== 'held') this.befriend(sent.to)
 	}
 
 	/** Warriors the allies add to a campaign. */
@@ -1029,6 +1246,10 @@ export class Game {
 		if (state.day % MONTH === 0) this.month()
 		this.misfortune()
 		this.campaigns()
+		this.embassies()
+		this.annals()
+		this.feasts()
+		this.wishes()
 		this.petitions()
 		this.goals()
 		for (const id of [...GOODS, 'cacao'] as const) {
@@ -1056,7 +1277,9 @@ export class Game {
 		for (const [id, work] of going) {
 			const rule = workRule(id)
 			const pace =
-				(this.has('masonry') ? 1.3 : 1) / Math.sqrt(going.length) / rule.days
+				((this.has('masonry') ? 1.3 : 1) * ROTA[state.rota]!.pace) /
+				Math.sqrt(going.length) /
+				rule.days
 			work.progress = Math.min(1, work.progress! + pace)
 			if (work.progress < 1) {
 				const standing = this.standing.get(id)
@@ -1075,9 +1298,9 @@ export class Game {
 
 	/** Notes the conditions the whole city is under. */
 	private judge() {
-		const { favour, prestige, unrest } = this.state
+		const { prestige, unrest } = this.state
 		const { have, need } = this.workers.macehualtin
-		const { people } = this
+		const { people, favour } = this
 		const now: Record<Condition, boolean> = {
 			plenty: people > 0 && this.larder > people * APPETITE * 4,
 			devout: favour > 75,
@@ -1132,8 +1355,8 @@ export class Game {
 		this.company.clear()
 		this.charm.clear()
 		for (const building of this.state.buildings) {
-			const { near, charm } = rule(building.kind)
-			if (near && this.hasCompany(building.kind, building))
+			const { charm } = rule(building.kind)
+			if (this.hasCompany(building.kind, building))
 				this.company.add(building.id)
 			if (!charm || building.built < 1) continue
 			for (const home of homes)
@@ -1146,8 +1369,19 @@ export class Game {
 	}
 
 	/** Whether a building here would gain from its neighbours. */
-	hasCompany(kind: GameBuilding, at: { id?: number; x: number; z: number }) {
-		const { near } = rule(kind)
+	hasCompany(
+		kind: GameBuilding,
+		at: { id?: number; x: number; z: number; god?: God },
+	) {
+		const near =
+			kind === 'temple'
+				? {
+						kinds: GOD_RULES[at.god ?? this.neglected]
+							.near as readonly string[],
+						count: 1,
+						radius: NEAR_RADIUS,
+					}
+				: rule(kind).near
 		if (!near) return false
 		let left = near.count
 		for (const { id, kind: other, x, z, built } of this.state.buildings)
@@ -1169,7 +1403,7 @@ export class Game {
 			.filter((b) => rule(b.kind).jobs && b.built === 1)
 			.toSorted((a, b) => (PRIORITY[a.kind] ?? 4) - (PRIORITY[b.kind] ?? 4))
 		for (const kind of CLASSES) {
-			let left = this.peopleOf(kind) * LABOUR
+			let left = this.peopleOf(kind) * ROTA[this.state.rota]!.labour
 			let need = 0
 			const have = left
 			// The great houses keep their own people, before the wards'.
@@ -1195,8 +1429,9 @@ export class Game {
 		}
 	}
 
-	private skillOf({ id, kind }: Placed) {
-		const { clan, famine } = this.state
+	private skillOf(building: Placed) {
+		const { id, kind } = building
+		const { clan, dearth } = this.state
 		const { conditions } = this
 		let skill = 1 + this.rank('calpixqui') * 0.06
 		if (this.company.has(id)) skill *= 1 + rule(kind).near!.gain / 100
@@ -1206,7 +1441,8 @@ export class Game {
 		if (conditions.has('restless')) skill *= 0.92
 		if (kind === 'farm') {
 			if (this.has('seedbeds')) skill *= 1.3
-			if (famine) skill *= 0.35
+			if (dearth) skill *= 0.35
+			skill *= this.boon('tlaloc')
 		}
 		if ((kind === 'fishery' || kind === 'saltworks') && this.has('nets'))
 			skill *= 1.3
@@ -1214,7 +1450,14 @@ export class Game {
 		if (kind === 'amantla' && this.has('featherwork')) skill *= 1.4
 		if (kind === 'armoury' && clan === 'tlacochcalco') skill *= 1.3
 		if (kind === 'weaver' && clan === 'cihuatecpan') skill *= 1.3
+		if (rule(kind).menu === 'crafts') skill *= this.boon('xipe')
+		if (this.brackish(building)) skill *= 0.8
 		return kind === 'farm' ? skill * this.fieldShare(id) : skill
+	}
+
+	/** Fields to the east take salt from the lake until the dike holds it off. */
+	brackish({ kind, x }: Placed) {
+		return kind === 'farm' && x > 0 && !this.state.works.dike?.stage
 	}
 
 	/** Share of full output a farm gets from the fields it shares. */
@@ -1292,8 +1535,7 @@ export class Game {
 		if (hungry <= 0) return 1
 		const share = Math.min(1, larder / hungry)
 		if (larder > 0)
-			for (const food of FOODS)
-				stocks[food] -= (stocks[food] / larder) * hungry * share
+			for (const food of FOODS) stocks[food] *= 1 - (hungry * share) / larder
 		for (const kind of CLASSES) {
 			const count = this.peopleOf(kind)
 			for (const [good, each] of entries(WANTS[kind].uses))
@@ -1351,7 +1593,8 @@ export class Game {
 		const thrift =
 			(state.clan === 'chalman' ? 1.2 : 1) *
 			(1 + this.rank('pochtecatl') * 0.1) *
-			(this.conditions.has('renown') ? 1.1 : 1)
+			(this.conditions.has('renown') ? 1.1 : 1) *
+			this.boon('yacatecuhtli')
 		const load = this.load / MONTH
 		for (const { good, way } of state.routes.slice(0, this.routeSlots)) {
 			const price = PRICES[good][way] / 10
@@ -1373,7 +1616,7 @@ export class Game {
 
 	/** How well one need of a home is met, 0 to 1. */
 	meets(home: Placed, need: Need, fed = 1): number {
-		const { stocks, favour } = this.state
+		const { stocks } = this.state
 		const { class: kind } = rule(home.kind).home!
 		if (need === 'food') return fed
 		if (need === 'variety')
@@ -1392,7 +1635,7 @@ export class Game {
 		)
 		if (need === 'water')
 			return best * (this.state.works.aqueduct?.stage ? 1 : 0.75)
-		if (need === 'faith') return best * (0.5 + favour / 200)
+		if (need === 'faith') return best * (0.5 + this.favour / 200)
 		if (need === 'market') {
 			const uses = entries(WANTS[kind].uses)
 			const got = uses.filter(([good]) => stocks[good] > 0.5).length
@@ -1419,6 +1662,7 @@ export class Game {
 			if (points) list.push({ id, points })
 		}
 		add('tax', (1 - state.tax) * 14)
+		add('rota', ROTA[state.rota]!.mood)
 		add('festival', state.festival ? 6 : 0)
 		add('prestige', Math.min(6, state.prestige / 80))
 		add('near', this.company.has(home.id) ? rule(home.kind).near!.gain : 0)
@@ -1463,7 +1707,8 @@ export class Game {
 		}
 		const anger = clamp((52 - this.mood) * 2.4, 0, 100)
 		const calm = (this.has('law') ? 1.5 : 1) + this.rank('cihuacoatl') * 0.25
-		state.unrest += (anger / calm - state.unrest) * 0.05
+		state.unrest +=
+			(anger / calm / this.boon('tezcatlipoca') - state.unrest) * 0.05
 	}
 
 	expects(need: Need) {
@@ -1487,18 +1732,26 @@ export class Game {
 	private believe() {
 		const { state } = this
 		if (state.festival) state.festival--
-		let given = 0
+		const { pantheon } = this
+		const given = zeroes(GODS)
 		for (const b of state.buildings)
-			given += (rule(b.kind).favour ?? 0) * b.staff
-		for (const id of this.finished())
-			given +=
-				(workRule(id).favour ?? 0) * Math.sqrt(this.state.works[id]!.stage)
-		if (this.has('calendar')) given *= 1.25
-		if (state.clan === 'yopico') given *= 1.2
-		given *= 1 + this.rank('priest') * 0.12
-		const owed = 1.5 + this.people / 170 + state.chapter * 1.2
-		const target = clamp((given / owed) * 62, 0, 100)
-		state.favour += (target - state.favour) * 0.008
+			if (b.god)
+				given[b.god] += b.staff * (this.company.has(b.id) ? NEAR_GAIN : 1)
+		for (const id of this.finished()) {
+			const { favour = 0, gods = pantheon } = workRule(id)
+			for (const god of gods)
+				given[god] += (favour * Math.sqrt(state.works[id]!.stage)) / gods.length
+		}
+		const zeal =
+			(this.has('calendar') ? 1.25 : 1) *
+			(state.clan === 'yopico' ? 1.2 : 1) *
+			(1 + this.rank('priest') * 0.12)
+		const owed =
+			(1.5 + this.people / 170 + state.chapter * 1.2) / pantheon.length
+		for (const god of pantheon) {
+			const target = clamp(((given[god] * zeal) / owed) * 62, 0, 100)
+			state.gods[god] += (target - state.gods[god]) * 0.005
+		}
 	}
 
 	private learn() {
@@ -1542,11 +1795,11 @@ export class Game {
 	private misfortune() {
 		const { state } = this
 		const harsh = DIFFICULTIES[state.difficulty]
-		if (state.famine && --state.famine === 0) this.tell('rains')
+		if (state.dearth && --state.dearth === 0) this.tell('rains')
 		for (const building of state.buildings.slice()) {
 			if (building.sick) {
 				building.people = Math.max(0, building.people - 0.02 * building.people)
-				if (--building.sick === 0) delete building.sick
+				if (--building.sick.days <= 0) delete building.sick
 			}
 			if (!building.fire) continue
 			const watched = this.orderAt(building)
@@ -1561,7 +1814,7 @@ export class Game {
 		const { buildings } = state
 		if (buildings.length < 12) return
 		const chance = (buildings.length / 9000) * harsh
-		if (this.roll() < chance) {
+		if (this.roll() < chance / this.boon('tezcatlipoca')) {
 			const at = buildings[Math.floor(this.roll() * buildings.length)]!
 			if (at.built === 1 && !at.fire && this.roll() > this.orderAt(at) * 0.6) {
 				at.fire = 12
@@ -1569,16 +1822,14 @@ export class Game {
 			}
 		}
 		if (state.chapter && this.roll() < chance * 0.5) {
-			const homes = buildings.filter(
-				(b) =>
-					b.people > 2 && this.meets(b, 'bath') + this.meets(b, 'water') < 1,
-			)
+			const homes = buildings.filter((b) => b.people > 2 && this.prone(b))
 			const at = homes[Math.floor(this.roll() * homes.length)]
 			if (at) {
+				const ailment = this.prone(at)!
 				for (const home of homes)
 					if (Math.hypot(home.x - at.x, home.z - at.z) < 60)
-						home.sick = this.has('healers') ? 10 : 25
-				this.tell('sick', at.kind, [at.x, at.z])
+						this.sicken(home, ailment)
+				this.tell('sick', ailment, [at.x, at.z])
 			}
 		}
 		if (
@@ -1596,6 +1847,21 @@ export class Game {
 		}
 	}
 
+	/** What the people of a home are likely to fall ill with, if anything. */
+	private prone(home: Placed): Ailment | undefined {
+		if (this.meets(home, 'water') < 0.3) return 'flux'
+		// Xipe Totec sent the sores of the skin, and a vow to him lifted them.
+		if (this.boon('xipe') < 1) return 'sores'
+		if (this.meets(home, 'bath') >= 0.3) return undefined
+		return this.dayOfYear >= 280 ? 'cough' : 'sores'
+	}
+
+	private sicken(home: Placed, id: Ailment) {
+		const days =
+			(this.meets(home, 'bath') < 0.3 ? 25 : 12) / (this.has('healers') ? 2 : 1)
+		home.sick = { id, days: Math.ceil(days) }
+	}
+
 	private orderAt(building: Placed) {
 		return Math.max(
 			0,
@@ -1611,7 +1877,7 @@ export class Game {
 
 	// The story
 
-	private once(id: string, after: number) {
+	private once(id: string, after = 0) {
 		const { events, day, since, chapter } = this.state
 		const key = `${chapter}-${id}`
 		if (day - since < after || events.includes(key)) return false
@@ -1633,26 +1899,73 @@ export class Game {
 					this.tell('paid')
 				} else {
 					this.tell('unpaid')
-					this.raid(2)
+					this.raid(1)
 				}
 			}
 		}
 		if (state.chapter === 2 && state.provinces.azcapotzalco.status !== 'held') {
-			if (this.once('siege', 150)) this.raid(3)
-			if (this.once('siege-2', 420)) this.raid(5)
+			if (this.once('siege', 150)) this.raid(2)
+			if (this.once('siege-2', 420)) this.raid(4)
 		}
-		if (state.chapter === 3) {
-			if (this.once('flood', 520)) this.flood()
-			if (this.once('famine', 760)) {
-				state.famine = Math.round(300 * harsh)
-				this.tell('famine')
+	}
+
+	/** Brings what the annals set in this season. */
+	private annals() {
+		for (const entry of CHRONICLE)
+			if ('omen' in entry && this.due(entry, entry.omen))
+				this.befall(entry.omen)
+	}
+
+	private befall(omen: Omen) {
+		const { state } = this
+		const harsh = DIFFICULTIES[state.difficulty]
+		if (omen === 'flood') {
+			this.flood()
+			return
+		}
+		this.tell(omen)
+		switch (omen) {
+			case 'frost': {
+				state.dearth = Math.round(300 * harsh)
+				for (const home of state.buildings)
+					if (home.people && this.roll() < 0.1) this.sicken(home, 'cough')
+				break
+			}
+			case 'drought': {
+				state.dearth = Math.round(200 * harsh)
+				break
+			}
+			case 'locusts': {
+				state.stocks.maize *= 0.7
+				state.stocks.greens *= 0.7
+				break
+			}
+			case 'rats': {
+				state.stocks.maize *= 0.7
+				break
+			}
+			case 'quake': {
+				for (const building of state.buildings.slice())
+					if (this.roll() < 0.07 * harsh) this.demolish(building.id, {})
+				break
+			}
+			case 'eclipse': {
+				this.please(this.pantheon, -6)
+				state.unrest = Math.min(100, state.unrest + 6)
+				break
+			}
+			case 'newfire': {
+				// Every fire in the valley was put out until the new one was drilled.
+				for (const building of state.buildings) delete building.fire
+				this.please(this.pantheon, 12)
+				state.prestige += 15
+				state.festival = MONTH * 2
+				break
+			}
+			default: {
+				omen satisfies never
 			}
 		}
-		if (
-			state.chapter &&
-			this.roll() < (harsh * 0.0012 * (state.chapter + 2)) / 3
-		)
-			this.raid(1 + Math.ceil(state.chapter * (0.6 + this.roll())))
 	}
 
 	private flood() {
@@ -1666,13 +1979,18 @@ export class Game {
 		for (const building of state.buildings.slice())
 			if (this.roll() < 0.12) this.demolish(building.id, {})
 		for (const food of FOODS) state.stocks[food] *= 0.4
-		state.favour = Math.max(0, state.favour - 15)
+		this.please(['tlaloc'], -15)
 	}
 
 	/** War parties come by any causeway, or else over the water. */
 	raid(parties: number) {
 		const { state } = this
 		if (state.squads.some((s) => s.side === 'enemy')) return
+		if (state.difficulty === 'calm') {
+			state.prestige = Math.max(0, state.prestige - 8)
+			this.tell('insult')
+			return
+		}
 		const gates = [
 			state.works.tlacopan?.stage && { x: -1500, z: 13 },
 			state.works.tepeyac?.stage && { x: -200, z: -2600 },
@@ -1750,7 +2068,9 @@ export class Game {
 			case 'mood': {
 				return { now: Math.floor(this.mood), of: goal.count }
 			}
-			case 'favour':
+			case 'favour': {
+				return { now: Math.floor(this.favour), of: goal.count }
+			}
 			case 'prestige':
 			case 'captives':
 			default: {
@@ -1805,11 +2125,17 @@ export class Game {
 		}
 		state.chapter++
 		state.extras = []
-		state.day = Math.max(
+		const day = Math.max(
 			state.day,
 			(CHAPTERS[state.chapter]!.year - 1325) * YEAR,
 		)
-		state.since = state.day
+		// Those who wait for an answer do not wait out the years between.
+		for (const waiting of [state.petition, state.wish])
+			if (waiting) waiting.until += day - state.day
+		state.day = day
+		state.since = day
+		if (state.embassy)
+			state.embassy.until = Math.min(state.embassy.until, day + 1)
 		for (const expedition of state.expeditions) {
 			expedition.arrives = Math.min(expedition.arrives, state.day + 1)
 			expedition.returns = Math.min(expedition.returns, state.day + 2)
@@ -1842,7 +2168,8 @@ export class Game {
 			list.push({ id: 'workers', count: Math.round(need - have) })
 		else if (have > need * 1.5 + 30)
 			list.push({ id: 'idle', count: Math.round(have - need) })
-		if (state.favour < 25) list.push({ id: 'favour' })
+		if (this.pantheon.some((god) => state.gods[god] < 20))
+			list.push({ id: 'favour' })
 		if (GOODS.some((good) => state.stocks[good] >= this.capacity))
 			list.push({ id: 'full' })
 		return list
@@ -1853,7 +2180,7 @@ export class Game {
 		const { state } = this
 		state.stocks.cacao *= 0.6
 		for (const food of FOODS) state.stocks[food] *= 0.6
-		state.favour = Math.max(0, state.favour - 25)
+		this.please(this.pantheon, -25)
 		state.prestige = Math.max(0, state.prestige - 20)
 		state.unrest = Math.min(100, state.unrest + 25)
 		state.squads = state.squads.filter((s) => s.side === 'mexica')
@@ -1895,19 +2222,23 @@ export class Game {
 			this.tell('flower', expedition.to)
 			return
 		}
-		state.provinces[expedition.to] = {
-			status: 'held',
-			loyalty: 70,
-			burden: 'light',
-		}
+		this.hold(expedition.to, { loyalty: 70, burden: 'light' })
 		;(state.verdicts ??= []).push(expedition.to)
 		this.tell('won', expedition.to)
-		if (expedition.to === 'tlatelolco') {
-			if (!this.land.claimed.has(COMPOUND.tlatelolco)) {
-				state.blocks.push([COMPOUND.tlatelolco, 'lots'])
-				this.land.claim(COMPOUND.tlatelolco)
-				this.world.addFeature('tlatelolco')
-			}
-		}
+	}
+
+	private befriend(id: Province) {
+		this.hold(id, { loyalty: 100, burden: 'ally' })
+		this.state.prestige += provinceRule(id).prestige / 2
+		this.tell('ally', id)
+	}
+
+	private hold(id: Province, terms: Omit<ProvinceState, 'status'>) {
+		this.state.provinces[id] = { status: 'held', ...terms }
+		if (id !== 'tlatelolco' || this.land.claimed.has(COMPOUND.tlatelolco))
+			return
+		this.state.blocks.push([COMPOUND.tlatelolco, 'lots'])
+		this.land.claim(COMPOUND.tlatelolco)
+		this.world.addFeature('tlatelolco')
 	}
 }

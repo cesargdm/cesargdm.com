@@ -1,5 +1,6 @@
 import type { TravelMode } from '@city/world'
 
+import type { God } from './gods'
 import type { Province } from './provinces'
 
 /**
@@ -13,12 +14,15 @@ export const GOODS = [
 	'salt',
 	'timber',
 	'stone',
+	'lime',
+	'maguey',
 	'obsidian',
 	'cotton',
 	'cloth',
 	'pottery',
 	'feathers',
 	'finery',
+	'copal',
 	'weapons',
 ] as const
 export type Good = (typeof GOODS)[number]
@@ -64,7 +68,7 @@ export const BUILDINGS = {
 		menu: 'homes',
 		w: 22,
 		d: 18,
-		cost: { cacao: 140, timber: 14, stone: 14 },
+		cost: { cacao: 140, timber: 14, stone: 14, lime: 4 },
 		home: { class: 'tolteca', people: 36 },
 		near: { kinds: ['compound'], count: 2, radius: 50, gain: 5 },
 	},
@@ -72,7 +76,7 @@ export const BUILDINGS = {
 		menu: 'homes',
 		w: 30,
 		d: 26,
-		cost: { cacao: 480, timber: 30, stone: 50 },
+		cost: { cacao: 480, timber: 30, stone: 50, lime: 10 },
 		home: { class: 'pipiltin', people: 22 },
 		near: { kinds: ['garden'], count: 1, radius: 60, gain: 6 },
 	},
@@ -124,7 +128,15 @@ export const BUILDINGS = {
 		d: 16,
 		cost: { cacao: 60, timber: 4 },
 		jobs: { class: 'macehualtin', count: 10 },
-		makes: { in: { fish: 2 }, out: { stone: 9 }, site: 'water' },
+		makes: { in: { fish: 2 }, out: { stone: 9, lime: 3 }, site: 'water' },
+	},
+	magueyes: {
+		menu: 'crafts',
+		w: 12,
+		d: 12,
+		cost: { cacao: 40 },
+		jobs: { class: 'macehualtin', count: 5 },
+		makes: { out: { maguey: 8 } },
 	},
 	potter: {
 		menu: 'crafts',
@@ -141,7 +153,7 @@ export const BUILDINGS = {
 		d: 14,
 		cost: { cacao: 90, timber: 8, stone: 4 },
 		jobs: { class: 'macehualtin', count: 7 },
-		makes: { in: { cotton: 4 }, out: { cloth: 7 } },
+		makes: { in: { cotton: 2, maguey: 2 }, out: { cloth: 7 } },
 		near: { kinds: ['tianquiztli'], count: 1, radius: 90, gain: 15 },
 	},
 	armoury: {
@@ -182,7 +194,7 @@ export const BUILDINGS = {
 		menu: 'life',
 		w: 22,
 		d: 22,
-		cost: { cacao: 140, timber: 10, stone: 30 },
+		cost: { cacao: 140, timber: 10, stone: 30, lime: 6 },
 		jobs: { class: 'macehualtin', count: 4 },
 		serves: { need: 'faith', radius: 280 },
 		favour: 1,
@@ -206,7 +218,7 @@ export const BUILDINGS = {
 		menu: 'life',
 		w: 24,
 		d: 20,
-		cost: { cacao: 180, timber: 18, stone: 24 },
+		cost: { cacao: 180, timber: 18, stone: 24, lime: 6 },
 		jobs: { class: 'tolteca', count: 6 },
 		serves: { need: 'leisure', radius: 300 },
 	},
@@ -222,7 +234,7 @@ export const BUILDINGS = {
 		menu: 'life',
 		w: 22,
 		d: 18,
-		cost: { cacao: 200, timber: 16, stone: 26 },
+		cost: { cacao: 200, timber: 16, stone: 26, lime: 6 },
 		jobs: { class: 'pipiltin', count: 4 },
 		serves: { need: 'order', radius: 380 },
 	},
@@ -327,7 +339,7 @@ export const WANTS: Record<
 			order: 1,
 			leisure: 1,
 		},
-		uses: { salt: 0.008, pottery: 0.01 },
+		uses: { salt: 0.008, pottery: 0.01, lime: 0.006, maguey: 0.008 },
 	},
 	tolteca: {
 		needs: {
@@ -341,7 +353,7 @@ export const WANTS: Record<
 			leisure: 1.5,
 			learning: 1.5,
 		},
-		uses: { salt: 0.01, pottery: 0.014, cloth: 0.02 },
+		uses: { salt: 0.01, pottery: 0.014, lime: 0.006, cloth: 0.02 },
 	},
 	pipiltin: {
 		needs: {
@@ -356,7 +368,13 @@ export const WANTS: Record<
 			learning: 2,
 			garden: 2,
 		},
-		uses: { salt: 0.012, pottery: 0.02, cloth: 0.05, finery: 0.03 },
+		uses: {
+			salt: 0.012,
+			pottery: 0.02,
+			lime: 0.006,
+			cloth: 0.05,
+			finery: 0.03,
+		},
 	},
 }
 /** Maize, greens or fish one person eats in a veintena. */
@@ -372,8 +390,13 @@ export const UPKEEP = 0.025
 export const SQUAD_UPKEEP = 5
 /** The larger, the more the court costs each month: people squared over this. */
 export const COURT = 15_000
-/** Share of a household that works. */
-export const LABOUR = 0.55
+/** How heavy the wards' turn at public work is, the coatequitl. */
+export const ROTA = [
+	/** `labour` is the share of a household left for paid work. */
+	{ labour: 0.6, pace: 0.7, mood: 3 },
+	{ labour: 0.55, pace: 1, mood: 0 },
+	{ labour: 0.47, pace: 1.5, mood: -5 },
+] as const
 
 /** Share of the finished temple's size each builder king left. */
 export const TEMPLE_STAGES = [0.24, 0.4, 0.52, 0.66, 0.78, 0.9, 1]
@@ -392,6 +415,8 @@ export type WorkRule = {
 	serves?: { need: Need; radius: number }
 	jobs?: { class: SocialClass; count: number }
 	favour?: number
+	/** Whose favour it brings; every god's when left out. */
+	gods?: readonly God[]
 	learning?: number
 	prestige: number
 	routes?: number
@@ -400,12 +425,13 @@ export type WorkRule = {
 
 export const WORKS = {
 	'templo-mayor': {
-		cost: { cacao: 160, timber: 24, stone: 70 },
+		cost: { cacao: 160, timber: 24, stone: 70, lime: 14 },
 		days: 60,
 		chapter: 0,
 		stages: 7,
 		serves: { need: 'faith', radius: 420 },
 		favour: 3,
+		gods: ['tlaloc', 'huitzilopochtli'],
 		prestige: 12,
 	},
 	tlacopan: {
@@ -423,7 +449,7 @@ export const WORKS = {
 		prestige: 15,
 	},
 	calmecac: {
-		cost: { cacao: 320, timber: 40, stone: 70 },
+		cost: { cacao: 320, timber: 40, stone: 70, lime: 14 },
 		days: 80,
 		chapter: 1,
 		serves: { need: 'learning', radius: 420 },
@@ -432,15 +458,16 @@ export const WORKS = {
 		prestige: 10,
 	},
 	ehecatl: {
-		cost: { cacao: 280, timber: 20, stone: 80 },
+		cost: { cacao: 280, timber: 20, stone: 80, lime: 16 },
 		days: 70,
 		chapter: 1,
 		serves: { need: 'faith', radius: 320 },
 		favour: 2,
+		gods: ['quetzalcoatl'],
 		prestige: 8,
 	},
 	ballcourt: {
-		cost: { cacao: 300, timber: 10, stone: 90 },
+		cost: { cacao: 300, timber: 10, stone: 90, lime: 18 },
 		days: 70,
 		chapter: 1,
 		serves: { need: 'leisure', radius: 460 },
@@ -454,7 +481,7 @@ export const WORKS = {
 		prestige: 20,
 	},
 	eagles: {
-		cost: { cacao: 700, timber: 60, stone: 130, finery: 10 },
+		cost: { cacao: 700, timber: 60, stone: 130, lime: 26, finery: 10 },
 		days: 90,
 		chapter: 2,
 		jobs: { class: 'pipiltin', count: 6 },
@@ -462,11 +489,12 @@ export const WORKS = {
 		prestige: 15,
 	},
 	tezcatlipoca: {
-		cost: { cacao: 900, timber: 40, stone: 220 },
+		cost: { cacao: 900, timber: 40, stone: 220, lime: 44 },
 		days: 120,
 		chapter: 2,
 		serves: { need: 'faith', radius: 380 },
 		favour: 3,
+		gods: ['tezcatlipoca'],
 		prestige: 15,
 	},
 	dike: {
@@ -478,7 +506,7 @@ export const WORKS = {
 		prestige: 30,
 	},
 	aqueduct: {
-		cost: { cacao: 1000, timber: 120, stone: 320 },
+		cost: { cacao: 1000, timber: 120, stone: 320, lime: 64 },
 		days: 180,
 		chapter: 3,
 		tech: 'hydraulics',
@@ -486,29 +514,31 @@ export const WORKS = {
 		prestige: 30,
 	},
 	cuauhxicalco: {
-		cost: { cacao: 400, stone: 90 },
+		cost: { cacao: 400, stone: 90, lime: 18 },
 		days: 60,
 		chapter: 3,
 		favour: 2,
+		gods: ['huitzilopochtli'],
 		prestige: 8,
 	},
 	tzompantli: {
-		cost: { cacao: 300, timber: 70, stone: 40 },
+		cost: { cacao: 300, timber: 70, stone: 40, lime: 8 },
 		days: 60,
 		chapter: 3,
 		serves: { need: 'order', radius: 420 },
 		prestige: 8,
 	},
 	'sun-temple': {
-		cost: { cacao: 900, timber: 40, stone: 220 },
+		cost: { cacao: 900, timber: 40, stone: 220, lime: 44 },
 		days: 120,
 		chapter: 3,
 		favour: 3,
+		gods: ['huitzilopochtli'],
 		trains: 1,
 		prestige: 15,
 	},
 	'red-temple-north': {
-		cost: { cacao: 350, stone: 70 },
+		cost: { cacao: 350, stone: 70, lime: 14 },
 		days: 50,
 		chapter: 3,
 		serves: { need: 'faith', radius: 260 },
@@ -516,7 +546,7 @@ export const WORKS = {
 		prestige: 6,
 	},
 	'red-temple-south': {
-		cost: { cacao: 350, stone: 70 },
+		cost: { cacao: 350, stone: 70, lime: 14 },
 		days: 50,
 		chapter: 3,
 		serves: { need: 'faith', radius: 260 },
@@ -524,7 +554,7 @@ export const WORKS = {
 		prestige: 6,
 	},
 	axayacatl: {
-		cost: { cacao: 2200, timber: 200, stone: 420, finery: 30 },
+		cost: { cacao: 2200, timber: 200, stone: 420, lime: 84, finery: 30 },
 		days: 200,
 		chapter: 4,
 		serves: { need: 'order', radius: 700 },
@@ -532,7 +562,7 @@ export const WORKS = {
 		prestige: 25,
 	},
 	market: {
-		cost: { cacao: 1500, timber: 120, stone: 200 },
+		cost: { cacao: 1500, timber: 120, stone: 200, lime: 40 },
 		days: 140,
 		chapter: 4,
 		serves: { need: 'market', radius: 900 },
@@ -541,15 +571,16 @@ export const WORKS = {
 		prestige: 25,
 	},
 	'tlatelolco-temple': {
-		cost: { cacao: 1800, timber: 120, stone: 480 },
+		cost: { cacao: 1800, timber: 120, stone: 480, lime: 96 },
 		days: 200,
 		chapter: 4,
 		serves: { need: 'faith', radius: 600 },
 		favour: 4,
+		gods: ['tlaloc', 'huitzilopochtli'],
 		prestige: 25,
 	},
 	acachinanco: {
-		cost: { cacao: 700, timber: 60, stone: 180 },
+		cost: { cacao: 700, timber: 60, stone: 180, lime: 36 },
 		days: 100,
 		chapter: 4,
 		needs: ['iztapalapa'],
@@ -557,7 +588,7 @@ export const WORKS = {
 		prestige: 12,
 	},
 	moctezuma: {
-		cost: { cacao: 3600, timber: 300, stone: 700, finery: 80 },
+		cost: { cacao: 3600, timber: 300, stone: 700, lime: 140, finery: 80 },
 		days: 260,
 		chapter: 5,
 		serves: { need: 'order', radius: 900 },
@@ -566,7 +597,7 @@ export const WORKS = {
 		prestige: 50,
 	},
 	totocalli: {
-		cost: { cacao: 2200, timber: 200, stone: 260, feathers: 60 },
+		cost: { cacao: 2200, timber: 200, stone: 260, lime: 52, feathers: 60 },
 		days: 180,
 		chapter: 5,
 		serves: { need: 'garden', radius: 900 },
@@ -574,15 +605,16 @@ export const WORKS = {
 		prestige: 35,
 	},
 	tozpalatl: {
-		cost: { cacao: 220, stone: 50 },
+		cost: { cacao: 220, stone: 50, lime: 10 },
 		days: 40,
 		chapter: 1,
 		serves: { need: 'water', radius: 360 },
 		favour: 1,
+		gods: ['tlaloc'],
 		prestige: 6,
 	},
 	teotlalpan: {
-		cost: { cacao: 380, timber: 20, stone: 60 },
+		cost: { cacao: 380, timber: 20, stone: 60, lime: 12 },
 		days: 50,
 		chapter: 3,
 		serves: { need: 'garden', radius: 420 },
@@ -590,7 +622,7 @@ export const WORKS = {
 		prestige: 8,
 	},
 	tlacochcalco: {
-		cost: { cacao: 700, timber: 90, stone: 120 },
+		cost: { cacao: 700, timber: 90, stone: 120, lime: 24 },
 		days: 80,
 		chapter: 3,
 		serves: { need: 'order', radius: 360 },
@@ -598,21 +630,22 @@ export const WORKS = {
 		prestige: 10,
 	},
 	yopico: {
-		cost: { cacao: 800, timber: 40, stone: 200 },
+		cost: { cacao: 800, timber: 40, stone: 200, lime: 40 },
 		days: 100,
 		chapter: 4,
 		favour: 3,
+		gods: ['xipe'],
 		prestige: 12,
 	},
 	coacalco: {
-		cost: { cacao: 1200, timber: 60, stone: 200, finery: 20 },
+		cost: { cacao: 1200, timber: 60, stone: 200, lime: 40, finery: 20 },
 		days: 110,
 		chapter: 4,
 		favour: 2,
 		prestige: 20,
 	},
 	'serpent-temple': {
-		cost: { cacao: 700, timber: 30, stone: 160 },
+		cost: { cacao: 700, timber: 30, stone: 160, lime: 32 },
 		days: 80,
 		chapter: 4,
 		serves: { need: 'faith', radius: 360 },
@@ -791,12 +824,15 @@ export const PRICES: Record<Good, { buy: number; sell: number }> = {
 	salt: { buy: 20, sell: 11 },
 	timber: { buy: 22, sell: 8 },
 	stone: { buy: 22, sell: 8 },
+	lime: { buy: 18, sell: 8 },
+	maguey: { buy: 12, sell: 5 },
 	obsidian: { buy: 26, sell: 12 },
 	cotton: { buy: 24, sell: 12 },
 	pottery: { buy: 30, sell: 15 },
 	cloth: { buy: 56, sell: 34 },
 	weapons: { buy: 80, sell: 40 },
 	feathers: { buy: 90, sell: 45 },
+	copal: { buy: 60, sell: 30 },
 	finery: { buy: 190, sell: 120 },
 }
 /** Moved by one trade route in a veintena. */
@@ -882,28 +918,27 @@ export const CHAPTERS: {
 	{
 		year: 1428,
 		goals: [
-			{ type: 'province', id: 'azcapotzalco' },
-			{ type: 'province', id: 'coyoacan' },
+			{ type: 'provinces', count: 3 },
 			{ type: 'people', count: 1100 },
 			{ type: 'work', id: 'templo-mayor', stage: 3 },
 		],
 		extra: [
-			{ type: 'province', id: 'xochimilco' },
+			{ type: 'province', id: 'azcapotzalco' },
 			{ type: 'work', id: 'iztapalapa' },
-			{ type: 'captives', count: 30 },
+			{ type: 'work', id: 'calmecac' },
 		],
 		reward: 500,
 	},
 	{
-		year: 1446,
+		year: 1449,
 		goals: [
 			{ type: 'work', id: 'dike' },
 			{ type: 'work', id: 'aqueduct' },
-			{ type: 'province', id: 'chalco' },
 			{ type: 'people', count: 1700 },
+			{ type: 'favour', count: 55 },
 		],
 		extra: [
-			{ type: 'provinces', count: 7 },
+			{ type: 'provinces', count: 6 },
 			{ type: 'work', id: 'templo-mayor', stage: 4 },
 			{ type: 'stock', good: 'maize', count: 1200 },
 		],
@@ -914,13 +949,13 @@ export const CHAPTERS: {
 		goals: [
 			{ type: 'province', id: 'tlatelolco' },
 			{ type: 'work', id: 'market' },
-			{ type: 'provinces', count: 11 },
 			{ type: 'people', count: 2400 },
+			{ type: 'class', class: 'pipiltin', count: 150 },
 		],
 		extra: [
 			{ type: 'work', id: 'axayacatl' },
 			{ type: 'work', id: 'tlatelolco-temple' },
-			{ type: 'class', class: 'pipiltin', count: 200 },
+			{ type: 'provinces', count: 9 },
 		],
 		reward: 1200,
 	},
@@ -934,9 +969,9 @@ export const CHAPTERS: {
 			{ type: 'mood', count: 60 },
 		],
 		extra: [
-			{ type: 'provinces', count: 17 },
+			{ type: 'provinces', count: 14 },
 			{ type: 'prestige', count: 700 },
-			{ type: 'province', id: 'xoconochco' },
+			{ type: 'favour', count: 70 },
 		],
 		reward: 2000,
 	},

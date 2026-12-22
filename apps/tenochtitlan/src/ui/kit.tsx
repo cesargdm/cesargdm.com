@@ -331,6 +331,12 @@ export const Cost = ({
 	/>
 )
 
+export const Heading = ({ children }: { children: string }) => (
+	<Say as="strong" color={COLOR.gold} style={s.heading}>
+		{children}
+	</Say>
+)
+
 /** The numbers behind one kind of building. */
 export function Facts({
 	kind,
@@ -373,6 +379,7 @@ export function Facts({
 }
 
 export const s = StyleSheet.create({
+	heading: { marginTop: 8 },
 	title: { color: COLOR.paper, fontSize: 19, fontWeight: '700' },
 	strong: { color: COLOR.paper, fontSize: 14, fontWeight: '600' },
 	body: { color: COLOR.paper, fontSize: 14, lineHeight: 19 },

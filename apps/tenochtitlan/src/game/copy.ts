@@ -1,6 +1,7 @@
 import type { Locale } from '@city/locale'
 
 import type { Condition, Petition, Seat, Terms } from './council'
+import type { Feast, God } from './gods'
 import type { Use } from './land'
 import type {
 	Clan,
@@ -12,7 +13,7 @@ import type {
 	Unit,
 	UnitRule,
 } from './rules'
-import type { Alert, LedgerRow, News, Reason, Refusal } from './sim'
+import type { Ailment, Alert, LedgerRow, News, Reason, Refusal } from './sim'
 
 export type Menu =
 	| 'homes'
@@ -82,6 +83,10 @@ type GameCopy = {
 	chapters: { title: string; story: string }[]
 	steps: Record<Step, string>
 	taxes: [string, string, string]
+	rota: [string, string, string]
+	gods: Record<God, { name: string; about: string }>
+	feasts: Record<Feast, string>
+	ailments: Record<Ailment, { name: string; cure: string }>
 	/** Words round the numbers, `{n}` and `{x}` filled in. */
 	ui: Record<
 		| 'pause'
@@ -166,9 +171,19 @@ type GameCopy = {
 		| 'income'
 		| 'upkeep'
 		| 'tax'
-		| 'rites'
-		| 'festival'
-		| 'festivalOn'
+		| 'rota'
+		| 'gods'
+		| 'feasts'
+		| 'keep'
+		| 'wish'
+		| 'grant'
+		| 'dedicated'
+		| 'brackish'
+		| 'quachtli'
+		| 'embassy'
+		| 'envoysOut'
+		| 'needsPrestige'
+		| 'joins'
 		| 'offer'
 		| 'jobs'
 		| 'hands'
@@ -282,17 +297,20 @@ export const GAME_COPY: Record<Locale, GameCopy> = {
 		stocks: {
 			cacao: 'Cacao',
 			maize: 'Maize',
-			greens: 'Greens and chile',
+			greens: 'Beans, amaranth and chile',
 			fish: 'Fish and fowl',
 			salt: 'Salt',
 			timber: 'Timber',
 			stone: 'Stone',
+			lime: 'Lime',
+			maguey: 'Maguey',
 			obsidian: 'Obsidian',
 			cotton: 'Cotton',
 			cloth: 'Cloth',
 			pottery: 'Pottery',
 			feathers: 'Feathers',
 			finery: 'Featherwork',
+			copal: 'Copal',
 			weapons: 'Weapons',
 		},
 		classes: {
@@ -340,6 +358,7 @@ export const GAME_COPY: Record<Locale, GameCopy> = {
 			people: 'Not enough people',
 			done: 'Done',
 			wait: 'Already under way',
+			prestige: 'Needs more prestige',
 		},
 		uses: {
 			lots: { name: 'House lots', about: 'The most room to build' },
@@ -355,7 +374,7 @@ export const GAME_COPY: Record<Locale, GameCopy> = {
 			kilns: { name: 'Better kilns', about: 'Potters make 40% more' },
 			calendar: { name: 'Count of days', about: 'Temples win 25% more favour' },
 			slings: { name: 'Spear and shield', about: 'Opens spearmen' },
-			stewards: { name: 'Stewards', about: 'Tax brings 20% more' },
+			stewards: { name: 'Stewards', about: 'Ward tribute brings 20% more' },
 			porters: { name: 'Porters’ relays', about: 'Routes carry 50% more' },
 			hydraulics: { name: 'Water works', about: 'Opens the dike and aqueduct' },
 			armour: {
@@ -396,7 +415,7 @@ export const GAME_COPY: Record<Locale, GameCopy> = {
 			tech: 'Learned: {x}',
 			fire: 'Fire: {x}',
 			burnt: 'Burnt down: {x}',
-			sick: 'Sickness spreads among the houses',
+			sick: 'Sickness among the houses: {x}',
 			riot: 'A crowd riots and sets a house alight',
 			raid: 'Enemies approach the city',
 			repelled: 'The attack is beaten off',
@@ -404,14 +423,27 @@ export const GAME_COPY: Record<Locale, GameCopy> = {
 			won: '{x} submits and will send tribute',
 			lost: 'The army was beaten at {x}',
 			rebel: '{x} refuses to pay tribute',
-			flood: 'The lake floods the city',
+			flood: 'The lake rises over the city',
+			frost: 'Snow and frost kill the maize. Hunger will follow',
+			drought: 'The rains stop and the fields dry up',
+			locusts: 'Locusts cover the fields',
+			rats: 'Rats eat the seed and the stores',
+			quake: 'The earth shakes and houses fall',
+			eclipse: 'The sun is eaten. People cry out in fear',
+			newfire: 'The New Fire is lit on Huixachtecatl. The years are bound',
 			dike: 'The dike holds back the flood',
-			famine: 'Frost and drought: the harvests fail',
-			rains: 'The rains return',
+			rains: 'The fields bear again',
 			due: 'Azcapotzalco will ask for maize and fish within three months',
 			paid: 'Tribute paid to Azcapotzalco',
 			unpaid: 'Tribute unpaid: Azcapotzalco sends warriors',
-			festival: 'A festival begins',
+			feast: '{x} is kept',
+			missed: '{x} passes without a feast: goods are missing',
+			wish: '{x} asks for a gift',
+			granted: '{x} is content with the gift',
+			spurned: '{x} was left waiting and is angry',
+			embassy: 'Envoys set out for {x}',
+			ally: '{x} joins the city as an ally',
+			insult: 'Enemies mock the city from the shore. Its prestige falls',
 			fallen: 'A squad has fallen: {x}',
 			flower: 'Captives come home from the flower war with {x}',
 			petition: 'A petition: {x}',
@@ -486,6 +518,12 @@ export const GAME_COPY: Record<Locale, GameCopy> = {
 					'The nobles would ask Tezozomoc for his daughter Ayauhcihuatl. A grandson in Tenochtitlan might soften the old man’s tribute.',
 				choices: ['Send the matchmakers', 'Keep your pride'],
 			},
+			alliance: {
+				title: 'Three cities',
+				story:
+					'Nezahualcoyotl of Texcoco has lost his father and his throne to the Tepanecs, and Tlacopan is tired of them. Together you could end the rule of Azcapotzalco.',
+				choices: ['Bind the three cities together', 'Stand alone'],
+			},
 			lands: {
 				title: 'The fields of Azcapotzalco',
 				story:
@@ -508,7 +546,7 @@ export const GAME_COPY: Record<Locale, GameCopy> = {
 				title: 'Merchants killed on the road',
 				story:
 					'Pochteca carrying your goods were robbed and killed in a far town. Their guild asks what their lives are worth.',
-				choices: ['Send warriors to avenge them', 'Make good their loss'],
+				choices: ['Arm the guild and avenge them', 'Make good their loss'],
 			},
 			'chalco-stone': {
 				title: 'Chalco keeps its stone',
@@ -526,13 +564,28 @@ export const GAME_COPY: Record<Locale, GameCopy> = {
 				title: 'The year One Rabbit',
 				story:
 					'The harvests have failed again. Families are selling their children on the coast, where there is still maize.',
-				choices: ['Open the granaries', 'Let them go to the coast'],
+				choices: ['Buy maize to keep them here', 'Let them go to the coast'],
+			},
+			granaries: {
+				title: 'The royal granaries',
+				story:
+					'It is the fourth year of hunger. The king could open the petlacalco, and send canoes of tamales and atole through the canals each day.',
+				choices: ['Open the granaries', 'Keep the maize for the city’s needs'],
 			},
 			harvest: {
 				title: 'The provinces are hungry',
 				story:
 					'Frost took the harvest of the subject towns. They ask to be fed this year by the city they feed.',
 				choices: ['Send them maize', 'Tribute is tribute'],
+			},
+			counterfeit: {
+				title: 'False cacao',
+				story:
+					'Someone fills empty cacao skins with wax and amaranth dough, and whitens poor beans in ash. The market judges want helpers to open every sack.',
+				choices: [
+					'Pay for the inspection',
+					'Let buyers look out for themselves',
+				],
 			},
 			measures: {
 				title: 'False measures',
@@ -602,7 +655,7 @@ export const GAME_COPY: Record<Locale, GameCopy> = {
 			},
 			priest: {
 				name: 'Quetzalcoatl Totec tlamacazqui, high priest',
-				about: 'Temples win 12% more favour and festivals cost 20% less',
+				about: 'Temples win 12% more favour and feasts cost 20% less',
 			},
 		},
 		conditions: {
@@ -649,8 +702,9 @@ export const GAME_COPY: Record<Locale, GameCopy> = {
 			},
 		},
 		reasons: {
-			tax: 'Tax',
-			festival: 'Festival',
+			tax: 'Ward tribute',
+			rota: 'Labour turns',
+			festival: 'A recent feast',
 			prestige: 'Prestige',
 			near: 'Good neighbours',
 			charm: 'Beauty nearby',
@@ -678,12 +732,12 @@ export const GAME_COPY: Record<Locale, GameCopy> = {
 			{
 				title: 'The Triple Alliance',
 				story:
-					'1428. Chimalpopoca is dead and the Tepanecs close in. Itzcoatl calls the wards to arms: take Azcapotzalco.',
+					'1428. Chimalpopoca is dead and the Tepanecs close in. Itzcoatl looks for friends round the lake. Win three towns by gifts or by arms, and begin the Templo Mayor.',
 			},
 			{
 				title: 'Water and hunger',
 				story:
-					'1446. Motecuhzoma Ilhuicamina rules. Rains swell the lake and frost is coming. Build the dike and the aqueduct, and fill the granaries.',
+					'1449. Motecuhzoma Ilhuicamina rules. The lake is rising, and frost and four years of hunger are close behind. Build the dike and the aqueduct, and fill the granaries.',
 			},
 			{
 				title: 'The twin city',
@@ -706,7 +760,57 @@ export const GAME_COPY: Record<Locale, GameCopy> = {
 			land: 'Reclaim another block from the lake.',
 			temple: 'Begin the Templo Mayor.',
 		},
-		taxes: ['No tax', 'Fair tax', 'Double tax'],
+		taxes: ['None', 'Fair', 'Double'],
+		rota: ['Few turns', 'Usual turns', 'Many turns'],
+		gods: {
+			tlaloc: {
+				name: 'Tlaloc',
+				about: 'Rain: farms and fishers yield 15% more',
+			},
+			huitzilopochtli: {
+				name: 'Huitzilopochtli',
+				about: 'The city’s own god: squads fight 15% harder',
+			},
+			quetzalcoatl: {
+				name: 'Quetzalcoatl',
+				about: 'Priests and learning: knowledge comes 15% faster',
+			},
+			tezcatlipoca: {
+				name: 'Tezcatlipoca',
+				about: 'He sees all: less unrest and fewer fires',
+			},
+			xipe: {
+				name: 'Xipe Totec',
+				about: 'Goldsmiths and new skin: workshops make 15% more',
+			},
+			yacatecuhtli: {
+				name: 'Yacatecuhtli',
+				about: 'Lord of merchants: trade pays 15% better',
+			},
+		},
+		feasts: {
+			atlcahualo: 'Atlcahualo, the waters are left',
+			tlacaxipehualiztli: 'Tlacaxipehualiztli, the flaying of men',
+			toxcatl: 'Toxcatl, dryness',
+			etzalcualiztli: 'Etzalcualiztli, maize and beans are eaten',
+			hueytecuilhuitl: 'Huey Tecuilhuitl, the poor are fed',
+			tlaxochimaco: 'Tlaxochimaco, flowers are given',
+			panquetzaliztli: 'Panquetzaliztli, banners are raised',
+		},
+		ailments: {
+			flux: {
+				name: 'Bloody flux',
+				cure: 'Bad water brings it. Healers give tzipipatli root.',
+			},
+			cough: {
+				name: 'Chest cough',
+				cure: 'Healers give tlacopopotl root and iztauhyatl. A steam bath helps.',
+			},
+			sores: {
+				name: 'Sores and itch',
+				cure: 'Sent by Xipe Totec, they say. The sick vow to wear his skin at his feast.',
+			},
+		},
 		ui: {
 			pause: 'Pause',
 			speed: 'Speed',
@@ -788,12 +892,22 @@ export const GAME_COPY: Record<Locale, GameCopy> = {
 			enemy: 'Enemy',
 			men: '{n} men',
 			summary: 'Goods',
-			income: 'Taxes',
+			income: 'Ward tribute',
 			upkeep: 'Upkeep',
-			tax: 'Tax',
-			rites: 'Rites',
-			festival: 'Hold a festival',
-			festivalOn: 'Festival under way',
+			tax: 'Tribute of the wards',
+			rota: 'Labour turns (coatequitl)',
+			gods: 'Gods and feasts',
+			feasts: 'Feasts of the year',
+			keep: 'Keep',
+			wish: 'Asks for a gift · {n} days left',
+			grant: 'Give',
+			dedicated: 'Temple of',
+			brackish: 'Salt water from the lake: 20% less until the dike stands',
+			quachtli: '{n} quachtli of cloth money, at 100 beans',
+			embassy: 'Send envoys · {n} days',
+			envoysOut: 'Envoys on the road · {n} days',
+			needsPrestige: 'Listens from {n} prestige',
+			joins: '{x} becomes an ally',
 			offer: 'Offer the captives',
 			jobs: 'Jobs',
 			hands: 'Hands',
@@ -858,17 +972,20 @@ export const GAME_COPY: Record<Locale, GameCopy> = {
 		stocks: {
 			cacao: 'Cacao',
 			maize: 'Maíz',
-			greens: 'Verduras y chile',
+			greens: 'Frijol, amaranto y chile',
 			fish: 'Pescado y aves',
 			salt: 'Sal',
 			timber: 'Madera',
 			stone: 'Piedra',
+			lime: 'Cal',
+			maguey: 'Maguey',
 			obsidian: 'Obsidiana',
 			cotton: 'Algodón',
 			cloth: 'Mantas',
 			pottery: 'Loza',
 			feathers: 'Plumas',
 			finery: 'Arte plumario',
+			copal: 'Copal',
 			weapons: 'Armas',
 		},
 		classes: {
@@ -919,6 +1036,7 @@ export const GAME_COPY: Record<Locale, GameCopy> = {
 			people: 'Falta gente',
 			done: 'Hecho',
 			wait: 'Ya está en marcha',
+			prestige: 'Falta prestigio',
 		},
 		uses: {
 			lots: { name: 'Solares', about: 'El mayor espacio para construir' },
@@ -944,7 +1062,10 @@ export const GAME_COPY: Record<Locale, GameCopy> = {
 				about: 'Los templos ganan 25% más favor',
 			},
 			slings: { name: 'Lanza y escudo', about: 'Abre los lanceros' },
-			stewards: { name: 'Calpixques', about: 'El tributo interno da 20% más' },
+			stewards: {
+				name: 'Calpixques',
+				about: 'El tributo de los barrios da 20% más',
+			},
 			porters: {
 				name: 'Relevos de tamemes',
 				about: 'Las rutas llevan 50% más',
@@ -1006,7 +1127,7 @@ export const GAME_COPY: Record<Locale, GameCopy> = {
 			tech: 'Aprendido: {x}',
 			fire: 'Incendio: {x}',
 			burnt: 'Se quemó: {x}',
-			sick: 'La enfermedad corre entre las casas',
+			sick: 'Enfermedad entre las casas: {x}',
 			riot: 'Una multitud se amotina e incendia una casa',
 			raid: 'Se acercan enemigos',
 			repelled: 'El ataque fue rechazado',
@@ -1014,14 +1135,28 @@ export const GAME_COPY: Record<Locale, GameCopy> = {
 			won: '{x} se somete y enviará tributo',
 			lost: 'El ejército fue vencido en {x}',
 			rebel: '{x} se niega a pagar tributo',
-			flood: 'El lago inunda la ciudad',
+			flood: 'El lago sube sobre la ciudad',
+			frost: 'La nieve y la helada matan el maíz. Vendrá el hambre',
+			drought: 'Cesan las lluvias y se secan los campos',
+			locusts: 'La langosta cubre los campos',
+			rats: 'Las ratas se comen la siembra y los almacenes',
+			quake: 'Tiembla la tierra y caen casas',
+			eclipse: 'Se comen al sol. La gente grita de miedo',
+			newfire:
+				'Se enciende el Fuego Nuevo en el Huixachtécatl. Se atan los años',
 			dike: 'El albarradón detiene la inundación',
-			famine: 'Heladas y sequía: se pierden las cosechas',
-			rains: 'Vuelven las lluvias',
+			rains: 'Los campos vuelven a dar',
 			due: 'Azcapotzalco pedirá maíz y pescado en menos de tres meses',
 			paid: 'Tributo pagado a Azcapotzalco',
 			unpaid: 'Tributo sin pagar: Azcapotzalco manda guerreros',
-			festival: 'Empieza una fiesta',
+			feast: 'Se celebra {x}',
+			missed: 'Pasa {x} sin fiesta: faltan bienes',
+			wish: '{x} pide una ofrenda',
+			granted: '{x} acepta la ofrenda',
+			spurned: '{x} se quedó esperando y se enoja',
+			embassy: 'Salen embajadores a {x}',
+			ally: '{x} se une a la ciudad como aliado',
+			insult: 'Los enemigos se burlan desde la orilla. Baja el prestigio',
 			fallen: 'Cayó un escuadrón: {x}',
 			flower: 'Llegan cautivos de la guerra florida con {x}',
 			petition: 'Una petición: {x}',
@@ -1096,6 +1231,12 @@ export const GAME_COPY: Record<Locale, GameCopy> = {
 					'Los nobles quieren pedir a Tezozómoc a su hija Ayauhcíhuatl. Un nieto en Tenochtitlan ablandaría el tributo del viejo.',
 				choices: ['Enviar a los casamenteros', 'Guardar el orgullo'],
 			},
+			alliance: {
+				title: 'Tres ciudades',
+				story:
+					'Nezahualcóyotl de Texcoco perdió a su padre y su trono por los tepanecas, y Tlacopan está harta de ellos. Juntos podrían acabar con el dominio de Azcapotzalco.',
+				choices: ['Unir a las tres ciudades', 'Seguir solos'],
+			},
 			lands: {
 				title: 'Las tierras de Azcapotzalco',
 				story:
@@ -1118,7 +1259,7 @@ export const GAME_COPY: Record<Locale, GameCopy> = {
 				title: 'Mercaderes muertos en el camino',
 				story:
 					'Unos pochtecas que llevaban sus bienes fueron robados y muertos en un pueblo lejano. Su gremio pregunta cuánto valen sus vidas.',
-				choices: ['Enviar guerreros a vengarlos', 'Reponer lo perdido'],
+				choices: ['Armar al gremio y vengarlos', 'Reponer lo perdido'],
 			},
 			'chalco-stone': {
 				title: 'Chalco guarda su piedra',
@@ -1136,13 +1277,28 @@ export const GAME_COPY: Record<Locale, GameCopy> = {
 				title: 'El año Uno Conejo',
 				story:
 					'Las cosechas fallaron otra vez. Hay familias que venden a sus hijos en la costa, donde todavía hay maíz.',
-				choices: ['Abrir las trojes', 'Dejar que se vayan a la costa'],
+				choices: [
+					'Comprar maíz para que se queden',
+					'Dejar que se vayan a la costa',
+				],
+			},
+			granaries: {
+				title: 'Los graneros reales',
+				story:
+					'Es el cuarto año de hambre. El rey podría abrir el petlacalco y mandar cada día canoas de tamales y atole por los canales.',
+				choices: ['Abrir los graneros', 'Guardar el maíz para la ciudad'],
 			},
 			harvest: {
 				title: 'Hambre en las provincias',
 				story:
 					'La helada se llevó la cosecha de los pueblos sujetos. Piden que este año los alimente la ciudad que ellos alimentan.',
 				choices: ['Enviarles maíz', 'El tributo es el tributo'],
+			},
+			counterfeit: {
+				title: 'Cacao falso',
+				story:
+					'Alguien rellena cáscaras de cacao con cera y masa de amaranto, y blanquea granos malos en ceniza. Los jueces del mercado piden ayudantes para abrir cada costal.',
+				choices: ['Pagar la revisión', 'Que cada comprador se cuide'],
 			},
 			measures: {
 				title: 'Medidas falsas',
@@ -1263,8 +1419,9 @@ export const GAME_COPY: Record<Locale, GameCopy> = {
 			},
 		},
 		reasons: {
-			tax: 'Impuesto',
-			festival: 'Fiesta',
+			tax: 'Tributo de los barrios',
+			rota: 'Turnos de trabajo',
+			festival: 'Una fiesta reciente',
 			prestige: 'Prestigio',
 			near: 'Buenos vecinos',
 			charm: 'Belleza cercana',
@@ -1292,12 +1449,12 @@ export const GAME_COPY: Record<Locale, GameCopy> = {
 			{
 				title: 'La Triple Alianza',
 				story:
-					'1428. Chimalpopoca ha muerto y los tepanecas cierran el cerco. Itzcóatl llama a los barrios a las armas: toma Azcapotzalco.',
+					'1428. Chimalpopoca ha muerto y los tepanecas cierran el cerco. Itzcóatl busca amigos alrededor del lago. Gana tres pueblos con regalos o con armas, y empieza el Templo Mayor.',
 			},
 			{
 				title: 'Agua y hambre',
 				story:
-					'1446. Gobierna Motecuhzoma Ilhuicamina. Las lluvias hinchan el lago y vienen heladas. Haz el albarradón y el acueducto, y llena los graneros.',
+					'1449. Gobierna Motecuhzoma Ilhuicamina. El lago sube, y detrás vienen las heladas y cuatro años de hambre. Haz el albarradón y el acueducto, y llena los graneros.',
 			},
 			{
 				title: 'La ciudad gemela',
@@ -1321,7 +1478,57 @@ export const GAME_COPY: Record<Locale, GameCopy> = {
 			land: 'Gana otra manzana al lago.',
 			temple: 'Empieza el Templo Mayor.',
 		},
-		taxes: ['Sin tributo', 'Tributo justo', 'Tributo doble'],
+		taxes: ['Ninguno', 'Justo', 'Doble'],
+		rota: ['Pocos turnos', 'Turnos usuales', 'Muchos turnos'],
+		gods: {
+			tlaloc: {
+				name: 'Tláloc',
+				about: 'La lluvia: chinampas y pesca dan 15% más',
+			},
+			huitzilopochtli: {
+				name: 'Huitzilopochtli',
+				about: 'El dios de la ciudad: los escuadrones pelean 15% mejor',
+			},
+			quetzalcoatl: {
+				name: 'Quetzalcóatl',
+				about: 'Sacerdotes y saberes: se aprende 15% más rápido',
+			},
+			tezcatlipoca: {
+				name: 'Tezcatlipoca',
+				about: 'Todo lo ve: menos descontento y menos incendios',
+			},
+			xipe: {
+				name: 'Xipe Tótec',
+				about: 'Orfebres y piel nueva: los talleres hacen 15% más',
+			},
+			yacatecuhtli: {
+				name: 'Yacatecuhtli',
+				about: 'Señor de los mercaderes: el comercio paga 15% mejor',
+			},
+		},
+		feasts: {
+			atlcahualo: 'Atlcahualo, se dejan las aguas',
+			tlacaxipehualiztli: 'Tlacaxipehualiztli, desollamiento de hombres',
+			toxcatl: 'Tóxcatl, sequedad',
+			etzalcualiztli: 'Etzalcualiztli, se come maíz con frijol',
+			hueytecuilhuitl: 'Huey Tecuílhuitl, se da de comer a los pobres',
+			tlaxochimaco: 'Tlaxochimaco, se dan flores',
+			panquetzaliztli: 'Panquetzaliztli, se alzan banderas',
+		},
+		ailments: {
+			flux: {
+				name: 'Cámaras de sangre',
+				cure: 'La trae el agua mala. Los curanderos dan raíz de tzipipatli.',
+			},
+			cough: {
+				name: 'Tos del pecho',
+				cure: 'Los curanderos dan raíz de tlacopopotl e iztauhyatl. El temazcal ayuda.',
+			},
+			sores: {
+				name: 'Llagas y sarna',
+				cure: 'Dicen que las manda Xipe Tótec. El enfermo promete vestir su piel en la fiesta.',
+			},
+		},
 		ui: {
 			pause: 'Pausa',
 			speed: 'Velocidad',
@@ -1404,12 +1611,22 @@ export const GAME_COPY: Record<Locale, GameCopy> = {
 			enemy: 'Enemigo',
 			men: '{n} hombres',
 			summary: 'Bienes',
-			income: 'Tributo interno',
+			income: 'Tributo de los barrios',
 			upkeep: 'Mantenimiento',
-			tax: 'Tributo interno',
-			rites: 'Ritos',
-			festival: 'Hacer una fiesta',
-			festivalOn: 'Fiesta en curso',
+			tax: 'Tributo de los barrios',
+			rota: 'Turnos de trabajo (coatéquitl)',
+			gods: 'Dioses y fiestas',
+			feasts: 'Fiestas del año',
+			keep: 'Celebrar',
+			wish: 'Pide una ofrenda · quedan {n} días',
+			grant: 'Dar',
+			dedicated: 'Templo de',
+			brackish: 'Agua salada del lago: 20% menos hasta que haya albarradón',
+			quachtli: '{n} quachtli, mantas de moneda de 100 cacaos',
+			embassy: 'Enviar embajadores · {n} días',
+			envoysOut: 'Embajadores en camino · {n} días',
+			needsPrestige: 'Escucha desde {n} de prestigio',
+			joins: '{x} se vuelve aliado',
 			offer: 'Ofrendar a los cautivos',
 			jobs: 'Puestos',
 			hands: 'Manos',

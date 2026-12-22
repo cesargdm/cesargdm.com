@@ -43,7 +43,7 @@ export const APP_COPY: Record<
 			},
 			caravan: {
 				name: 'Merchants’ caravan',
-				about: 'Cacao for wages, trade and festivals',
+				about: 'Cacao for wages, trade and feasts',
 			},
 			tribute: {
 				name: 'Tribute of a province',

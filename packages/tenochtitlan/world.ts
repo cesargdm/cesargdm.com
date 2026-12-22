@@ -43,6 +43,7 @@ export type BuildingKind =
 	| 'granary'
 	| 'woodyard'
 	| 'stoneyard'
+	| 'magueyes'
 	| 'weaver'
 	| 'potter'
 	| 'armoury'

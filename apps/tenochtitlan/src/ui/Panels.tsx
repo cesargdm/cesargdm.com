@@ -5,7 +5,8 @@ import { Fragment, useState } from 'react'
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native'
 
 import { GAME_COPY, rulerOf, veintena, yearName } from '../game/copy'
-import { CONDITIONS, SEAT_RANKS, SEATS } from '../game/council'
+import { CONDITIONS, embassy, SEAT_RANKS, SEATS } from '../game/council'
+import { GOD_RULES, NEAR_GAIN } from '../game/gods'
 import { PROVINCE_IDS, provinceRule } from '../game/provinces'
 import type { Province } from '../game/provinces'
 import {
@@ -14,6 +15,7 @@ import {
 	GOODS,
 	NEEDS,
 	PRICES,
+	ROTA,
 	rule,
 	TECH_IDS,
 	techRule,
@@ -22,7 +24,7 @@ import {
 	WANTS,
 } from '../game/rules'
 import type { Good, Need } from '../game/rules'
-import { MONTH, YEAR } from '../game/sim'
+import { YEAR } from '../game/sim'
 import { mustered, rankOf, strengthOf } from '../game/war'
 import { PACK_IDS, PACKS } from '../shop/packs'
 import type { PackId } from '../shop/packs'
@@ -39,6 +41,7 @@ import {
 	Cost,
 	Facts,
 	Goods,
+	Heading,
 	Icon,
 	Line,
 	Row,
@@ -59,12 +62,6 @@ import {
 /** What the homes are coloured by. */
 export type Tint = Need | 'staff' | ''
 export type Command = { chosen: number[]; choose: (ids: number[]) => void }
-
-const Heading = ({ children }: { children: string }) => (
-	<Say as="strong" color={COLOR.gold} style={s.heading}>
-		{children}
-	</Say>
-)
 
 export function GoalsPanel({
 	game,
@@ -155,7 +152,7 @@ export function CityPanel({
 				{(
 					[
 						['mood', game.mood],
-						['favour', state.favour],
+						['favour', game.favour],
 						['prestige', state.prestige],
 						['unrest', state.unrest],
 					] as const
@@ -199,30 +196,20 @@ export function CityPanel({
 				{amount(game.upkeep)}
 			</Say>
 
-			<Heading>{copy.ui.rites}</Heading>
-			<Row style={s.wrap}>
-				{state.festival > MONTH * 4 ? (
-					<Say>{copy.ui.festivalOn}</Say>
-				) : (
-					<Button
-						label={copy.ui.festival}
-						disabled={!game.affords(game.festivalCost)}
-						onPress={() => {
-							act(() => game.celebrate())
-						}}
-					>
-						<Cost cost={game.festivalCost} game={game} locale={locale} />
-					</Button>
-				)}
-				{state.captives ? (
-					<Button
-						label={`${copy.ui.offer} (${state.captives})`}
-						onPress={() => {
-							act(() => game.offer())
-						}}
-					/>
-				) : null}
-			</Row>
+			<Heading>{copy.ui.rota}</Heading>
+			<Choices
+				items={copy.rota.map((label, id) => ({ id, label }))}
+				at={state.rota}
+				onChange={(level) => {
+					act(() => {
+						game.setRota(level)
+					})
+				}}
+			/>
+			<Say color={COLOR.faint}>
+				{copy.ui.mood} {signed(ROTA[state.rota]!.mood)} · {copy.menus.works} ×
+				{ROTA[state.rota]!.pace}
+			</Say>
 
 			<Heading>{copy.ui.people}</Heading>
 			{CLASSES.map((kind) => (
@@ -550,6 +537,8 @@ export function EmpirePanel(props: Desk & Command) {
 	)
 }
 
+type EnvoyProps = Pick<Desk, 'game' | 'locale' | 'act'> & { id: Province }
+
 const BURDEN = { light: 1, heavy: 2, ally: 0.5 } as const
 
 function ProvinceCard({
@@ -607,13 +596,15 @@ function ProvinceCard({
 					/>
 				</>
 			) : null}
+			{held || flower || chapter > game.state.chapter ? null : (
+				<Envoys game={game} locale={locale} act={act} id={id} />
+			)}
 			{held ? null : chapter > game.state.chapter ? (
 				<Say as="small" color={COLOR.gold}>
 					{opening(chapter, locale)}
 				</Say>
 			) : game.state.expeditions.some((e) => e.to === id) ? null : (
 				<Button
-					main
 					label={fill(copy.ui.march, { n: march })}
 					disabled={Boolean(game.checkMarch(chosen, id))}
 					onPress={() => {
@@ -622,7 +613,7 @@ function ProvinceCard({
 					}}
 				>
 					{chosen.length ? (
-						<Say as="small" color={COLOR.ink}>
+						<Say as="small">
 							{Object.entries(game.supplies(chosen, id))
 								.map(
 									([good, n]) => `${copy.stocks[good as Good]} ${Math.ceil(n)}`,
@@ -633,6 +624,36 @@ function ProvinceCard({
 				</Button>
 			)}
 		</Card>
+	)
+}
+
+function Envoys({ game, locale, act, id }: EnvoyProps) {
+	const { ui } = GAME_COPY[locale]
+	const { embassy: sent, prestige: renown, day } = game.state
+	if (sent)
+		return sent.to === id ? (
+			<Say color={COLOR.gold}>
+				{fill(ui.envoysOut, { n: Math.max(1, Math.ceil(sent.until - day)) })}
+			</Say>
+		) : null
+	const { cost, prestige, days } = embassy(id)
+	return (
+		<>
+			<Cost cost={cost} game={game} locale={locale} />
+			{renown < prestige ? (
+				<Say as="small" color={COLOR.gold}>
+					{fill(ui.needsPrestige, { n: prestige })}
+				</Say>
+			) : null}
+			<Button
+				main
+				label={fill(ui.embassy, { n: days })}
+				disabled={Boolean(game.checkEmbassy(id))}
+				onPress={() => {
+					act(() => game.sendEmbassy(id))
+				}}
+			/>
+		</>
 	)
 }
 
@@ -665,6 +686,11 @@ export function GoodsPanel({ game, locale }: Pick<Desk, 'game' | 'locale'>) {
 					</Pressable>
 					{good === 'cacao' ? (
 						<View style={s.inset}>
+							<Say as="small" color={COLOR.faint}>
+								{fill(copy.ui.quachtli, {
+									n: amount(Math.floor(game.state.stocks.cacao / 100)),
+								})}
+							</Say>
 							<Line name={copy.ui.income}>{signed(game.income)}</Line>
 							<Line name={copy.ui.upkeep}>{signed(-game.upkeep)}</Line>
 						</View>
@@ -745,7 +771,42 @@ export function Inspector({
 			<Say as="title">{kindName(kind, locale)}</Say>
 			{built < 1 ? gauge(copy.ui.underway, built) : null}
 			{fire ? <Say color={COLOR.red}>{copy.ui.onFire}</Say> : null}
-			{sick ? <Say color={COLOR.red}>{copy.ui.sick}</Say> : null}
+			{sick ? (
+				<Say>
+					<Say as="strong" color={COLOR.red}>
+						{copy.ailments[sick.id].name}.
+					</Say>{' '}
+					{copy.ailments[sick.id].cure}
+				</Say>
+			) : null}
+			{game.brackish(placed) ? (
+				<Say color={COLOR.gold}>{copy.ui.brackish}</Say>
+			) : null}
+			{kind === 'temple' ? (
+				<>
+					<Heading>{copy.ui.dedicated}</Heading>
+					<Choices
+						items={game.pantheon.map((id) => ({
+							id,
+							label: copy.gods[id].name,
+						}))}
+						at={placed.god ?? 'huitzilopochtli'}
+						onChange={(god) => {
+							act(() => {
+								game.dedicate(placed.id, god)
+							})
+						}}
+					/>
+					<Say color={game.hasCompany(kind, placed) ? COLOR.jade : COLOR.faint}>
+						{fill(copy.ui.beside, {
+							x: GOD_RULES[placed.god ?? 'huitzilopochtli'].near
+								.map((id) => kindName(id, locale))
+								.join(' / '),
+						})}{' '}
+						+{Math.round(NEAR_GAIN * 100 - 100)}%
+					</Say>
+				</>
+			) : null}
 			{home && built === 1 ? (
 				<>
 					{gauge(
@@ -863,7 +924,6 @@ export function ShopPanel({
 }
 
 const s = StyleSheet.create({
-	heading: { marginTop: 8 },
 	wrap: { flexWrap: 'wrap' },
 	between: { justifyContent: 'space-between' },
 	grow: { flex: 1 },

@@ -37,6 +37,10 @@ export const HOUSE_NOTES: Record<
 		en: 'A lakeshore salt yard. Salty soil was rinsed in earthen filters, the brine boiled in pots and the salt moulded into loaves. The layout is estimated from later traditional saltmakers.',
 		es: 'Patio salinero a la orilla del lago. La tierra salitrosa se lixiviaba en filtros de barro, la salmuera se hervía en ollas y la sal se moldeaba en panes. La disposición se estima a partir de salineros tradicionales posteriores.',
 	},
+	magueyes: {
+		en: 'Maguey grown for its fibre and sap. Commoners wore ixtle cloth, the law keeping cotton for lords, and the sap was fermented into octli. The leaf was scraped on a slanted plank and the fibre hung to dry. The layout is estimated from later practice.',
+		es: 'Magueyes cultivados por su fibra y su savia. La gente común vestía de ixtle, pues la ley reservaba el algodón a los señores, y del aguamiel se hacía octli. La penca se raspaba sobre un madero inclinado y la fibra se tendía a secar. La disposición se estima a partir de prácticas posteriores.',
+	},
 	granary: {
 		en: "A state storehouse, or petlacalco, where a steward kept count of maize, beans and tribute goods. The idea is recorded in sixteenth-century sources; this building's plan, bins and size are estimates.",
 		es: 'Un almacén del Estado, o petlacalco, donde un mayordomo llevaba la cuenta del maíz, frijol y tributos. Las fuentes del siglo XVI lo mencionan; la planta, las trojes y las medidas son estimadas.',

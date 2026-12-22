@@ -37,7 +37,7 @@ function Effects({
 	locale,
 }: { effect: Effect } & Pick<Desk, 'game' | 'locale'>) {
 	const { ui } = GAME_COPY[locale]
-	const { goods, raid } = effect
+	const { goods, raid, takes } = effect
 	const counts = (
 		[
 			['people', ui.people],
@@ -64,6 +64,11 @@ function Effects({
 					{name} {signed(effect[key]!)}
 				</Say>
 			))}
+			{takes ? (
+				<Say as="small" color={COLOR.jade}>
+					{fill(ui.joins, { x: provinceRule(takes).name })}
+				</Say>
+			) : null}
 			{raid ? (
 				<Say as="small" color={COLOR.red}>
 					{ui.raidOf}

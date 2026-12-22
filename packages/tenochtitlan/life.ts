@@ -126,6 +126,7 @@ const WORK: Partial<
 	granary: { trade: 'steward', hands: 4, who: 'man' },
 	woodyard: { trade: 'woodworker', hands: 8, who: 'man' },
 	stoneyard: { trade: 'mason', hands: 10, who: 'man' },
+	magueyes: { trade: 'gardener', hands: 5 },
 	potter: { trade: 'potter', hands: 5 },
 	weaver: { trade: 'weaver', hands: 7, who: 'woman' },
 	armoury: { trade: 'armourer', hands: 8, who: 'man' },

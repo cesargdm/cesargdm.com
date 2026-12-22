@@ -24,6 +24,8 @@ export type Effect = {
 	loyalty?: number
 	/** War parties it brings upon the city. */
 	raid?: number
+	/** A town that joins the city's side. */
+	takes?: Province
 }
 type PetitionRule = {
 	/** First and last chapter it may come in. */
@@ -77,7 +79,7 @@ export const PETITIONS = {
 		to: 1,
 		choices: [
 			{ goods: { maize: -60, greens: -30 }, prestige: 14 },
-			{ prestige: 4, raid: 2 },
+			{ prestige: 4, raid: 1 },
 		],
 	},
 	cuauhnahuac: {
@@ -94,6 +96,19 @@ export const PETITIONS = {
 		choices: [
 			{ goods: { cacao: -220 }, prestige: 10, unrest: -10 },
 			{ unrest: 10 },
+		],
+	},
+	alliance: {
+		from: 2,
+		to: 2,
+		unheld: 'azcapotzalco',
+		choices: [
+			{
+				goods: { cacao: -300, cloth: -20 },
+				prestige: 10,
+				takes: 'azcapotzalco',
+			},
+			{ prestige: 4 },
 		],
 	},
 	lands: {
@@ -119,7 +134,7 @@ export const PETITIONS = {
 		from: 2,
 		to: 5,
 		choices: [
-			{ prestige: 12, raid: 3 },
+			{ goods: { weapons: -20 }, prestige: 12 },
 			{ goods: { cacao: -200, feathers: 10 }, prestige: -3 },
 		],
 	},
@@ -127,7 +142,10 @@ export const PETITIONS = {
 		from: 3,
 		to: 3,
 		unheld: 'chalco',
-		choices: [{ goods: { cacao: -280, stone: 140 } }, { prestige: 8, raid: 3 }],
+		choices: [
+			{ goods: { cacao: -280, stone: 140 } },
+			{ prestige: 8, loyalty: -6 },
+		],
 	},
 	nezahualcoyotl: {
 		from: 3,
@@ -145,11 +163,27 @@ export const PETITIONS = {
 			{ goods: { maize: 120 }, people: -45, unrest: 12 },
 		],
 	},
+	granaries: {
+		from: 3,
+		to: 3,
+		choices: [
+			{ goods: { maize: -250 }, people: 30, unrest: -20 },
+			{ people: -60, unrest: 14 },
+		],
+	},
 	harvest: {
 		from: 3,
 		to: 5,
 		empire: true,
 		choices: [{ goods: { maize: -160 }, loyalty: 18 }, { loyalty: -8 }],
+	},
+	counterfeit: {
+		from: 3,
+		to: 5,
+		choices: [
+			{ goods: { cacao: -60 }, prestige: 4, unrest: -8 },
+			{ goods: { cacao: -180 }, unrest: 6 },
+		],
 	},
 	measures: {
 		from: 3,
@@ -163,7 +197,7 @@ export const PETITIONS = {
 		from: 4,
 		to: 4,
 		unheld: 'tlatelolco',
-		choices: [{ goods: { weapons: -25 }, prestige: 16 }, { raid: 4 }],
+		choices: [{ goods: { weapons: -25 }, prestige: 16 }, { raid: 2 }],
 	},
 	'round-stone': {
 		from: 4,
@@ -220,6 +254,16 @@ export type Terms = (typeof TERMS)[number]
 const LOOT = 12
 /** Share of an ally's own strength that marches with ours. */
 export const LEVY = 0.07
+
+/** What an embassy carries, and the renown a town must have heard of. */
+export function embassy(id: Province) {
+	const { strength, march } = provinceRule(id)
+	return {
+		cost: { cacao: strength * 2, cloth: Math.ceil(strength / 8) } as Amounts,
+		prestige: Math.round(strength * 0.4),
+		days: march * 2,
+	}
+}
 
 /** What a choice would take, as a price. */
 export const priceOf = ({ goods = {} }: Effect): Amounts =>

@@ -51,6 +51,7 @@ function might(game: Game, squad: Squad) {
 	let power = 1 + rankOf(squad) * 0.12
 	if (squad.side === 'mexica') {
 		if (game.state.clan === 'huitznahuac') power *= 1.1
+		power *= game.boon('huitzilopochtli')
 		if (game.has('atlatl')) power *= 1.2
 		power *= 1 + game.rank('tlacateccatl') * 0.08
 	}

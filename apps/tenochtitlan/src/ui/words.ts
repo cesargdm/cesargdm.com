@@ -4,11 +4,12 @@ import type { Locale } from '@city/locale'
 
 import { GAME_COPY } from '../game/copy'
 import type { Petition } from '../game/council'
+import type { Feast, God } from '../game/gods'
 import { provinceRule } from '../game/provinces'
 import type { Province } from '../game/provinces'
 import { CHAPTERS, rule } from '../game/rules'
 import type { GameBuilding, Goal, Tech, Unit, Work } from '../game/rules'
-import type { News } from '../game/sim'
+import type { Ailment, News } from '../game/sim'
 
 export const fill = (text: string, values: Record<string, string | number>) =>
 	text.replaceAll(/\{(\w+)\}/g, (_, key: string) => String(values[key] ?? ''))
@@ -58,6 +59,12 @@ export function newsText({ id, about = '' }: News, locale: Locale) {
 		fallen: () => copy.units[about as Unit],
 		fire: () => kindName(about as GameBuilding, locale),
 		burnt: () => kindName(about as GameBuilding, locale),
+		sick: () => copy.ailments[about as Ailment].name,
+		feast: () => copy.feasts[about as Feast],
+		missed: () => copy.feasts[about as Feast],
+		wish: () => copy.gods[about as God].name,
+		granted: () => copy.gods[about as God].name,
+		spurned: () => copy.gods[about as God].name,
 	}[id as string]
 	return fill(copy.news[id], {
 		x: name?.() ?? (about && (provinceRule(about as Province)?.name ?? '')),
