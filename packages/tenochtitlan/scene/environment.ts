@@ -54,9 +54,13 @@ ShaderChunk.fog_fragment = /* glsl */ `
 			vec3 fogSun = directionalLights[0].direction;
 			float lowSun = 1.0 - smoothstep(0.1, 0.5, dot(fogSun, fogUp));
 			// Mist thins by e every 9 m up; its depth along the ray is exact.
+			// Each end is worked out alone: from high up, a product of the two
+			// powers is zero times infinity, and one such pixel blacks out the view.
+			float eye = max(cameraPosition.y, 0.0) / 9.0;
 			float rise = dot(fogRay, fogUp) * fogDepth / 9.0;
-			float mist = 0.0016 * lowSun * fogDepth * exp(-max(cameraPosition.y, 0.0) / 9.0)
-				* (abs(rise) < 0.001 ? 1.0 : (1.0 - exp(-rise)) / rise);
+			float mist = 0.0016 * lowSun * fogDepth * (abs(rise) < 0.001
+				? exp(-eye)
+				: (exp(-eye) - exp(-max(eye + rise, -2.0))) / rise);
 			fogFactor = 1.0 - (1.0 - fogFactor) * exp(-mist);
 			float toSun = max(dot(fogRay, fogSun), 0.0);
 			fogLight += directionalLights[0].color * (0.05 * toSun * toSun + 0.12 * pow(toSun, 12.0));
