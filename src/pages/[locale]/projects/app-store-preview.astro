@@ -1,0 +1,57 @@
+---
+import StoreListing from '@/modules/StoreListing'
+
+import { buildWebAppJsonLd } from '@/lib/json-ld'
+import { getMetadata } from '@/lib/metadata'
+import { STORE_LISTING_COPY } from '@/lib/store-listing-copy'
+import { TOOL_PATHS } from '@/lib/tools'
+import { getTranslate } from '@/lib/translate'
+
+import Layout from '@/layouts/Layout.astro'
+import { entryContainer } from '@/styles/project-post.css'
+
+export const prerender = true
+
+export function getStaticPaths() {
+	return [{ params: { locale: 'en' } }]
+}
+
+const locale = 'en' as const
+
+const copy = STORE_LISTING_COPY[locale]
+const t = getTranslate(locale)
+const path = `/projects/${TOOL_PATHS.storeListing[locale]}`
+
+const meta = getMetadata({
+	locale,
+	title: `${copy.title} — ${t('projects.title')}`,
+	description: copy.description,
+	canonicalPath: path,
+})
+
+const jsonLd = buildWebAppJsonLd({
+	locale,
+	name: copy.title,
+	description: copy.description,
+	canonical: meta.canonical,
+	applicationCategory: 'DeveloperApplication',
+	breadcrumbs: [
+		{ name: t('nav.about'), path: `/${locale}` },
+		{ name: t('projects.title'), path: `/${locale}/projects` },
+		{ name: copy.title, path: `/${locale}${path}` },
+	],
+})
+---
+
+<Layout locale={locale} meta={meta} jsonLd={jsonLd}>
+	<div class={entryContainer}>
+		<h1>{copy.title}</h1>
+		<p>{copy.intro}</p>
+
+		<StoreListing client:only="react" copy={copy} locale={locale} />
+
+		<noscript>
+			<p>{copy.noscript}</p>
+		</noscript>
+	</div>
+</Layout>
