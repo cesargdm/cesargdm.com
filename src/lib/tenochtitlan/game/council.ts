@@ -1,5 +1,6 @@
+import { provinceRule } from './provinces'
 import type { Province } from './provinces'
-import type { Amounts } from './rules'
+import type { Amounts, Stock } from './rules'
 
 /** Offices of the palace. Each reign fills one more, or raises one again. */
 export const SEATS = [
@@ -216,9 +217,26 @@ export const petitionRule = (id: Petition): PetitionRule => PETITIONS[id]
 export const TERMS = ['tribute', 'sack', 'ally'] as const
 export type Terms = (typeof TERMS)[number]
 /** Months of tribute a sack carries off at once. */
-export const LOOT = 12
+const LOOT = 12
 /** Share of an ally's own strength that marches with ours. */
 export const LEVY = 0.07
+
+/** What a choice would take, as a price. */
+export const priceOf = ({ goods = {} }: Effect): Amounts =>
+	Object.fromEntries(
+		(Object.entries(goods) as [Stock, number][])
+			.filter(([, count]) => count < 0)
+			.map(([good, count]) => [good, -count]),
+	)
+
+/** Loot and captives a sack would bring. */
+export function spoils(id: Province) {
+	const { tribute, strength } = provinceRule(id)
+	const goods: Amounts = Object.fromEntries(
+		Object.entries(tribute).map(([good, n]) => [good, n * LOOT]),
+	)
+	return { goods, captives: Math.round(strength / 10) }
+}
 
 /** Conditions of the whole city, good ones first. */
 export const CONDITIONS = {

@@ -3,16 +3,17 @@ import { groupBy } from '../group'
 import type { Rect } from '../world'
 
 import {
+	priceOf,
+	spoils,
 	CONDITIONS,
 	LEVY,
-	LOOT,
 	PATIENCE,
 	PETITION_IDS,
 	petitionRule,
 	SEAT_RANKS,
 	SEATS,
 } from './council'
-import type { Condition, Effect, Petition, Seat, Terms } from './council'
+import type { Condition, Petition, Seat, Terms } from './council'
 import { COMPOUND, Land } from './land'
 import type { Use } from './land'
 import { PROVINCE_IDS, provinceRule } from './provinces'
@@ -557,15 +558,24 @@ export class Game {
 		return this.state.buildings.find((b) => this.placed.get(b.id) === worldId)
 	}
 
-	demolish(id: number, refund = 0.4) {
+	/** What comes back when a building is taken down. */
+	refund(id: number): Amounts {
+		const building = this.state.buildings.find((b) => b.id === id)
+		if (!building) return {}
+		return Object.fromEntries(
+			entries<Stock, number>(rule(building.kind).cost).map(([good, count]) => [
+				good,
+				Math.floor(count * 0.4),
+			]),
+		)
+	}
+
+	demolish(id: number, goods = this.refund(id)) {
 		const { buildings, stocks } = this.state
 		const index = buildings.findIndex((b) => b.id === id)
-		const building = buildings[index]
-		if (!building) return
-		for (const [good, count] of entries<Stock, number>(
-			rule(building.kind).cost,
-		))
-			stocks[good] += Math.floor(count * refund)
+		if (index === -1) return
+		for (const [good, count] of entries<Stock, number>(goods))
+			stocks[good] += count
 		this.world.remove(this.placed.get(id)!)
 		this.placed.delete(id)
 		buildings.splice(index, 1)
@@ -791,20 +801,11 @@ export class Game {
 		this.tell('petition', id)
 	}
 
-	/** What a choice would take, as a price. */
-	priceOf({ goods = {} }: Effect): Amounts {
-		return Object.fromEntries(
-			entries<Stock, number>(goods)
-				.filter(([, count]) => count < 0)
-				.map(([good, count]) => [good, -count]),
-		)
-	}
-
 	answer(choice: 0 | 1): Refusal | undefined {
 		const { petition } = this.state
 		if (!petition) return 'done'
 		const effect = petitionRule(petition.id).choices[choice]
-		if (!this.affords(this.priceOf(effect))) return 'cost'
+		if (!this.affords(priceOf(effect))) return 'cost'
 		this.decide(choice)
 		return undefined
 	}
@@ -857,17 +858,6 @@ export class Game {
 		}
 	}
 
-	/** Loot and captives a sack would bring. */
-	spoils(id: Province) {
-		const { tribute, strength } = provinceRule(id)
-		return {
-			goods: Object.fromEntries(
-				entries<Stock, number>(tribute).map(([good, n]) => [good, n * LOOT]),
-			) as Amounts,
-			captives: Math.round(strength / 10),
-		}
-	}
-
 	impose(terms: Terms) {
 		const { state } = this
 		const id = state.verdicts?.shift()
@@ -879,7 +869,7 @@ export class Game {
 			province.loyalty = 100
 		}
 		if (terms === 'sack') {
-			const { goods, captives } = this.spoils(id)
+			const { goods, captives } = spoils(id)
 			for (const [good, count] of entries<Stock, number>(goods))
 				this.gain(good, count)
 			state.captives += captives
@@ -1559,7 +1549,7 @@ export class Game {
 				delete building.fire
 				if (this.roll() > 0.45 + watched * 0.5) {
 					this.tell('burnt', building.kind, [building.x, building.z])
-					this.demolish(building.id, 0)
+					this.demolish(building.id, {})
 				}
 			}
 		}
@@ -1669,7 +1659,7 @@ export class Game {
 		}
 		this.tell('flood')
 		for (const building of state.buildings.slice())
-			if (this.roll() < 0.12) this.demolish(building.id, 0)
+			if (this.roll() < 0.12) this.demolish(building.id, {})
 		for (const food of FOODS) state.stocks[food] *= 0.4
 		state.favour = Math.max(0, state.favour - 15)
 	}

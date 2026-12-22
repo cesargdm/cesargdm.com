@@ -43,8 +43,8 @@ function tree(m: Mesher, seed: number, h: number) {
 	m.made('plant', () =>
 		crown(m, {
 			seed,
-			sprigs: 48,
-			size: 0.5,
+			sprigs: 96,
+			size: 0.62,
 			tones: TONES,
 			clumps: Array.from({ length: 13 }, (_, i) => {
 				const ring = i < 6 ? 0 : i < 11 ? 1 : 2

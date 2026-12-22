@@ -21,6 +21,7 @@ import type { Locale } from '@/lib/i18n'
 import { TENOCHTITLAN_COPY } from '@/lib/tenochtitlan/copy'
 import { LANDMARKS, ROUTE_LABELS } from '@/lib/tenochtitlan/data'
 import { GAME_COPY } from '@/lib/tenochtitlan/game/copy'
+import type { Petition } from '@/lib/tenochtitlan/game/council'
 import { provinceRule } from '@/lib/tenochtitlan/game/provinces'
 import type { Province } from '@/lib/tenochtitlan/game/provinces'
 import { rule } from '@/lib/tenochtitlan/game/rules'
@@ -28,6 +29,7 @@ import type {
 	Amounts,
 	GameBuilding,
 	Goal,
+	Good,
 	Stock,
 	Tech,
 	Unit,
@@ -98,10 +100,36 @@ export function workName(id: Work, locale: Locale) {
 	return place?.name[locale] ?? id
 }
 
+export function Goods({ goods, locale }: { goods: Amounts; locale: Locale }) {
+	return (
+		<span className={s.cost}>
+			{(Object.entries(goods) as [Stock, number][]).map(([id, count]) => (
+				<span key={id}>
+					<StockIcon id={id} locale={locale} />
+					{count}
+				</span>
+			))}
+		</span>
+	)
+}
+
+/** What a building likes to stand near. */
+export function besideText(kind: GameBuilding, locale: Locale) {
+	const { kinds = [], count = 1 } = rule(kind).near ?? {}
+	const names = kinds
+		.map((other) => kindName(other as GameBuilding, locale))
+		.join(' / ')
+	return fill(GAME_COPY[locale].ui.beside, {
+		x: count > 1 ? `${count} × ${names}` : names,
+	})
+}
+
 export function newsText({ id, about = '' }: News, locale: Locale) {
 	const copy = GAME_COPY[locale]
 	const name = {
 		work: () => workName(about as Work, locale),
+		petition: () => copy.petitions[about as Petition].title,
+		lapsed: () => copy.petitions[about as Petition].title,
 		tech: () => copy.techs[about as Tech].name,
 		fallen: () => copy.units[about as Unit],
 		fire: () => kindName(about as GameBuilding, locale),
@@ -168,17 +196,9 @@ export function Facts({
 	locale: Locale
 }) {
 	const copy = GAME_COPY[locale]
-	const { home, jobs, makes, serves, stores, routes, trains } = rule(kind)
-	const flow = (goods: Amounts) => (
-		<span className={s.cost}>
-			{(Object.entries(goods) as [Stock, number][]).map(([id, count]) => (
-				<span key={id}>
-					<StockIcon id={id} locale={locale} />
-					{count}
-				</span>
-			))}
-		</span>
-	)
+	const { home, jobs, makes, serves, stores, routes, trains, near, charm } =
+		rule(kind)
+	const flow = (goods: Amounts) => <Goods goods={goods} locale={locale} />
 	const rows = [
 		home && [copy.ui.room, `${home.people} · ${copy.classes[home.class]}`],
 		jobs && [copy.ui.jobs, `${jobs.count} · ${copy.classes[jobs.class]}`],
@@ -191,6 +211,11 @@ export function Facts({
 		stores && [copy.ui.stores, `+${stores}`],
 		routes && [copy.ui.routes, `+${routes}`],
 		trains && [copy.ui.squadRoom, `+${trains}`],
+		near && [
+			besideText(kind, locale),
+			home ? `${copy.ui.mood} +${near.gain}` : `+${near.gain}%`,
+		],
+		charm && [copy.ui.charm, `+${charm.gain} · ${charm.radius} m`],
 	].filter((row) => Array.isArray(row))
 	return (
 		<dl className={s.facts}>
@@ -216,5 +241,35 @@ export function Bar({ value, label }: { value: number; label: string }) {
 			value={value}
 			aria-label={label}
 		/>
+	)
+}
+
+/** Where a good comes from and goes in a month. */
+export function Ledger({
+	good,
+	game,
+	locale,
+}: { good: Good } & Pick<Desk, 'game' | 'locale'>) {
+	const copy = GAME_COPY[locale]
+	return (
+		<>
+			<h2>{copy.stocks[good]}</h2>
+			<p>{copy.ui.ledger}</p>
+			<dl className={s.facts}>
+				{game
+					.ledger(good)
+					.toSorted((a, b) => b.amount - a.amount)
+					.map(({ from, amount: count }) => (
+						<div key={from}>
+							<dt>
+								{from in copy.flows
+									? copy.flows[from as keyof typeof copy.flows]
+									: kindName(from as GameBuilding, locale)}
+							</dt>
+							<dd>{signed(count, locale)}</dd>
+						</div>
+					))}
+			</dl>
+		</>
 	)
 }

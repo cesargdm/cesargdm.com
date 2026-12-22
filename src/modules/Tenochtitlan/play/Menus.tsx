@@ -14,7 +14,6 @@ import {
 	NEEDS,
 	OPENS,
 	PRICES,
-	ROUTE,
 	rule,
 	TECH_IDS,
 	techRule,
@@ -27,12 +26,15 @@ import type { GameBuilding, Need, Work } from '@/lib/tenochtitlan/game/rules'
 import { MONTH } from '@/lib/tenochtitlan/game/sim'
 import { mustered, rankOf, strengthOf } from '@/lib/tenochtitlan/game/war'
 
+import { Council } from './Decisions'
+import EmpireMap from './EmpireMap'
 import {
 	amount,
 	Bar,
 	Cost,
 	Facts,
 	fill,
+	Goods,
 	kindName,
 	newsText,
 	signed,
@@ -89,6 +91,12 @@ export default function MenuPanel(props: Props) {
 const opening = (chapter: number, locale: Props['locale']) =>
 	`${GAME_COPY[locale].ui.opens} ${CHAPTERS[chapter]?.year}`
 
+/** Pictures of the models stand side by side, in the order of the rules. */
+const spriteAt = (kind: GameBuilding) => ({
+	backgroundSize: `${GAME_BUILDINGS.length * 100}% 100%`,
+	backgroundPositionX: `${(GAME_BUILDINGS.indexOf(kind) / (GAME_BUILDINGS.length - 1)) * 100}%`,
+})
+
 function BuildMenu({ game, locale, menu, setTool }: Props) {
 	return (
 		<ul className={s.cards}>
@@ -105,6 +113,7 @@ function BuildMenu({ game, locale, menu, setTool }: Props) {
 								setTool({ type: 'build', kind })
 							}}
 						>
+							<i className={s.preview} style={spriteAt(kind)} />
 							<strong>{kindName(kind, locale)}</strong>
 							{closed ? (
 								<span>{opening(chapter, locale)}</span>
@@ -275,10 +284,8 @@ function LearningMenu({ game, locale, act }: Props) {
 
 function TradeMenu({ game, locale, act }: Props) {
 	const copy = GAME_COPY[locale]
-	const { routes, stocks, chapter } = game.state
-	const load = Math.round(
-		(ROUTE * (game.has('porters') ? 1.5 : 1) * (chapter + 2)) / 2,
-	)
+	const { routes, stocks } = game.state
+	const load = Math.round(game.load)
 	return (
 		<>
 			<p>
@@ -460,112 +467,134 @@ function ArmyMenu(props: Props) {
 }
 
 function EmpireMenu(props: Props) {
-	const { game, locale, act, chosen, choose } = props
+	const { game, locale, chosen } = props
 	const copy = GAME_COPY[locale]
 	const { provinces, chapter, expeditions } = game.state
-	const [open, setOpen] = useState<Province>()
+	const shown = PROVINCE_IDS.filter(
+		(id) => provinceRule(id).chapter <= chapter + 1,
+	)
+	const [open, setOpen] = useState<Province | undefined>(() =>
+		shown
+			.filter((id) => provinces[id].status !== 'held')
+			.toSorted((a, b) => provinceRule(a).strength - provinceRule(b).strength)
+			.at(0),
+	)
 	const ours = game.state.squads
 		.filter((squad) => chosen.includes(squad.id))
 		.reduce((sum, squad) => sum + strengthOf(game, squad), 0)
-	const shown = PROVINCE_IDS.filter(
-		(id) => provinceRule(id).chapter <= chapter + 1,
-	).toSorted((a, b) => {
-		const held = (id: Province) => Number(provinces[id].status === 'held')
-		return (
-			held(a) - held(b) || provinceRule(a).strength - provinceRule(b).strength
-		)
-	})
 	return (
-		<>
-			<p>
-				{copy.ui.held}: {game.held().length} · {copy.ui.ours}:{' '}
-				{amount(ours, locale)}
-			</p>
-			<SquadPicker {...props} brief />
-			<ul className={s.cards}>
-				{shown.map((id) => {
-					const { status, loyalty, burden } = provinces[id]
-					const target = provinceRule(id)
-					const refusal = game.checkMarch(chosen, id)
-					return (
-						<li key={id} className={s.card}>
-							<strong>
-								<button
-									type="button"
-									className={s.link}
-									aria-expanded={open === id}
-									onClick={() => {
-										setOpen(open === id ? undefined : id)
-									}}
-								>
-									{target.name}
-								</button>
-							</strong>
-							<span>{target.flower ? copy.ui.flower : copy.ui[status]}</span>
-							{Object.keys(target.tribute).length ? (
-								<Cost
-									cost={
-										burden === 'heavy'
-											? Object.fromEntries(
-													Object.entries(target.tribute).map(([good, n]) => [
-														good,
-														n * 2,
-													]),
-												)
-											: target.tribute
-									}
-									game={game}
-									locale={locale}
-								/>
-							) : null}
-							{status === 'held' ? (
-								<>
-									<Bar value={loyalty / 100} label={copy.ui.loyalty} />
-									{open === id ? <span>{copy.ui.burdenHint}</span> : null}
-									<button
-										type="button"
-										className={s.action}
-										onClick={() => {
-											act(() => {
-												game.setBurden(
-													id,
-													burden === 'heavy' ? 'light' : 'heavy',
-												)
-											})
-										}}
-									>
-										{burden === 'heavy' ? copy.ui.light : copy.ui.heavy}
-									</button>
-								</>
-							) : (
-								<>
-									<span>
-										{copy.ui.strength}: {amount(target.strength, locale)}
-									</span>
-									{target.chapter > chapter ? (
-										<span>{opening(target.chapter, locale)}</span>
-									) : expeditions.some((e) => e.to === id) ? (
-										<span>{copy.ui.marching}</span>
-									) : (
-										<button
-											type="button"
-											className={s.action}
-											disabled={Boolean(refusal)}
-											onClick={() => {
-												act(() => game.march(chosen, id))
-												choose([])
-											}}
-										>
-											{fill(copy.ui.march, { n: target.march })}
-										</button>
-									)}
-								</>
-							)}
-						</li>
-					)
-				})}
-			</ul>
-		</>
+		<div className={s.empire}>
+			<EmpireMap
+				game={game}
+				locale={locale}
+				shown={shown}
+				chosen={open}
+				choose={setOpen}
+			/>
+			<div>
+				{open ? <ProvinceCard {...props} id={open} /> : null}
+				<p>
+					{copy.ui.held}: {game.held().length} · {copy.ui.ours}:{' '}
+					{amount(ours, locale)}
+					{game.allied ? (
+						<>
+							{' '}
+							· {copy.ui.allies}: {amount(game.allied, locale)}
+						</>
+					) : null}
+				</p>
+				{expeditions.length ? <p>{copy.ui.marching}</p> : null}
+				<SquadPicker {...props} brief />
+			</div>
+		</div>
+	)
+}
+
+const BURDEN = { light: 1, heavy: 2, ally: 0.5 } as const
+
+function ProvinceCard({
+	game,
+	locale,
+	act,
+	chosen,
+	choose,
+	id,
+}: Props & { id: Province }) {
+	const copy = GAME_COPY[locale]
+	const { status, loyalty, burden } = game.state.provinces[id]
+	const { name, tribute, strength, flower, chapter, march } = provinceRule(id)
+	const held = status === 'held'
+	const closed = chapter > game.state.chapter
+	return (
+		<section className={s.card}>
+			<strong>{name}</strong>
+			<span>
+				{flower
+					? copy.ui.flower
+					: held && burden === 'ally'
+						? copy.ui.ally
+						: copy.ui[status]}
+			</span>
+			{Object.keys(tribute).length ? (
+				<span className={s.row}>
+					{copy.ui.tribute}
+					<Goods
+						goods={Object.fromEntries(
+							Object.entries(tribute).map(([good, n]) => [
+								good,
+								n * (held ? BURDEN[burden] : 1),
+							]),
+						)}
+						locale={locale}
+					/>
+				</span>
+			) : null}
+			{held ? (
+				<>
+					<span className={s.row}>
+						{copy.ui.loyalty}
+						<Bar value={loyalty / 100} label={copy.ui.loyalty} />
+					</span>
+					{burden === 'ally' ? null : (
+						<>
+							<span>{copy.ui.burdenHint}</span>
+							<button
+								type="button"
+								className={s.action}
+								onClick={() => {
+									act(() => {
+										game.setBurden(id, burden === 'heavy' ? 'light' : 'heavy')
+									})
+								}}
+							>
+								{burden === 'heavy' ? copy.ui.light : copy.ui.heavy}
+							</button>
+						</>
+					)}
+				</>
+			) : (
+				<>
+					<span>
+						{copy.ui.strength}: {amount(strength, locale)}
+					</span>
+					{closed ? (
+						<span>{opening(chapter, locale)}</span>
+					) : game.state.expeditions.some((e) => e.to === id) ? null : (
+						<button
+							type="button"
+							className={s.action}
+							disabled={Boolean(game.checkMarch(chosen, id))}
+							onClick={() => {
+								act(() => game.march(chosen, id))
+								choose([])
+							}}
+						>
+							{fill(copy.ui.march, { n: march })}
+						</button>
+					)}
+				</>
+			)}
+		</section>
 	)
 }
 
@@ -593,6 +622,22 @@ function CityMenu({ game, locale, act, flyTo, tint, setTint }: Props) {
 					)}
 				</select>
 			</label>
+
+			{game.conditions.size ? (
+				<>
+					<h3>{copy.ui.conditions}</h3>
+					<ul>
+						{[...game.conditions].map((id) => (
+							<li key={id}>
+								<strong>{copy.conditions[id].name}.</strong>{' '}
+								{copy.conditions[id].about}
+							</li>
+						))}
+					</ul>
+				</>
+			) : null}
+
+			<Council game={game} locale={locale} act={act} />
 
 			<h3>{copy.ui.tax}</h3>
 			<div className={s.row}>

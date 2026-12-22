@@ -1,3 +1,5 @@
+import { useState } from 'react'
+
 import { TENOCHTITLAN_COPY } from '@/lib/tenochtitlan/copy'
 import { LANDMARKS } from '@/lib/tenochtitlan/data'
 import { GAME_COPY } from '@/lib/tenochtitlan/game/copy'
@@ -6,7 +8,7 @@ import type { Need } from '@/lib/tenochtitlan/game/rules'
 import { HOUSE_NOTES } from '@/lib/tenochtitlan/house-notes'
 import type { Building } from '@/lib/tenochtitlan/world'
 
-import { Bar, Facts, kindName } from './parts'
+import { Bar, Facts, Goods, kindName, signed } from './parts'
 import type { Desk } from './parts'
 import * as s from './styles.css'
 
@@ -18,6 +20,7 @@ export default function Inspector({
 	onGone,
 }: Desk & { building: Building; onGone: () => void }) {
 	const copy = GAME_COPY[locale]
+	const [sure, setSure] = useState(false)
 	const placed = game.byWorld(building.id)
 	if (!placed) {
 		const mark = LANDMARKS.find((item) => item.id === building.landmark)
@@ -34,6 +37,17 @@ export default function Inspector({
 	}
 	const { kind, built, people, mood, staff, paused, fire, sick } = placed
 	const { home, jobs } = rule(kind)
+	// The needs have bars of their own.
+	const why =
+		home && built === 1
+			? game
+					.reasons(placed)
+					.flatMap(({ id, points }) =>
+						id in copy.reasons && Math.abs(points) >= 0.5
+							? [{ id: id as keyof typeof copy.reasons, points }]
+							: [],
+					)
+			: []
 	return (
 		<>
 			<h2>{kindName(kind, locale)}</h2>
@@ -90,6 +104,19 @@ export default function Inspector({
 					</div>
 				</dl>
 			) : null}
+			{why.length ? (
+				<>
+					<p className={s.note}>{copy.ui.reasons}</p>
+					<dl className={s.facts}>
+						{why.map(({ id, points }) => (
+							<div key={id}>
+								<dt>{copy.reasons[id]}</dt>
+								<dd>{signed(points, locale)}</dd>
+							</div>
+						))}
+					</dl>
+				</>
+			) : null}
 			<Facts kind={kind} locale={locale} />
 			<p className={s.note}>{HOUSE_NOTES[kind][locale]}</p>
 			<div className={s.row}>
@@ -110,13 +137,24 @@ export default function Inspector({
 					type="button"
 					className={s.action}
 					onClick={() => {
+						if (!sure) {
+							setSure(true)
+							return
+						}
 						act(() => {
 							game.demolish(placed.id)
 						})
 						onGone()
 					}}
 				>
-					{copy.ui.demolish}
+					{sure ? (
+						<>
+							{copy.ui.demolishSure}{' '}
+							<Goods goods={game.refund(placed.id)} locale={locale} />
+						</>
+					) : (
+						copy.ui.demolish
+					)}
 				</button>
 			</div>
 		</>

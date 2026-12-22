@@ -108,7 +108,18 @@ globalStyle(`${stocks} li`, {
 	gap: 4,
 	flex: 'none',
 })
-globalStyle(`${stocks} li[data-low]`, { color: '#ff9c85' })
+globalStyle(`${stocks} button`, {
+	display: 'flex',
+	alignItems: 'center',
+	gap: 4,
+	padding: '2px 0',
+	border: 0,
+	background: 'none',
+})
+globalStyle(`${stocks} button[aria-pressed=true]`, {
+	boxShadow: `0 2px 0 ${GOLD}`,
+})
+globalStyle(`${stocks} li[data-low] button`, { color: '#ff9c85' })
 globalStyle(`${stocks} small`, { opacity: 0.75, fontSize: 11 })
 
 export const vitals = style({
@@ -140,6 +151,9 @@ globalStyle(`${vitals} dd`, { fontWeight: vars.fontWeight.medium })
 export const date = style({ marginLeft: 'auto', textAlign: 'right' })
 globalStyle(`${date} dt`, { '@media': { [SHORT]: { display: 'none' } } })
 export const pace = style({ display: 'flex', gap: 4 })
+export const roomy = style({
+	'@media': { '(max-width: 700px)': { display: 'none' } },
+})
 
 export const round = style({
 	display: 'grid',
@@ -219,6 +233,37 @@ globalStyle(`${alerts} button`, {
 	textAlign: 'left',
 })
 
+/** Matters that wait for the ruler. */
+export const calls = style({ display: 'grid', gap: 3 })
+globalStyle(`${game} ${calls} button`, {
+	display: 'flex',
+	justifyContent: 'space-between',
+	alignItems: 'baseline',
+	gap: vars.space.medium,
+	width: '100%',
+	padding: '8px 10px',
+	border: 0,
+	borderRadius: vars.borderRadius.medium,
+	backgroundColor: GOLD,
+	color: '#1c1813',
+	fontWeight: vars.fontWeight.medium,
+	textAlign: 'left',
+})
+globalStyle(`${calls} small`, { flex: 'none', fontWeight: 400 })
+export const moods = style({
+	display: 'flex',
+	flexWrap: 'wrap',
+	gap: 4,
+	marginTop: 6,
+})
+globalStyle(`${moods} li`, {
+	padding: '1px 8px',
+	border: '1px solid #a5dd9b',
+	borderRadius: vars.borderRadius.full,
+	fontSize: vars.fontSize.xsmall,
+})
+globalStyle(`${moods} li[data-bad]`, { borderColor: '#ff8d6b' })
+
 export const toasts = style({
 	position: 'absolute',
 	top: 104,
@@ -294,6 +339,10 @@ export const mouse = style({ '@media': { [COARSE]: { display: 'none' } } })
 export const touch = style({
 	display: 'none',
 	'@media': { [COARSE]: { display: 'inline' } },
+})
+export const beside = style({
+	opacity: 0.75,
+	selectors: { '&[data-met]': { opacity: 1, color: '#a5dd9b' } },
 })
 export const refusal = style({
 	padding: '6px 14px',
@@ -374,6 +423,95 @@ export const card = style({
 	},
 })
 globalStyle(`${card} strong`, { fontSize: vars.fontSize.small })
+
+export const preview = style({
+	alignSelf: 'stretch',
+	aspectRatio: '2',
+	margin: '-4px -4px 0',
+	borderRadius: vars.borderRadius.medium,
+	backgroundImage: 'url(/tenochtitlan/buildings.webp)',
+})
+export const answers = style({
+	display: 'grid',
+	gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))',
+	gap: vars.space.small,
+	margin: `${vars.space.medium} 0`,
+})
+
+export const empire = style({
+	display: 'grid',
+	gridTemplateColumns: 'minmax(0, 1.3fr) minmax(0, 1fr)',
+	gap: vars.space.large,
+	'@media': { [NARROW]: { gridTemplateColumns: 'minmax(0, 1fr)' } },
+})
+globalStyle(`${empire} ${card}`, { height: 'auto' })
+export const map = style({
+	position: 'relative',
+	aspectRatio: '1.45',
+	border: LINE,
+	borderRadius: vars.borderRadius.medium,
+	backgroundColor: '#4d4a30',
+	overflow: 'hidden',
+})
+globalStyle(`${map} svg`, {
+	position: 'absolute',
+	inset: 0,
+	width: '100%',
+	height: '100%',
+})
+globalStyle(`${map} polygon`, { fill: '#3d6d7a' })
+globalStyle(`${map} rect`, {
+	fill: 'none',
+	stroke: 'rgba(253, 246, 230, 0.5)',
+	strokeWidth: 0.4,
+})
+export const home = style({
+	position: 'absolute',
+	width: 9,
+	height: 9,
+	margin: -5,
+	backgroundColor: GOLD,
+	transform: 'rotate(45deg)',
+})
+export const town = style({
+	position: 'absolute',
+	display: 'flex',
+	alignItems: 'center',
+	gap: 4,
+	padding: '4px 0',
+	border: 0,
+	background: 'none',
+	fontSize: vars.fontSize.xsmall,
+	lineHeight: 1,
+	whiteSpace: 'nowrap',
+	textShadow: '0 1px 2px #000',
+	transform: 'translate(-6px, -50%)',
+	'::before': {
+		content: '',
+		flex: 'none',
+		width: 12,
+		height: 12,
+		border: '1.5px solid #1c1813',
+		borderRadius: '50%',
+		backgroundColor: '#e9dfc8',
+	},
+	selectors: {
+		'&[data-left]': {
+			flexDirection: 'row-reverse',
+			transform: 'translate(calc(6px - 100%), -50%)',
+		},
+		'&[data-status=held]::before': { backgroundColor: '#5fbf72' },
+		'&[data-status=ally]::before': { backgroundColor: GOLD },
+		'&[data-status=rebel]::before': { backgroundColor: '#e2503a' },
+		'&[data-status=flower]::before': { backgroundColor: '#e58cb2' },
+		'&[data-status=closed]': { opacity: 0.6 },
+		'&[aria-pressed=true]': {
+			textDecoration: `underline 2px ${GOLD}`,
+			textUnderlineOffset: 3,
+		},
+		'&[aria-pressed=true]::before': { outline: `2px solid ${GOLD}` },
+	},
+})
 
 export const cost = style({
 	display: 'flex',

@@ -16,7 +16,10 @@ import {
 	IconShield,
 	IconShip,
 	IconSwords,
+	IconTree,
 	IconUsers,
+	IconVolume,
+	IconVolumeOff,
 	IconX,
 } from '@tabler/icons-react'
 import type { Icon } from '@tabler/icons-react'
@@ -31,6 +34,8 @@ import {
 	yearName,
 } from '@/lib/tenochtitlan/game/copy'
 import type { Menu, Step } from '@/lib/tenochtitlan/game/copy'
+import { CONDITIONS } from '@/lib/tenochtitlan/game/council'
+import { provinceRule } from '@/lib/tenochtitlan/game/provinces'
 import {
 	BUILDINGS,
 	CHAPTERS,
@@ -38,7 +43,7 @@ import {
 	rule,
 	unitRule,
 } from '@/lib/tenochtitlan/game/rules'
-import type { GameBuilding } from '@/lib/tenochtitlan/game/rules'
+import type { GameBuilding, Good } from '@/lib/tenochtitlan/game/rules'
 import type { Game, News, Refusal, State } from '@/lib/tenochtitlan/game/sim'
 import { mustered, order, spendSkill } from '@/lib/tenochtitlan/game/war'
 import { groupBy } from '@/lib/tenochtitlan/group'
@@ -47,6 +52,7 @@ import type { Building, Rect } from '@/lib/tenochtitlan/world'
 import type { Label, Pick, TenochtitlanScene, View } from '../scene'
 import type { Overlay, Tile } from '../scene/overlay'
 
+import { PetitionDialog, TermsDialog } from './Decisions'
 import Dialog from './Dialog'
 import Inspector from './Inspector'
 import MenuPanel from './Menus'
@@ -54,15 +60,19 @@ import type { Tint, Tool } from './Menus'
 import {
 	amount,
 	Bar,
+	besideText,
 	Cost,
+	fill,
 	goalText,
 	kindName,
+	Ledger,
 	newsText,
 	signed,
 	StockIcon,
 } from './parts'
 import type { Desk } from './parts'
 import { writeSave } from './save'
+import { NEWS_CUES, play, setSilent, silent } from './sound'
 import * as s from './styles.css'
 
 const MENUS: Record<Menu, Icon> = {
@@ -70,6 +80,7 @@ const MENUS: Record<Menu, Icon> = {
 	food: IconPlant2,
 	crafts: IconBowl,
 	life: IconUsers,
+	beauty: IconTree,
 	war: IconShield,
 	land: IconMap,
 	works: IconBuildingMonument,
@@ -133,6 +144,12 @@ const STEPS: [Step, Menu, (game: Game) => boolean][] = [
 const count = (game: Game, ...kinds: GameBuilding[]) =>
 	game.state.buildings.filter((b) => kinds.includes(b.kind)).length
 
+/** How far a building is felt. */
+function reachOf(kind: GameBuilding) {
+	const { serves, charm, near } = rule(kind)
+	return serves?.radius ?? charm?.radius ?? near?.radius
+}
+
 type Engine = { game: Game; scene: TenochtitlanScene; overlay: Overlay }
 
 export default function Play({
@@ -165,13 +182,21 @@ export default function Play({
 	const [tint, setTint] = useState<Tint>('')
 	const [chosen, setChosen] = useState<number[]>([])
 	const [building, setBuilding] = useState<Building>()
-	const [story, setStory] = useState(state.day === 0)
+	/** The letter that lies open; the game waits meanwhile. */
+	const [letter, setLetter] = useState<
+		'story' | 'petition' | 'terms' | undefined
+	>(state.day === 0 ? 'story' : undefined)
+	const [good, setGood] = useState<Good>()
+	const [company, setCompany] = useState(false)
+	const [mute, setMute] = useState(silent)
 	const [refusal, setRefusal] = useState<Refusal>()
 	const [toasts, setToasts] = useState<{ item: News; until: number }[]>([])
 	const clock = useRef({ ui: 0, save: 0, seconds: 0, seen: state.news.at(-1) })
 
 	const act: Desk['act'] = (deed) => {
-		setRefusal(deed() ?? undefined)
+		const no = deed() ?? undefined
+		setRefusal(no)
+		if (no) play('refuse')
 		redraw()
 	}
 	const flyTo: Desk['flyTo'] = ([x, z], distance = 190) => {
@@ -190,7 +215,10 @@ export default function Play({
 	const inspect = (next: Building | undefined) => {
 		setBuilding(next)
 		engine?.scene.select(next)
-		if (next) setMenu(undefined)
+		if (next) {
+			setMenu(undefined)
+			setGood(undefined)
+		}
 	}
 
 	const command = (at: Pick) => {
@@ -211,7 +239,11 @@ export default function Play({
 			act(() => game.claim(game.land.blockAt(x, z), tool.use))
 		else {
 			const { rect } = siteAt(game, tool.kind, x, z, angle)
-			act(() => game.build(tool.kind, rect.x, rect.z, angle))
+			act(() => {
+				const no = game.build(tool.kind, rect.x, rect.z, angle)
+				if (!no) play('build')
+				return no
+			})
 		}
 	})
 	const onOrder = useEffectEvent((at: Pick) => {
@@ -241,6 +273,14 @@ export default function Play({
 		}
 		const serves =
 			tool?.type === 'build' ? rule(tool.kind).serves?.need : undefined
+		const near = tool?.type === 'build' && !serves && rule(tool.kind).near
+		if (near)
+			return game.state.buildings
+				.filter(({ kind, built }) => built === 1 && near.kinds.includes(kind))
+				.map(({ x, z, angle: turn, kind }) => {
+					const { w, d } = BUILDINGS[kind]
+					return { x, z, w, d, angle: turn, y: 2.5, color: '#d99a1c' }
+				})
 		const shown = serves ?? tint
 		if (!shown) return []
 		return game.state.buildings.flatMap((placed) => {
@@ -263,10 +303,10 @@ export default function Play({
 		if (!point || tool?.type !== 'build') {
 			overlay.setGhost(undefined)
 			const placed = building && game.byWorld(building.id)
-			const reach = placed && rule(placed.kind).serves
+			const reach = placed && reachOf(placed.kind)
 			overlay.setRing(
 				placed && reach
-					? { x: placed.x, z: placed.z, radius: reach.radius }
+					? { x: placed.x, z: placed.z, radius: reach }
 					: undefined,
 			)
 			return
@@ -280,16 +320,15 @@ export default function Play({
 		)
 		const y = game.world.groundAt(rect.x, rect.z)?.top ?? 1.5
 		overlay.setGhost({ ...rect, kind: tool.kind, y, allowed: !no })
-		const { serves } = rule(tool.kind)
-		overlay.setRing(
-			serves ? { x: rect.x, z: rect.z, radius: serves.radius } : undefined,
-		)
+		setCompany(game.hasCompany(tool.kind, rect))
+		const radius = reachOf(tool.kind)
+		overlay.setRing(radius ? { x: rect.x, z: rect.z, radius } : undefined)
 	}
 
 	const onFrame = useEffectEvent((seconds: number, labels: Label[]) => {
 		if (!engine) return
 		const { game, overlay } = engine
-		if (!paused && !story) game.tick(seconds * speed)
+		if (!paused && !letter) game.tick(seconds * speed)
 		overlay.drawSquads(game.state.squads)
 		labels.length = 0
 		for (const squad of game.state.squads) {
@@ -310,6 +349,8 @@ export default function Play({
 		const fresh = news.slice(now.seen ? news.lastIndexOf(now.seen) + 1 : 0)
 		now.seen = news.at(-1)
 		if (fresh.some(({ id }) => id === 'raid')) setSpeed(1)
+		const cue = fresh.map(({ id }) => NEWS_CUES[id]).find(Boolean)
+		if (cue) play(cue)
 		if (fresh.length || toasts.some(({ until }) => until < now.seconds))
 			setToasts(
 				[
@@ -419,6 +460,7 @@ export default function Play({
 	const day = state.day
 	const year = 1325 + Math.floor(day / 365)
 	const chapter = CHAPTERS[state.chapter]!
+	const near = tool?.type === 'build' ? rule(tool.kind).near : undefined
 	const desk = engine && { game: engine.game, locale, act, flyTo }
 
 	return (
@@ -506,9 +548,21 @@ export default function Play({
 										undefined
 									}
 								>
-									<StockIcon id={id} locale={locale} />
-									{amount(state.stocks[id], locale)}
-									<small>{signed(engine.game.rates[id], locale)}</small>
+									<button
+										type="button"
+										aria-pressed={id === good}
+										onClick={() => {
+											hold(undefined)
+											inspect(undefined)
+											// Cacao is taxes and pay, which the council menu shows.
+											if (id === 'cacao') setMenu('city')
+											else setGood(id === good ? undefined : id)
+										}}
+									>
+										<StockIcon id={id} locale={locale} />
+										{amount(state.stocks[id], locale)}
+										<small>{signed(engine.game.rates[id], locale)}</small>
+									</button>
 								</li>
 							))}
 						</ul>
@@ -566,6 +620,18 @@ export default function Play({
 									{pace === 1 ? <Shape size={18} /> : `${pace}×`}
 								</button>
 							))}
+							<button
+								type="button"
+								className={`${s.round} ${s.roomy}`}
+								aria-label={mute ? copy.ui.silence : copy.ui.sound}
+								title={mute ? copy.ui.silence : copy.ui.sound}
+								onClick={() => {
+									setSilent(!mute)
+									setMute(!mute)
+								}}
+							>
+								{mute ? <IconVolumeOff size={18} /> : <IconVolume size={18} />}
+							</button>
 							{document.fullscreenEnabled ? (
 								<button
 									type="button"
@@ -629,11 +695,25 @@ export default function Play({
 										act(() => {
 											engine.game.advance()
 										})
-										setStory(true)
+										setLetter('story')
+										play('reign')
 									}}
 								>
 									{copy.ui.nextReign}
 								</button>
+							) : null}
+							{engine.game.conditions.size ? (
+								<ul className={s.moods} aria-label={copy.ui.conditions}>
+									{[...engine.game.conditions].map((id) => (
+										<li
+											key={id}
+											title={copy.conditions[id].about}
+											data-bad={!CONDITIONS[id] || undefined}
+										>
+											{copy.conditions[id].name}
+										</li>
+									))}
+								</ul>
 							) : null}
 							{state.chapter === 0 && step ? (
 								<div className={s.step}>
@@ -652,6 +732,53 @@ export default function Play({
 								</div>
 							) : null}
 						</details>
+						<ul className={s.calls}>
+							{state.verdicts?.[0] ? (
+								<li>
+									<button
+										type="button"
+										onClick={() => {
+											setLetter('terms')
+										}}
+									>
+										{fill(copy.ui.settle, {
+											x: provinceRule(state.verdicts[0]).name,
+										})}
+									</button>
+								</li>
+							) : null}
+							{state.petition ? (
+								<li>
+									<button
+										type="button"
+										onClick={() => {
+											setLetter('petition')
+										}}
+									>
+										{copy.petitions[state.petition.id].title}
+										<small>
+											{fill(copy.ui.waits, {
+												n: Math.max(1, Math.ceil(state.petition.until - day)),
+											})}
+										</small>
+									</button>
+								</li>
+							) : null}
+							{engine.game.seats > 0 ? (
+								<li>
+									<button
+										type="button"
+										onClick={() => {
+											hold(undefined)
+											inspect(undefined)
+											setMenu('city')
+										}}
+									>
+										{fill(copy.ui.councilHint, { n: engine.game.seats })}
+									</button>
+								</li>
+							) : null}
+						</ul>
 						<ul className={s.alerts} hidden={Boolean(menu)}>
 							{engine.game
 								.alerts()
@@ -684,12 +811,28 @@ export default function Play({
 									<IconX size={18} />
 								</button>
 								<Inspector
+									key={building.id}
 									{...desk}
 									building={building}
 									onGone={() => {
 										inspect(undefined)
 									}}
 								/>
+							</section>
+						) : null}
+						{good && !building ? (
+							<section className={s.box}>
+								<button
+									type="button"
+									className={s.close}
+									aria-label={copy.ui.close}
+									onClick={() => {
+										setGood(undefined)
+									}}
+								>
+									<IconX size={18} />
+								</button>
+								<Ledger good={good} game={engine.game} locale={locale} />
 							</section>
 						) : null}
 					</aside>
@@ -751,6 +894,16 @@ export default function Play({
 											game={engine.game}
 											locale={locale}
 										/>
+										{near ? (
+											<span
+												data-met={company || undefined}
+												className={s.beside}
+											>
+												{company ? '✓ ' : ''}
+												{besideText(tool.kind, locale)} +{near.gain}
+												{rule(tool.kind).home ? '' : '%'}
+											</span>
+										) : null}
 										<span className={s.mouse}>{copy.ui.place}</span>
 										<span className={s.touch}>{copy.ui.placeTouch}</span>
 										<button
@@ -841,11 +994,11 @@ export default function Play({
 						</nav>
 					</footer>
 
-					{story ? (
+					{letter === 'story' ? (
 						<Dialog
 							label={copy.chapters[state.chapter]!.title}
 							onClose={() => {
-								setStory(false)
+								setLetter(undefined)
 							}}
 						>
 							<h2>
@@ -860,12 +1013,28 @@ export default function Play({
 								type="button"
 								className={s.primary}
 								onClick={() => {
-									setStory(false)
+									setLetter(undefined)
 								}}
 							>
 								{copy.continue}
 							</button>
 						</Dialog>
+					) : null}
+					{letter === 'petition' ? (
+						<PetitionDialog
+							{...desk}
+							onClose={() => {
+								setLetter(undefined)
+							}}
+						/>
+					) : null}
+					{letter === 'terms' ? (
+						<TermsDialog
+							{...desk}
+							onClose={() => {
+								setLetter(undefined)
+							}}
+						/>
 					) : null}
 				</>
 			) : null}

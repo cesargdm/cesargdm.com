@@ -640,7 +640,8 @@ export const GAME_COPY: Record<Locale, GameCopy> = {
 			},
 			sack: {
 				name: 'Sack the town',
-				about: 'A year of tribute at once, and nothing after',
+				about:
+					'A year of tribute and captives at once, but it will hate you, and other provinces grow less loyal',
 			},
 			ally: {
 				name: 'Make it an ally',
@@ -1253,7 +1254,8 @@ export const GAME_COPY: Record<Locale, GameCopy> = {
 			},
 			sack: {
 				name: 'Saquear el pueblo',
-				about: 'Un año de tributo de una vez, y nada después',
+				about:
+					'Un año de tributo y cautivos de una vez, pero los odiará y las otras provincias serán menos leales',
 			},
 			ally: {
 				name: 'Hacerlo aliado',
