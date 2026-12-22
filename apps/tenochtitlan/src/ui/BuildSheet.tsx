@@ -1,0 +1,277 @@
+import { useState } from 'react'
+import { Image, Pressable, ScrollView, StyleSheet, View } from 'react-native'
+
+import { GAME_COPY } from '../game/copy'
+import type { Use } from '../game/land'
+import {
+	GAME_BUILDINGS,
+	OPENS,
+	rule,
+	WORK_IDS,
+	workRule,
+} from '../game/rules'
+import type { GameBuilding, Work } from '../game/rules'
+import type { IconId } from './icons'
+import { Bar, Button, COLOR, Card, Cost, Goods, Round, Say, Tabs } from './kit'
+import type { Desk } from './kit'
+import { fill, kindName, opening, workName } from './words'
+
+export type Tool =
+	| { type: 'build'; kind: GameBuilding }
+	| { type: 'claim'; use: Use }
+export type BuildTab = Extract<
+	IconId,
+	| 'homes'
+	| 'food'
+	| 'crafts'
+	| 'life'
+	| 'beauty'
+	| 'war'
+	| 'land'
+	| 'works'
+>
+const TABS: BuildTab[] = [
+	'homes',
+	'food',
+	'crafts',
+	'life',
+	'beauty',
+	'war',
+	'land',
+	'works',
+]
+
+type Props = Desk & { hold: (tool: Tool) => void }
+
+export default function BuildSheet({
+	tab,
+	onTab,
+	onClose,
+	...props
+}: Props & {
+	tab: BuildTab
+	onTab: (tab: BuildTab) => void
+	onClose: () => void
+}) {
+	const copy = GAME_COPY[props.locale]
+	return (
+		<>
+			<Tabs
+				tabs={TABS.map((id) => ({ id, icon: id, label: copy.menus[id] }))}
+				at={tab}
+				onChange={onTab}
+			>
+				<Round icon="close" label={copy.ui.close} onPress={onClose} />
+			</Tabs>
+			<ScrollView
+				key={tab}
+				horizontal
+				showsHorizontalScrollIndicator={false}
+				contentContainerStyle={s.cards}
+			>
+				{tab === 'land' ? (
+					<Uses {...props} />
+				) : tab === 'works' ? (
+					<Works {...props} />
+				) : (
+					GAME_BUILDINGS.filter((kind) => rule(kind).menu === tab).map(
+						(kind) => <Building key={kind} {...props} kind={kind} />,
+					)
+				)}
+			</ScrollView>
+		</>
+	)
+}
+
+const WIDTH = 152
+
+/** Pictures of the models stand side by side, in the order of the rules. */
+export function Preview({ kind, width }: { kind: GameBuilding; width: number }) {
+	return (
+		<View style={{ width, height: width / 2, overflow: 'hidden' }}>
+			<Image
+				source={require('../../assets/buildings.webp')}
+				style={{
+					width: width * GAME_BUILDINGS.length,
+					height: width / 2,
+					marginLeft: -width * GAME_BUILDINGS.indexOf(kind),
+				}}
+			/>
+		</View>
+	)
+}
+
+function Building({ kind, game, locale, hold }: Props & { kind: GameBuilding }) {
+	const copy = GAME_COPY[locale]
+	const chapter = OPENS[kind] ?? 0
+	const closed = chapter > game.state.chapter
+	const { cost, home, makes, serves, charm, trains, stores, routes } =
+		rule(kind)
+	const name = kindName(kind, locale)
+	return (
+		<Pressable
+			accessibilityRole="button"
+			accessibilityLabel={name}
+			accessibilityState={{ disabled: closed }}
+			disabled={closed}
+			onPress={() => {
+				hold({ type: 'build', kind })
+			}}
+			style={({ pressed }) => [
+				s.card,
+				closed && s.closed,
+				pressed && s.pressed,
+			]}
+		>
+			<Preview kind={kind} width={WIDTH} />
+			<View style={s.text}>
+				<Say as="strong" lines={1}>
+					{name}
+				</Say>
+				{closed ? (
+					<Say as="small" color={COLOR.faint}>
+						{opening(chapter, locale)}
+					</Say>
+				) : (
+					<Cost cost={cost} game={game} locale={locale} />
+				)}
+				{makes ? (
+					<View style={s.makes}>
+						<Say as="small" color={COLOR.faint}>
+							{copy.ui.makes}
+						</Say>
+						<Goods goods={makes.out} locale={locale} />
+					</View>
+				) : (
+					<Say as="small" color={COLOR.faint} lines={1}>
+						{home
+							? `${home.people} · ${copy.classes[home.class]}`
+							: serves
+								? copy.needs[serves.need]
+								: trains
+									? `${copy.ui.squadRoom} +${trains}`
+									: stores
+										? `${copy.ui.stores} +${stores}`
+										: routes
+											? `${copy.ui.routes} +${routes}`
+											: charm
+												? `${copy.ui.mood} +${charm.gain}`
+												: ''}
+					</Say>
+				)}
+			</View>
+		</Pressable>
+	)
+}
+
+const Uses = ({ game, locale, hold }: Props) =>
+	(['lots', 'fields'] as const).map((use) => {
+		const { name, about } = GAME_COPY[locale].uses[use]
+		return (
+			<Pressable
+				key={use}
+				accessibilityRole="button"
+				accessibilityLabel={name}
+				onPress={() => {
+					hold({ type: 'claim', use })
+				}}
+				style={({ pressed }) => pressed && s.pressed}
+			>
+				<Card style={s.wide}>
+					<Say as="strong">{name}</Say>
+					<Cost cost={game.claimCost} game={game} locale={locale} />
+					<Say color={COLOR.faint}>{about}</Say>
+				</Card>
+			</Pressable>
+		)
+	})
+
+function Works({ game, locale, act, flyTo }: Props) {
+	const copy = GAME_COPY[locale]
+	const { works, chapter } = game.state
+	const rank = (id: Work) => {
+		const refusal = game.checkWork(id)
+		if (refusal === 'wait') return 0
+		if (refusal === 'done') return 3
+		return refusal && refusal !== 'cost' ? 2 : 1
+	}
+	return WORK_IDS.filter((id) => workRule(id).chapter <= chapter + 1)
+		.sort((a, b) => rank(a) - rank(b))
+		.map((id) => {
+			const { stages = 1, serves, days, prestige, chapter: from } = workRule(id)
+			const { stage = 0, progress } = works[id] ?? {}
+			const refusal = game.checkWork(id)
+			const at = [...game.plan.world.buildings.values()].find(
+				(b) => b.landmark === id,
+			)
+			return (
+				<Card key={id} style={s.wide}>
+					<Say as="strong" lines={1}>
+						{workName(id, locale)}
+						{stages > 1
+							? ` · ${fill(copy.ui.stage, { n: stage, x: stages })}`
+							: ''}
+					</Say>
+					{progress === undefined ? null : (
+						<Bar value={progress} label={copy.ui.underway} />
+					)}
+					{refusal === 'done' ? (
+						<Say color={COLOR.jade}>{copy.ui.done}</Say>
+					) : (
+						<>
+							<Cost cost={game.workCost(id)} game={game} locale={locale} />
+							<Say as="small" color={COLOR.faint} lines={1}>
+								{fill(copy.ui.days, { n: days })} · {copy.ui.prestige} +
+								{prestige}
+								{serves ? ` · ${copy.needs[serves.need]}` : ''}
+							</Say>
+						</>
+					)}
+					{refusal && refusal !== 'cost' && refusal !== 'done' ? (
+						<Say as="small" color={COLOR.gold}>
+							{refusal === 'chapter' && from > chapter
+								? opening(from, locale)
+								: copy.refusals[refusal]}
+						</Say>
+					) : null}
+					<View style={s.actions}>
+						{!refusal || refusal === 'cost' ? (
+							<Button
+								main
+								label={copy.ui.begin}
+								disabled={refusal === 'cost'}
+								onPress={() => {
+									act(() => game.startWork(id))
+								}}
+							/>
+						) : null}
+						{at ? (
+							<Button
+								label={copy.ui.show}
+								onPress={() => {
+									flyTo([at.x, at.z], 260)
+								}}
+							/>
+						) : null}
+					</View>
+				</Card>
+			)
+		})
+}
+
+const s = StyleSheet.create({
+	cards: { gap: 8, paddingVertical: 8 },
+	card: {
+		width: WIDTH,
+		borderRadius: 14,
+		borderCurve: 'continuous',
+		overflow: 'hidden',
+		backgroundColor: COLOR.raised,
+	},
+	closed: { opacity: 0.45 },
+	pressed: { opacity: 0.7 },
+	text: { padding: 8, gap: 4 },
+	makes: { flexDirection: 'row', gap: 6 },
+	wide: { width: 270, minHeight: 148 },
+	actions: { flexDirection: 'row', gap: 8, marginTop: 'auto' },
+})
