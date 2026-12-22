@@ -1,54 +1,50 @@
 ---
 title: Cretia
 date: 2017
-description: ERP for small and medium sized companies in Mexico, expenses, sales, inventory, payments and more.
+description: All-in-one ERP and field operations platform for Mexican SMEs — CRM, quotes, inventory, payments, POS, and CFDI 4.0 invoicing.
 url: https://www.cretia.app
 highlight:
   logoUrl: 'https://cretia.app/assets/maskable-icon.png'
   color: '#dddddd'
-tags: [react-native, nodejs, graphql, mongodb]
+tags: [react-native, expo, graphql, mongodb, cloudflare, fly.io]
 ---
 
 # Cretia
 
 ![Cretia website landing page](/images/cretia--screenshot_home.webp)
 
-Cretia has been my biggest baby of them all, I've learned in this project like in no other.
+[Cretia](https://www.cretia.app) is my longest-running project — and the one I have learned the most from.
 
-## Web App
+## From internal utility to SME platform
+
+It started around 2016 as a small AngularJS utility for my dad's pest control company (Fucesa). Over the years it became my proving ground for Redux, Angular 2, Svelte, Swift with CoreData, WatermelonDB, and eventually a full TypeScript monorepo spanning mobile, web, and backend services.
+
+Today Cretia is a SaaS platform with over 16 modules built for Mexican SMEs and field-service companies: CRM, field jobs, quotes, payment links, inventory, fleet management, point of sale (progressively replacing Poster POS at [TOLO](/en/projects/tolo)), and **CFDI 4.0 electronic invoicing** (issued through an authorized PAC provider).
 
 ![Sign in page](/images/cretia--screenshot_signin.webp)
 
 > Sign in page
 
-It started as a simple project, a small utility for my dad's pest control company, the first iteration was using the most popular framework at the time, AngularJS, we're talking around 2016; as it evolved I researched and used several technologies like Redux, css-modules, css flex and grid, Angular 2, Svelte, Watermelon DB for the mobile app, and also it made me learn Swift with CoreData. Currently it uses cutting edge technologies like React, NodeJS, GraphQL, Docker, MongoDB, AWS services, React Native, and a lot more.
+Some of its highlights:
 
-Cretia is now a Sass bussiness with over 16 different modules that solve different issues of bussinesses, even tho it started it's focus on Pest Control companies, it's also a CRM for small Mexican businesses; it's comprehended on a Mobile App, two Web Applications for different users and a set of microservices and one GraphQL API.
-
-Some of it's highlights are:
-
-- Custom authentication mechanisms, no Auth0
-- Special sign-in mechanisms including Apple, Google, MagicLink and WebAuthn.
-- Fully featured PWA
-- Multi-language support
-- Offline-ready mobile app that syncs data when network is available
+- Custom authentication supporting Apple, Google, Magic Link, and WebAuthn — without third-party auth lock-in
+- Offline-ready mobile app for field technicians that syncs jobs, evidence, and reports once back online
+- Mexican fiscal compliance built into the core: CFDI 4.0 stamping, payment complements, payroll, and SAT validations
+- Multi-language support and a Chrome extension for browser workflows
 
 ![Dashboard view](/images/cretia--screenshot_dashboard.webp)
 
 > Dashboard view
 
-Currently it serves a little over 50 users but it's still growing. We are aiming to convert it to the most beautiful and easiest to use ERP system for small businesses in Mexico.
+## Architecture
 
-You can get more information about Cretia in the [website](https://www.cretia.app/).
+The platform lives in a Bun monorepo with over 3,200 merged PRs across web apps, an Expo / React Native mobile app, a Chrome extension, private and public Apollo GraphQL APIs, Hono services, webhook and cron workers, and React-based PDF and email generators.
 
-## APIs
+- **Mobile App** — Built with Expo, Expo Router, and React Native (v2.262 live on the [App Store](https://apps.apple.com/app/cretia/id1587428597) and [Google Play](https://play.google.com/store/apps/details?id=app.cretia.android), with over 230 iOS builds shipped). It replaced the original Swift + CoreData app so iOS and Android share one codebase, with offline support and peer-to-peer sync on iOS for field crews.
+- **APIs & Infrastructure** — GraphQL (Apollo Server) and Hono services backed by MongoDB and Valkey, running across Fly.io, Cloudflare Workers, and AWS, with Sentry monitoring across services.
 
-The API is built using GraphQL, which is used to serve both the web and mobile app. The database is hosted on MongoDB Cloud, while the Node servers are hosted on Amazon Web Services (AWS) using the Elastic Container Service (ECS) for scalability.
+## Usage & Traction
 
-In addition to this, some microservices are used to handle specific tasks such as sending and receiving emails, listening for Stripe webhooks, and more. This allows for a more efficient and streamlined approach to managing the platform, as these tasks can be handled independently from the main API.
+Cretia powers daily field and administrative operations for real businesses like Fucesa and TOLO. In a 30-day PostHog snapshot (September 2026), the marketing site recorded **2,319 visitors** and **2,654 pageviews** (~39% on the pricing page), while product activity logged **403 service-creation events** and **41 invoices** stamped in a single month.
 
-## Mobile App
-
-The mobile application was developed using React Native, a popular framework for creating cross-platform mobile applications. It leverages the Apollo Client to communicate with the GraphQL API, allowing for a more efficient and secure exchange of data. The app also supports offline mode and Peer to Peer communication features on iOS, so that in-field workers can easily distribute the work and synchronize their data without an internet connection.
-
-The initial version of the app was written in Swift and CoreData, but as the requirements of the project grew and the need to support Android devices became apparent, I decided to rewrite the application in React Native. This allowed me to create a single codebase that could be used across multiple platforms, making the development process more efficient and cost-effective.
+You can learn more at [cretia.app](https://www.cretia.app/).

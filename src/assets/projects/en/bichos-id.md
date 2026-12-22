@@ -5,7 +5,7 @@ date: 2024
 url: https://bichos-id.fucesa.com
 repository:
   url: https://github.com/cesargdm/bichos-id
-tags: [expo, react-native, nextjs, openai, postgres]
+tags: [expo, react-native, nextjs, openai, cloudflare-d1]
 ---
 
 # Bichos ID
@@ -33,15 +33,15 @@ Identification happens server-side, in `apps/next/app/api/v1/ai/vision/route.ts`
 Two details make it cheap enough to run:
 
 - **The prompt asks for an image quality rating.** The model scores composition, lighting and sharpness from 0 to 10 alongside the identification. That rating is what decides whether a new photo replaces the stored one for a species, so the gallery improves as people submit better shots.
-- **The expensive description is generated once.** The taxonomy call runs per scan, but the long description, habitat and venom classification are only requested the first time a species is seen, then cached in Postgres. Every later scan of the same organism is one vision call.
+- **The expensive description is generated once.** The taxonomy call runs per scan, but the long description, habitat and venom classification are only requested the first time a species is seen, then cached in Cloudflare D1. Every later scan of the same organism is one vision call.
 
 Scans are deduplicated by SHA-256 of the image before anything is written, so re-uploading the same photo doesn't re-store it.
 
 ## Storage and indexing
 
-Data lives in Neon Postgres, queried with Kysely; images go to Cloudflare R2 through the S3 client, keyed by taxonomy path and content hash, and served immutable.
+The web app and API run on Cloudflare Workers (migrated off Vercel, Neon Postgres and Upstash Redis in September 2026). The species catalogue lives in Cloudflare D1, rate limits in Cloudflare KV, and images in Cloudflare R2 through the S3 client, keyed by taxonomy path and content hash and served immutable.
 
-The interesting constraint is what counts as a page worth indexing. A scan that only resolves to a family — no genus, no species — produces a stub with a trailing-dash slug and nothing to read, exactly the kind of page Search Console files under "Crawled — currently not indexed". So an organism is indexable only when it has a common name, a description _and_ a species-level classification; anything short of that is marked `noindex` and kept out of the sitemap. That rule is written twice, once in TypeScript and once as a SQL predicate, so the sitemap can filter without pulling every description across the wire.
+The interesting constraint is what counts as a page worth indexing. A scan that only resolves to a family — no genus, no species — produces a stub with a trailing-dash slug and nothing to read, exactly the kind of page Search Console files under "Crawled — currently not indexed". So an organism is indexable only when it has a common name, a description _and_ a species-level classification; anything short of that is marked `noindex` and kept out of the sitemap. That rule is written twice, once in TypeScript and once as a SQL predicate, so the sitemap can filter without pulling every description across the wire. Today that catalogue exposes **222 indexed species pages** on the web.
 
 Geolocation from the request is passed into the prompt when available — country and region meaningfully narrow which species are plausible.
 

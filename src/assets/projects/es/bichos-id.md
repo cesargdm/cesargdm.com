@@ -5,7 +5,7 @@ date: 2024
 url: https://bichos-id.fucesa.com
 repository:
   url: https://github.com/cesargdm/bichos-id
-tags: [expo, react-native, nextjs, openai, postgres]
+tags: [expo, react-native, nextjs, openai, cloudflare-d1]
 ---
 
 # Bichos ID
@@ -33,15 +33,15 @@ La identificación ocurre en el servidor, en `apps/next/app/api/v1/ai/vision/rou
 Dos detalles lo vuelven lo bastante barato como para sostenerlo:
 
 - **El prompt pide una calificación de calidad de imagen.** El modelo evalúa composición, iluminación y nitidez del 0 al 10 junto con la identificación. Esa calificación es la que decide si una foto nueva reemplaza a la guardada para una especie, así que la galería mejora conforme la gente sube mejores tomas.
-- **La descripción cara se genera una sola vez.** La llamada de taxonomía corre en cada escaneo, pero la descripción larga, el hábitat y la clasificación de veneno solo se piden la primera vez que se ve una especie, y luego se guardan en Postgres. Cada escaneo posterior del mismo organismo es una sola llamada de visión.
+- **La descripción cara se genera una sola vez.** La llamada de taxonomía corre en cada escaneo, pero la descripción larga, el hábitat y la clasificación de veneno solo se piden la primera vez que se ve una especie, y luego se guardan en Cloudflare D1. Cada escaneo posterior del mismo organismo es una sola llamada de visión.
 
 Los escaneos se deduplican por SHA-256 de la imagen antes de escribir nada, así que volver a subir la misma foto no la vuelve a almacenar.
 
 ## Almacenamiento e indexación
 
-Los datos viven en Neon Postgres, consultados con Kysely; las imágenes van a Cloudflare R2 mediante el cliente de S3, con una llave formada por la ruta taxonómica y el hash del contenido, y se sirven como inmutables.
+La app web y la API corren en Cloudflare Workers (migradas desde Vercel, Neon Postgres y Upstash Redis en septiembre de 2026). El catálogo de especies vive en Cloudflare D1, el rate limiting en Cloudflare KV y las imágenes van a Cloudflare R2 mediante el cliente de S3, con una llave formada por la ruta taxonómica y el hash del contenido, servidas como inmutables.
 
-La restricción interesante es qué cuenta como una página que valga la pena indexar. Un escaneo que solo llega hasta la familia — sin género, sin especie — produce un fragmento con un slug terminado en guion y nada que leer, justo el tipo de página que Search Console archiva como "Rastreada: actualmente sin indexar". Por eso un organismo es indexable únicamente cuando tiene nombre común, descripción _y_ clasificación a nivel especie; lo que no llegue a eso se marca `noindex` y se queda fuera del sitemap. Esa regla está escrita dos veces, una en TypeScript y otra como predicado SQL, para que el sitemap pueda filtrar sin traerse todas las descripciones por la red.
+La restricción interesante es qué cuenta como una página que valga la pena indexar. Un escaneo que solo llega hasta la familia — sin género, sin especie — produce un fragmento con un slug terminado en guion y nada que leer, justo el tipo de página que Search Console archiva como "Rastreada: actualmente sin indexar". Por eso un organismo es indexable únicamente cuando tiene nombre común, descripción _y_ clasificación a nivel especie; lo que no llegue a eso se marca `noindex` y se queda fuera del sitemap. Esa regla está escrita dos veces, una en TypeScript y otra como predicado SQL, para que el sitemap pueda filtrar sin traerse todas las descripciones por la red. Hoy ese catálogo expone **222 páginas de especies indexadas** en la web.
 
 Cuando está disponible, la geolocalización de la petición entra al prompt: país y región reducen de forma significativa qué especies son plausibles.
 
