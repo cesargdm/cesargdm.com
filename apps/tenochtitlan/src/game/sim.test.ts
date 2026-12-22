@@ -55,6 +55,35 @@ describe('the game', () => {
 		expect(loaded.state).toEqual(copy(game.state))
 	})
 
+	test('an army needs living men, and spares a town that became an ally', () => {
+		const game = start()
+		game.state.chapter = 4
+		game.state.stocks.maize = 1000
+		expect(game.checkMarch([99], 'tlatelolco')).toBe('people')
+		game.state.squads.push({
+			id: 99,
+			side: 'mexica',
+			unit: 'levy',
+			x: 0,
+			z: 0,
+			men: 20,
+			health: 20 * unitRule('levy').hp,
+			morale: 80,
+			captives: 0,
+			path: [],
+			rest: 0,
+			skill: 0,
+		})
+		expect(game.march([99, 100], 'tlatelolco')).toBeUndefined()
+		const [sent] = game.state.expeditions
+		expect(sent!.squads).toEqual([99])
+		const ally = { status: 'held', burden: 'ally', loyalty: 100 } as const
+		game.state.provinces.tlatelolco = { ...ally }
+		game.arrive(sent!)
+		expect(game.state.provinces.tlatelolco).toEqual(ally)
+		expect(game.state.squads[0]!.men).toBe(20)
+	})
+
 	test('Tlatelolco, once won, is still there after loading', () => {
 		const game = start()
 		game.raid(2)

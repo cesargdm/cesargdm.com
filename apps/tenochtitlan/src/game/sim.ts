@@ -1183,17 +1183,21 @@ export class Game {
 	checkMarch(ids: number[], to: Province): Refusal | undefined {
 		if (provinceRule(to).chapter > this.state.chapter) return 'chapter'
 		if (this.state.provinces[to].status === 'held') return 'done'
-		if (!ids.length) return 'people'
+		if (!this.mustered(ids).length) return 'people'
 		if (this.state.expeditions.some((e) => e.to === to)) return 'wait'
 		return this.affords(this.supplies(ids, to)) ? undefined : 'cost'
 	}
 
+	/** Those of the city's squads that are alive and at home. */
+	mustered(ids: number[]) {
+		return this.state.squads.filter(
+			(s) => s.side === 'mexica' && !s.away && ids.includes(s.id),
+		)
+	}
+
 	/** Toasted maize the porters carry. */
 	supplies(ids: number[], to: Province): Amounts {
-		const men = this.state.squads.reduce(
-			(sum, s) => sum + (ids.includes(s.id) ? s.men : 0),
-			0,
-		)
+		const men = this.mustered(ids).reduce((sum, s) => sum + s.men, 0)
 		return { maize: Math.ceil((men * provinceRule(to).march) / 60) }
 	}
 
@@ -1201,18 +1205,18 @@ export class Game {
 		const refusal = this.checkMarch(ids, to)
 		if (refusal) return refusal
 		this.pay(this.supplies(ids, to))
+		const squads = this.mustered(ids)
 		const { march } = provinceRule(to)
 		this.state.expeditions.push({
 			to,
-			squads: ids,
+			squads: squads.map((s) => s.id),
 			arrives: this.state.day + march,
 			returns: this.state.day + march * 2,
 		})
-		for (const squad of this.state.squads)
-			if (ids.includes(squad.id)) {
-				squad.away = true
-				squad.path = []
-			}
+		for (const squad of squads) {
+			squad.away = true
+			squad.path = []
+		}
 		return undefined
 	}
 
@@ -2190,6 +2194,8 @@ export class Game {
 
 	arrive(expedition: Expedition) {
 		const { state } = this
+		// An embassy may have won the town over while the army was on the road.
+		if (state.provinces[expedition.to].status === 'held') return
 		const target = provinceRule(expedition.to)
 		const squads = state.squads.filter((s) => expedition.squads.includes(s.id))
 		const ours =

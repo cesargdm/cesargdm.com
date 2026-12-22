@@ -19,7 +19,7 @@ import type { Drawing, Rank, Report, Tile } from './city/protocol'
 import { GAME_COPY } from './game/copy'
 import type { Menu, Step } from './game/copy'
 import { provinceRule } from './game/provinces'
-import { BUILDINGS, CHAPTERS, GOODS, rule, unitRule } from './game/rules'
+import { BUILDINGS, GOODS, rule, unitRule } from './game/rules'
 import type { GameBuilding } from './game/rules'
 import { Game } from './game/sim'
 import type { News, Refusal, State } from './game/sim'
@@ -220,7 +220,8 @@ export default function Play({
 	const [angle, setAngle] = useState(0)
 	const [details, setDetails] = useState(false)
 	const [tint, setTint] = useState<Tint>('')
-	const [chosen, setChosen] = useState<number[]>([])
+	const [picked, setChosen] = useState<number[]>([])
+	const chosen = picked.filter((id) => state.squads.some((s) => s.id === id))
 	/** The game waits while a letter lies open. */
 	const [letter, setLetter] = useState<
 		'story' | 'petition' | 'terms' | undefined
@@ -524,7 +525,6 @@ export default function Play({
 	const desk: Desk = { game, locale, act, flyTo }
 	const step =
 		state.chapter === 0 ? STEPS.find(([, , done]) => !done(game)) : undefined
-	const year = CHAPTERS[state.chapter]!.year
 	const calls: { icon: IconId; text: string; onPress: () => void }[] = []
 	const verdict = state.verdicts?.[0]
 	if (verdict)
@@ -691,7 +691,7 @@ export default function Play({
 						>
 							{reignOver
 								? copy.ui.nextReign
-								: `${year} · ${copy.chapters[state.chapter]!.title}`}
+								: `${game.year} · ${copy.chapters[state.chapter]!.title}`}
 						</Say>
 					</Pressable>
 					{open?.type === 'sheet'
