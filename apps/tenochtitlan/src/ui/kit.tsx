@@ -8,6 +8,7 @@ import { GAME_COPY } from '../game/copy'
 import { rule } from '../game/rules'
 import type { Amounts, GameBuilding, Stock } from '../game/rules'
 import type { Game, Refusal } from '../game/sim'
+
 import { ICONS } from './icons'
 import type { IconId } from './icons'
 import { besideText, signed } from './words'
@@ -343,10 +344,7 @@ export function Facts({
 		rule(kind)
 	const rows: [string, ReactNode][] = []
 	if (home)
-		rows.push([
-			copy.ui.room,
-			`${home.people} · ${copy.classes[home.class]}`,
-		])
+		rows.push([copy.ui.room, `${home.people} · ${copy.classes[home.class]}`])
 	if (jobs)
 		rows.push([copy.ui.jobs, `${jobs.count} · ${copy.classes[jobs.class]}`])
 	if (makes?.in)
@@ -366,8 +364,7 @@ export function Facts({
 			besideText(kind, locale),
 			home ? `${copy.ui.mood} +${near.gain}` : `+${near.gain}%`,
 		])
-	if (charm)
-		rows.push([copy.ui.charm, `+${charm.gain} · ${charm.radius} m`])
+	if (charm) rows.push([copy.ui.charm, `+${charm.gain} · ${charm.radius} m`])
 	return rows.map(([name, value]) => (
 		<Line key={name} name={name}>
 			{value}

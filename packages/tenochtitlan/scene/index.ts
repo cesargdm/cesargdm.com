@@ -1,6 +1,7 @@
 import {
 	ACESFilmicToneMapping,
 	BoxGeometry,
+	ConeGeometry,
 	EdgesGeometry,
 	Frustum,
 	LineBasicMaterial,
@@ -8,6 +9,7 @@ import {
 	MathUtils,
 	Matrix4,
 	Mesh,
+	MeshBasicMaterial,
 	PerspectiveCamera,
 	Plane,
 	Raycaster,
@@ -22,12 +24,14 @@ import type { City } from '../city'
 import { buildCrowd } from '../crowd'
 import { LANDMARKS } from '../data'
 import type { Vec2 } from '../geo'
+import { createLife } from '../life'
+import type { Figure, LifeOptions, Portrait } from '../life'
 import type { View } from '../places'
 import { TERRAIN } from '../terrain'
 import type { Building } from '../world'
 
 import { createCityView } from './city'
-import { createCrowd } from './crowd'
+import { createCrowd, createPeople } from './crowd'
 import { createEnvironment, createWater } from './environment'
 import { heightSampler, terrainMesh } from './ground'
 import { HOUSE_MODELS } from './houses'
@@ -60,6 +64,7 @@ export type TenochtitlanScene = Awaited<ReturnType<typeof createScene>>
 export type Pick = {
 	point: Vector3 | null
 	building: Building | undefined
+	person: Portrait | undefined
 }
 
 const RANGE = 14_000
@@ -67,12 +72,28 @@ const RANGE = 14_000
 const CROWD_REST = 12
 /** Seconds between redraws of the shadows while the camera moves. */
 const SHADOW_REST = 0.08
+/** Metres round the view within which citizens are followed one by one. */
+const LIVING = 170
+/** Height of the camera above which they are too small to tell apart. */
+const LOFTY = 330
+/** Hours the light stays as it is. */
+const LIGHT_REST = 0.08
+
+/** Share of people out of doors. */
+const awakeAt = (hour: number) =>
+	Math.min(
+		MathUtils.smoothstep(hour, 4.6, 6.8),
+		1 - 0.95 * MathUtils.smoothstep(hour, 18.2, 21),
+	)
 
 export async function createScene(
 	canvas: HTMLCanvasElement,
 	{ world }: City,
 	options: {
 		hour: number
+		/** What the city offers its people. */
+		life: Omit<LifeOptions, 'zones'>
+		onHour?: (hour: number) => void
 		view: View
 		still: boolean
 		labels: Label[]
@@ -107,6 +128,7 @@ export async function createScene(
 	renderer.shadowMap.autoUpdate = false
 
 	const scene = new Scene()
+	let shadowStale = true
 	const camera = new PerspectiveCamera(42, 1, 1, 180_000)
 	const environment = createEnvironment(renderer, scene)
 	environment.setHour(options.hour)
@@ -132,8 +154,25 @@ export async function createScene(
 			([id, model]) => [id, model.zones],
 		),
 	)
+	const crowding = {
+		time,
+		sun,
+		bubble: { value: new Vector3() },
+		awake: { value: awakeAt(options.hour) },
+	}
+	const life = createLife(world, { ...options.life, zones })
+	life.setHour(options.hour)
+	const people = createPeople(crowding)
+	scene.add(people.root)
+	let lit = options.hour
+	const light = (hour: number) => {
+		lit = hour
+		environment.setHour(hour)
+		crowding.awake.value = awakeAt(hour)
+		shadowStale = true
+	}
 	const gather = async () =>
-		createCrowd(await buildCrowd(world, zones), time, sun)
+		createCrowd(await buildCrowd(world, zones), crowding)
 	let crowd = await gather()
 	scene.add(crowd.root)
 	let crowdStale = false
@@ -221,8 +260,10 @@ export async function createScene(
 				? hit.object.userData['building']
 				: hit.object.userData['buildings'][hit.instanceId])
 		const point = raycaster.ray.intersectPlane(lake, new Vector3())
+		const person = personAt(point)
 		return {
 			point,
+			person: person && life.describe(person),
 			building:
 				id === undefined
 					? point
@@ -231,6 +272,35 @@ export async function createScene(
 					: world.buildings.get(id),
 		}
 	}
+	/** Whoever stands closest to the line of sight. */
+	const personAt = (point: Vector3 | null): Figure | undefined => {
+		const { ray } = raycaster
+		const eye = ray.origin
+		// Someone behind the ground that was tapped is not meant.
+		const farthest = (point?.distanceTo(eye) ?? 400) + 25
+		let best: Figure | undefined
+		let least = 1
+		for (const person of life) {
+			chest.set(person.x, person.y + 0.9, person.z)
+			const away = chest.distanceTo(eye)
+			if (away > farthest) continue
+			const gap = ray.distanceToPoint(chest) / Math.max(0.9, away * 0.018)
+			if (gap < least) {
+				least = gap
+				best = person
+			}
+		}
+		return best
+	}
+	const chest = new Vector3()
+	const mark = new Mesh(
+		new ConeGeometry(0.28, 0.6, 4).rotateX(Math.PI),
+		new MeshBasicMaterial({ color: '#ffd166' }),
+	)
+	mark.visible = false
+	scene.add(mark)
+	let followed: string | undefined
+	let pace = 1
 	const select = (building: Building | undefined) => {
 		outline.visible = Boolean(building)
 		if (!building) return
@@ -375,7 +445,6 @@ export async function createScene(
 	resize()
 
 	const shadowEye = new Vector3()
-	let shadowStale = true
 	let shadowRest = 0
 	const view = new Frustum()
 	const looking = new Matrix4()
@@ -417,19 +486,49 @@ export async function createScene(
 		}
 
 		options.onFrame?.(seconds)
-		if (!options.still) time.value += seconds
+		const passed = options.still ? 0 : seconds * pace
+		time.value += passed
+		const { x: tx, z: tz } = controls.target
+		// Between the eye and what it looks at, but not far from either.
+		const lean = Math.min(0.5, 60 / camera.position.distanceTo(controls.target))
+		life.update(
+			passed,
+			[
+				tx + (camera.position.x - tx) * lean,
+				tz + (camera.position.z - tz) * lean,
+			],
+			altitude < LOFTY ? LIVING : 0,
+		)
+		crowding.bubble.value.set(
+			tx + (camera.position.x - tx) * lean,
+			tz + (camera.position.z - tz) * lean,
+			life.reach,
+		)
+		people.update(life, camera)
+		if (Math.abs(life.hour - lit) > LIGHT_REST) {
+			light(life.hour)
+			options.onHour?.(life.hour)
+		}
+		const shown = followed === undefined ? undefined : life.find(followed)
+		mark.visible = Boolean(shown?.seen)
+		if (shown)
+			mark.position.set(
+				shown.x,
+				shown.y + 2.5 + Math.sin(time.value * 3) * 0.12,
+				shown.z,
+			)
 		crowdRest -= seconds
 		if (crowdStale && crowdRest < 0) {
 			crowdStale = false
 			crowdRest = CROWD_REST
-			void gather().then((people) => {
+			void gather().then((walkers) => {
 				if (events.signal.aborted) {
-					people.dispose()
+					walkers.dispose()
 					return
 				}
 				scene.remove(crowd.root)
 				crowd.dispose()
-				crowd = people
+				crowd = walkers
 				scene.add(crowd.root)
 				shadowStale = true
 			})
@@ -440,7 +539,7 @@ export async function createScene(
 		if (city.refresh()) shadowStale = true
 		const distance = camera.position.distanceTo(controls.target)
 		shadowRest -= seconds
-		let light: Frustum | undefined
+		let lamp: Frustum | undefined
 		if (
 			shadowRest < 0 &&
 			(shadowStale || shadowEye.distanceTo(camera.position) > distance * 0.04)
@@ -452,15 +551,15 @@ export async function createScene(
 			const reach =
 				1.5 **
 				Math.ceil(Math.log(MathUtils.clamp(distance, 90, 2600)) / Math.log(1.5))
-			light = environment.aimSun(controls.target, reach)
+			lamp = environment.aimSun(controls.target, reach)
 			renderer.shadowMap.needsUpdate = true
 		}
 		looking.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
-		if (light || !looking.equals(looked)) {
+		if (lamp || !looking.equals(looked)) {
 			looked.copy(looking)
 			view.setFromProjectionMatrix(looking)
 			crowd.update(camera, view)
-			city.update(camera, view, light)
+			city.update(camera, view, lamp)
 		}
 		renderer.render(scene, camera)
 		placeLabels(width, height)
@@ -469,7 +568,7 @@ export async function createScene(
 	return {
 		spot,
 		/** For whoever draws more on the map. */
-		stage: { root: scene, time, sun, camera, modelOf: city.modelOf },
+		stage: { root: scene, crowding, camera, modelOf: city.modelOf },
 		/** Where the camera looks. */
 		get centre(): Vec2 {
 			return [controls.target.x, controls.target.z]
@@ -477,8 +576,21 @@ export async function createScene(
 		select,
 		flyTo,
 		setHour(hour: number) {
-			environment.setHour(hour)
-			shadowStale = true
+			life.setHour(hour)
+			light(hour)
+		},
+		/** How fast people live; at nought everyone stands still. */
+		setPace(next: number) {
+			pace = next
+		},
+		/** Marks someone on the map, until told of another. */
+		follow(id: string | undefined) {
+			followed = id
+		},
+		/** How someone fares now; undefined once out of the view's reach. */
+		person(id: string) {
+			const person = life.find(id)
+			return person && life.describe(person)
 		},
 		dispose() {
 			events.abort()
@@ -492,6 +604,8 @@ export async function createScene(
 				if (object instanceof Mesh) object.geometry.dispose()
 			})
 			crowd.dispose()
+			people.dispose()
+			life.dispose()
 			for (const material of [...Object.values(materials), water.material])
 				material.dispose()
 			surfaces.dispose()

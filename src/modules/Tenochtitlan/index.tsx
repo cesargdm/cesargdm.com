@@ -2,6 +2,9 @@ import { IconX } from '@tabler/icons-react'
 import { TENOCHTITLAN_COPY } from '@tenochtitlan/copy'
 import { SOURCES, TOWNS } from '@tenochtitlan/data'
 import { HOUSE_NOTES } from '@tenochtitlan/house-notes'
+import { DRIVES } from '@tenochtitlan/life'
+import type { Portrait } from '@tenochtitlan/life'
+import { doingNow, LIFE_COPY, tradeOf } from '@tenochtitlan/life-copy'
 import { CITY, LABELS, PLACES, START_HOUR, viewOf } from '@tenochtitlan/places'
 import type { Place, View } from '@tenochtitlan/places'
 import type { TenochtitlanScene } from '@tenochtitlan/scene'
@@ -19,8 +22,12 @@ const LAKE: View = { x: 600, z: 900, distance: 7200, heading: 118, pitch: 11 }
 const VIEWS: Record<string, View> = { city: CITY, street: STREET, lake: LAKE }
 
 /** The city of 1519 to look round. */
+/** Where the steam baths stood is not known, so no one here can reach one. */
+const SHOWN = DRIVES.filter((drive) => drive !== 'dirt')
+
 export default function Tenochtitlan({ locale }: { locale: Locale }) {
 	const copy = TENOCHTITLAN_COPY[locale]
+	const life = LIFE_COPY[locale]
 	const canvas = useRef<HTMLCanvasElement>(null)
 	const labels = useRef(new Map<string, HTMLElement>())
 	const scene = useRef<TenochtitlanScene>(undefined)
@@ -28,6 +35,7 @@ export default function Tenochtitlan({ locale }: { locale: Locale }) {
 	const [hour, setHour] = useState(START_HOUR)
 	const [place, setPlace] = useState<Place>()
 	const [building, setBuilding] = useState<Building>()
+	const [person, setPerson] = useState<Portrait>()
 
 	useEffect(() => {
 		const controller = new AbortController()
@@ -56,7 +64,21 @@ export default function Tenochtitlan({ locale }: { locale: Locale }) {
 							? [{ ...label, major: label.major ?? false, element }]
 							: []
 					}),
-					onPick({ building: picked }) {
+					life: {
+						year: 1519,
+						serves: ({ kind, landmark }) =>
+							landmark === 'market'
+								? { need: 'market', radius: 190 }
+								: kind === 'temple'
+									? { need: 'faith', radius: 280 }
+									: undefined,
+						peddlers: true,
+					},
+					onHour: setHour,
+					onPick({ building: found, person: met }) {
+						const picked = met ? undefined : found
+						setPerson(met)
+						scene.current?.follow(met?.id)
 						scene.current?.select(picked)
 						setBuilding(picked)
 						setPlace(PLACES.find((item) => item.id === picked?.landmark))
@@ -83,10 +105,21 @@ export default function Tenochtitlan({ locale }: { locale: Locale }) {
 		}
 	}, [])
 
+	const personId = person?.id
+	useEffect(() => {
+		if (!personId) return
+		const timer = setInterval(() => {
+			const now = scene.current?.person(personId)
+			if (now) setPerson(now)
+		}, 500)
+		return () => {
+			clearInterval(timer)
+		}
+	}, [personId])
+
 	const open = (next: Place) => {
+		close()
 		setPlace(next)
-		setBuilding(undefined)
-		scene.current?.select(undefined)
 		scene.current?.flyTo(viewOf(next))
 	}
 	const show = (view: View) => {
@@ -96,10 +129,13 @@ export default function Tenochtitlan({ locale }: { locale: Locale }) {
 	const close = () => {
 		setPlace(undefined)
 		setBuilding(undefined)
+		setPerson(undefined)
 		scene.current?.select(undefined)
+		scene.current?.follow(undefined)
 	}
 
-	const clock = `${Math.floor(hour)}:${String(Math.round((hour % 1) * 60)).padStart(2, '0')}`
+	const minutes = Math.floor(hour * 60)
+	const clock = `${Math.floor(minutes / 60)}:${String(minutes % 60).padStart(2, '0')}`
 
 	return (
 		<section className={s.frame} aria-label={copy.canvas}>
@@ -165,8 +201,8 @@ export default function Tenochtitlan({ locale }: { locale: Locale }) {
 						<Slider
 							aria-label={copy.hour}
 							aria-valuetext={clock}
-							min={6.5}
-							max={17.6}
+							min={0}
+							max={23.9}
 							step={0.1}
 							value={hour}
 							onChange={(event) => {
@@ -184,7 +220,7 @@ export default function Tenochtitlan({ locale }: { locale: Locale }) {
 				</output>
 			)}
 
-			{place || building ? (
+			{place || building || person ? (
 				<aside className={s.panel}>
 					<button
 						type="button"
@@ -206,6 +242,34 @@ export default function Tenochtitlan({ locale }: { locale: Locale }) {
 									</li>
 								))}
 							</ul>
+						</>
+					) : null}
+					{person ? (
+						<>
+							<h2>{person.name}</h2>
+							<p>
+								{tradeOf(locale, person)}, {life.years(person.age)}
+							</p>
+							<p>
+								{doingNow(locale, person)}. {life.reasons[person.reason]}.
+							</p>
+							<dl className={s.drives}>
+								{SHOWN.map((drive) => (
+									<div key={drive}>
+										<dt>{life.wellbeing[drive]}</dt>
+										<dd>
+											<meter
+												aria-label={life.wellbeing[drive]}
+												value={1 - person.drives[drive]}
+												high={0.7}
+												low={0.35}
+												optimum={1}
+											/>
+										</dd>
+									</div>
+								))}
+							</dl>
+							<p className={s.evidence}>{copy.imagined}</p>
 						</>
 					) : null}
 					{!place && building && building.kind !== 'landmark' ? (

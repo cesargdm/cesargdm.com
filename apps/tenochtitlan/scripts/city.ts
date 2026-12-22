@@ -31,7 +31,9 @@ const data = Object.fromEntries(
 	await Promise.all(
 		(['near.bin', 'far.bin', 'surfaces.webp'] as const).map(async (name) => {
 			const bytes = await Bun.file(path.join(files, name)).bytes()
-			const type = name.endsWith('webp') ? 'image/webp' : 'application/octet-stream'
+			const type = name.endsWith('webp')
+				? 'image/webp'
+				: 'application/octet-stream'
 			return [name, `data:${type};base64,${bytes.toBase64()}`] as const
 		}),
 	),
@@ -40,5 +42,7 @@ const script = `const FILES = ${JSON.stringify(data)};\n${await outputs[0]!.text
 const page = await Bun.file(path.join(app, 'src/city/page.html')).text()
 await Bun.write(
 	path.join(app, 'assets/city.html'),
-	page.replace('/* city */', () => script.replaceAll('</script', String.raw`<\/script`)),
+	page.replace('/* city */', () =>
+		script.replaceAll('</script', String.raw`<\/script`),
+	),
 )

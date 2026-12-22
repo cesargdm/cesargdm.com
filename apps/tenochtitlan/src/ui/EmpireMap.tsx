@@ -8,6 +8,7 @@ import Svg, { Polygon, Rect } from 'react-native-svg'
 import { GAME_COPY } from '../game/copy'
 import { provinceRule } from '../game/provinces'
 import type { Province } from '../game/provinces'
+
 import { Button, COLOR, Row, Say } from './kit'
 import type { Desk } from './kit'
 

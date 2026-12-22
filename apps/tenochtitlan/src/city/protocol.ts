@@ -1,3 +1,4 @@
+import type { Portrait } from '@city/life'
 import type { Locale } from '@city/locale'
 import type { View } from '@city/places'
 import type { Building, Rect, WorldChange } from '@city/world'
@@ -41,6 +42,8 @@ export type Order =
 	| { type: 'aim'; at: { x: number; y: number } | null }
 	| { type: 'fly'; view: View }
 	| { type: 'select'; id: number | null }
+	| { type: 'follow'; id: string | null }
+	| { type: 'pace'; pace: number }
 
 /** What the page reports back. */
 export type Report =
@@ -52,7 +55,10 @@ export type Report =
 			point: { x: number; z: number } | null
 			screen: { x: number; y: number }
 			building?: Building
+			person?: Portrait
 	  }
+	/** The person followed, every so often. */
+	| { type: 'person'; person: Portrait }
 	| { type: 'place'; id: string }
 	| { type: 'rank'; id: number }
 	| { type: 'aim'; x: number; z: number }

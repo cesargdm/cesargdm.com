@@ -15,11 +15,20 @@ export const KIND = {
 	seller: 64,
 	cargo: 128,
 	ferry: 256,
+	jar: 512,
+	staff: 1024,
+	stick: 2048,
+	elder: 4096,
+	metate: 8192,
+	loom: 16384,
 } as const
 
 /** Shares of each kind of person; they need not add up to 1. */
 export type Mix = Partial<
-	Record<Exclude<keyof typeof KIND, 'seller' | 'cargo' | 'ferry'>, number>
+	Record<
+		'commoner' | 'noble' | 'woman' | 'porter' | 'priest' | 'warrior',
+		number
+	>
 >
 
 /** A clear, level rectangle inside a building where people gather. */
@@ -76,6 +85,8 @@ export type Walker = {
 	phase: number
 	/** Bits of `KIND`. */
 	kind: number
+	/** Gives way to the citizens whose lives are followed close to the camera. */
+	local: boolean
 }
 
 /** Longest stretch one walker covers, which bounds how far they stray. */
@@ -103,7 +114,13 @@ export async function buildCrowd(
 	}
 
 	/** Adds a walker if the whole way is dry, level and clear of buildings. */
-	const walk = (from: Vec2, to: Vec2, kind: number, speed?: number) => {
+	const walk = (
+		from: Vec2,
+		to: Vec2,
+		kind: number,
+		speed?: number,
+		local = true,
+	) => {
 		const dx = to[0] - from[0]
 		const dz = to[1] - from[1]
 		const length = Math.hypot(dx, dz)
@@ -132,6 +149,7 @@ export async function buildCrowd(
 			speed: speed ?? 0.8 + rand() * 0.6,
 			phase: rand(),
 			kind,
+			local,
 		})
 		return true
 	}
@@ -169,7 +187,14 @@ export async function buildCrowd(
 						const aside = (rand() * 2 - 1) * room
 						const t0 = rand() * 0.5
 						const t1 = t0 + 0.25 + rand() * (0.75 - t0)
-						if (mode === 'walk') walk(at(t0, aside), at(t1, aside), person(mix))
+						if (mode === 'walk')
+							walk(
+								at(t0, aside),
+								at(t1, aside),
+								person(mix),
+								undefined,
+								mix === STREET,
+							)
 						else
 							walkers.push({
 								from: at(t0, aside),
@@ -178,6 +203,7 @@ export async function buildCrowd(
 								speed: 0.7 + rand() * 0.6,
 								phase: rand(),
 								kind: rand() < 0.65 ? KIND.cargo : KIND.ferry,
+								local: false,
 							})
 					}
 				}
@@ -212,8 +238,8 @@ export async function buildCrowd(
 			const count = Math.min(900, w * d * (sacred ? 0.004 : 0.014))
 			for (let i = 0; i < count; i++) {
 				const from = within(4)
-				if (rand() < 0.4) walk(from, nearby(from, 1.5), person(mix), 0)
-				else walk(from, nearby(from, 60), person(mix))
+				if (rand() < 0.4) walk(from, nearby(from, 1.5), person(mix), 0, !sacred)
+				else walk(from, nearby(from, 60), person(mix), undefined, !sacred)
 			}
 		} else if (kind === 'lot') {
 			for (let i = 0; i < 3; i++) {
@@ -259,6 +285,7 @@ export async function buildCrowd(
 				speed: stands ? 0 : 0.5 + rand() * 0.6,
 				phase: stands ? 0 : rand(),
 				kind: selling ? kind | KIND.seller : kind,
+				local: !building.landmark && building.kind !== 'temple',
 			})
 		}
 	}

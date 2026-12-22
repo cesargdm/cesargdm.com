@@ -7,11 +7,14 @@ import type { View } from '@city/places'
 import { createScene } from '@city/scene'
 import type { Label, Pick, TenochtitlanScene } from '@city/scene'
 import { loadAssets } from '@city/scene/assets'
-import type { World, WorldChange } from '@city/world'
+import type { Building, World, WorldChange } from '@city/world'
 import { Vector3 } from 'three'
 
+import { rule } from '../game/rules'
+import type { GameBuilding } from '../game/rules'
 import { Game } from '../game/sim'
 import type { State } from '../game/sim'
+
 import { createOverlay } from './overlay'
 import type { Drawing, Order, Rank, Report } from './protocol'
 
@@ -33,17 +36,25 @@ const report = (message: Report) => {
 const fail = (error: unknown) => {
 	report({
 		type: 'failed',
-		message: error instanceof Error ? (error.stack ?? error.message) : String(error),
+		message:
+			error instanceof Error ? (error.stack ?? error.message) : String(error),
 	})
 }
 
 const assets = loadAssets((name) => fetch(FILES[name]!))
 
+function servesOf({ kind, landmark }: Building, playing: boolean) {
+	if (landmark === 'market') return { need: 'market', radius: 190 }
+	if (playing && kind !== 'landmark') return rule(kind as GameBuilding).serves
+	return kind === 'temple' ? { need: 'faith', radius: 280 } : undefined
+}
+
 /** One city on the screen, until the next takes its place. */
 async function open(locale: Locale, state: State | undefined) {
 	const plan = buildCity()
 	// The same rules raise the same city from the same save, ids included.
-	const world = state ? new Game(plan, state).world : plan.world
+	const game = state && new Game(plan, state)
+	const world = game?.world ?? plan.world
 	const still = matchMedia('(prefers-reduced-motion: reduce)').matches
 	const labels: Label[] = []
 	let scene: TenochtitlanScene | undefined
@@ -52,6 +63,8 @@ async function open(locale: Locale, state: State | undefined) {
 	let drifting = !state && !still
 	let aim: { x: number; y: number } | null = null
 	let aimed = ''
+	let following: string | undefined
+	let watched = 0
 	let ranks: Rank[] = []
 	const tags = new Map<number, HTMLElement>()
 
@@ -71,7 +84,10 @@ async function open(locale: Locale, state: State | undefined) {
 						drifting = false
 						report({ type: 'place', id })
 					})
-				: tag('town', TOWNS.find((town) => `town-${town.id}` === id)?.name ?? '')
+				: tag(
+						'town',
+						TOWNS.find((town) => `town-${town.id}` === id)?.name ?? '',
+					)
 			labels.push({ element, x, y, z, major })
 		}
 
@@ -114,12 +130,19 @@ async function open(locale: Locale, state: State | undefined) {
 			labels,
 			headroom: state ? 24 : -20,
 			assets: await assets,
-			onPick({ point, building }: Pick) {
+			life: {
+				year: game?.year ?? 1519,
+				serves: (building) => servesOf(building, Boolean(game)),
+				peddlers: !state,
+				most: 420,
+			},
+			onPick({ point, building, person }: Pick) {
 				report({
 					type: 'pick',
 					point: point && { x: point.x, z: point.z },
 					screen: tapped,
 					...(building && { building }),
+					...(person && { person }),
 				})
 			},
 			onFrame(seconds) {
@@ -132,6 +155,12 @@ async function open(locale: Locale, state: State | undefined) {
 						.sub(from)
 						.applyAxisAngle(up, DRIFT * seconds)
 						.add(from)
+				}
+				watched -= seconds
+				if (following && watched < 0) {
+					watched = 0.5
+					const person = scene.person(following)
+					if (person) report({ type: 'person', person })
 				}
 				if (!aim) return
 				const point = scene.spot(aim.x, aim.y)
@@ -173,6 +202,15 @@ async function open(locale: Locale, state: State | undefined) {
 				case 'fly': {
 					drifting = false
 					made.flyTo(order.view)
+					break
+				}
+				case 'pace': {
+					made.setPace(order.pace)
+					break
+				}
+				case 'follow': {
+					following = order.id ?? undefined
+					made.follow(following)
 					break
 				}
 				case 'select': {

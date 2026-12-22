@@ -3,14 +3,9 @@ import { Image, Pressable, ScrollView, StyleSheet, View } from 'react-native'
 
 import { GAME_COPY } from '../game/copy'
 import type { Use } from '../game/land'
-import {
-	GAME_BUILDINGS,
-	OPENS,
-	rule,
-	WORK_IDS,
-	workRule,
-} from '../game/rules'
+import { GAME_BUILDINGS, OPENS, rule, WORK_IDS, workRule } from '../game/rules'
 import type { GameBuilding, Work } from '../game/rules'
+
 import type { IconId } from './icons'
 import { Bar, Button, COLOR, Card, Cost, Goods, Round, Say, Tabs } from './kit'
 import type { Desk } from './kit'
@@ -21,14 +16,7 @@ export type Tool =
 	| { type: 'claim'; use: Use }
 export type BuildTab = Extract<
 	IconId,
-	| 'homes'
-	| 'food'
-	| 'crafts'
-	| 'life'
-	| 'beauty'
-	| 'war'
-	| 'land'
-	| 'works'
+	'homes' | 'food' | 'crafts' | 'life' | 'beauty' | 'war' | 'land' | 'works'
 >
 const TABS: BuildTab[] = [
 	'homes',
@@ -86,7 +74,13 @@ export default function BuildSheet({
 const WIDTH = 152
 
 /** Pictures of the models stand side by side, in the order of the rules. */
-export function Preview({ kind, width }: { kind: GameBuilding; width: number }) {
+export function Preview({
+	kind,
+	width,
+}: {
+	kind: GameBuilding
+	width: number
+}) {
 	return (
 		<View style={{ width, height: width / 2, overflow: 'hidden' }}>
 			<Image
@@ -101,7 +95,12 @@ export function Preview({ kind, width }: { kind: GameBuilding; width: number }) 
 	)
 }
 
-function Building({ kind, game, locale, hold }: Props & { kind: GameBuilding }) {
+function Building({
+	kind,
+	game,
+	locale,
+	hold,
+}: Props & { kind: GameBuilding }) {
 	const copy = GAME_COPY[locale]
 	const chapter = OPENS[kind] ?? 0
 	const closed = chapter > game.state.chapter

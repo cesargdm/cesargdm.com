@@ -1,10 +1,13 @@
-import type { Building } from '@city/world'
 import { LANDMARKS } from '@city/data'
-import { PLACES, viewOf } from '@city/places'
+import { HOUSE_NOTES } from '@city/house-notes'
+import type { Portrait } from '@city/life'
 import type { Locale } from '@city/locale'
+import { PLACES, viewOf } from '@city/places'
+import type { Building } from '@city/world'
 import { useEffect, useState } from 'react'
 import type { RefObject } from 'react'
 import { ScrollView, StyleSheet, View } from 'react-native'
+import { Pressable } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import type { Send } from './city/CityView'
@@ -17,8 +20,7 @@ import type { State } from './game/sim'
 import { readSave } from './store'
 import { APP_COPY } from './ui/copy'
 import { Button, COLOR, Row, Say, Round } from './ui/kit'
-import { Pressable } from 'react-native'
-import { HOUSE_NOTES } from '@city/house-notes'
+import { PersonNotes } from './ui/PersonNotes'
 import { fill, kindName } from './ui/words'
 
 export type CityLink = {
@@ -28,7 +30,9 @@ export type CityLink = {
 }
 
 /** What a tap on the city found. */
-type Sight = { title: string; about: string }
+type Sight =
+	| { title: string; about: string }
+	| { title: string; person: Portrait }
 
 export default function Start({
 	locale,
@@ -62,12 +66,28 @@ export default function Start({
 					title: place.name[locale],
 					about: place.description[locale],
 				})
+				send({ type: 'follow', id: null })
 				send({ type: 'fly', view: viewOf(place) })
 			}
 			if (report.type === 'pick') {
-				const next = report.building && sightOf(report.building, locale)
+				const { person } = report
+				const next = person
+					? { title: person.name, person }
+					: report.building && sightOf(report.building, locale)
 				setSight(next)
-				send({ type: 'select', id: next ? report.building!.id : null })
+				send({ type: 'follow', id: person?.id ?? null })
+				send({
+					type: 'select',
+					id: next && !person ? report.building!.id : null,
+				})
+			}
+			if (report.type === 'person') {
+				const { person } = report
+				setSight((now) =>
+					now && 'person' in now && now.person.id === person.id
+						? { title: person.name, person }
+						: now,
+				)
 			}
 		}
 		if (ready) send({ type: 'show', locale })
@@ -137,9 +157,7 @@ export default function Start({
 										/>
 									))}
 								</Row>
-								{saved ? (
-									<Say color={COLOR.red}>{copy.replaces}</Say>
-								) : null}
+								{saved ? <Say color={COLOR.red}>{copy.replaces}</Say> : null}
 								<Button
 									main
 									label={copy.start}
@@ -201,11 +219,20 @@ export default function Start({
 								label={copy.ui.close}
 								onPress={() => {
 									setSight(undefined)
+									send({ type: 'follow', id: null })
 									send({ type: 'select', id: null })
 								}}
 							/>
 						</Row>
-						<Say>{sight.about}</Say>
+						{'person' in sight ? (
+							<PersonNotes
+								person={sight.person}
+								locale={locale}
+								wants={false}
+							/>
+						) : (
+							<Say>{sight.about}</Say>
+						)}
 					</ScrollView>
 				</View>
 			) : null}
@@ -225,8 +252,7 @@ export default function Start({
 
 function sightOf(building: Building, locale: Locale): Sight | undefined {
 	const mark = LANDMARKS.find((item) => item.id === building.landmark)
-	if (mark)
-		return { title: mark.name[locale], about: mark.description[locale] }
+	if (mark) return { title: mark.name[locale], about: mark.description[locale] }
 	if (building.kind === 'landmark') return undefined
 	return {
 		title: kindName(building.kind, locale),

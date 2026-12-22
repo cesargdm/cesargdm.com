@@ -25,6 +25,8 @@ const DEG = Math.PI / 180
  * The sun on 8 November 1519 (18 November in today's calendar), when its
  * declination was about -19.2°. `hour` is local solar time.
  */
+const NIGHT = new Color('#40547f')
+
 export function sunDirection(hour: number) {
 	const latitude = ORIGIN[0] * DEG
 	const declination = -19.2 * DEG
@@ -125,9 +127,9 @@ export function createEnvironment(renderer: WebGLRenderer, scene: Scene) {
 			uniforms['uZenith']!.value.copy(
 				mix('#2c3f66', '#2a63ad', day),
 			).multiplyScalar(0.35 + 0.65 * low)
-			uniforms['uHorizon']!.value.copy(
-				mix('#d9b49a', '#bcd3e4', day),
-			).multiplyScalar(0.3 + 0.7 * low)
+			uniforms['uHorizon']!.value.copy(mix('#d9b49a', '#bcd3e4', day))
+				.lerp(NIGHT, 1 - low)
+				.multiplyScalar(0.3 + 0.7 * low)
 			uniforms['uGlow']!.value.copy(
 				mix('#ff8a45', '#fff0d0', day),
 			).multiplyScalar(low)
@@ -136,6 +138,13 @@ export function createEnvironment(renderer: WebGLRenderer, scene: Scene) {
 
 			sun.color.copy(mix('#ff9a55', '#fff1dc', Math.min(1, day * 1.4)))
 			sun.intensity = 4.2 * low * (0.55 + 0.45 * day)
+			// A full moon stands opposite the sun and takes over once it is down.
+			const moon = Math.min(1, Math.max(0, (-height - 0.1) / 0.2))
+			if (moon) {
+				direction.negate()
+				sun.color.set('#9fb8ea')
+				sun.intensity = 0.9 * moon
+			}
 			// Haze over the lake is greyer than the sky it meets.
 			;(scene.fog as FogExp2).color
 				.copy(uniforms['uHorizon']!.value)
@@ -146,7 +155,7 @@ export function createEnvironment(renderer: WebGLRenderer, scene: Scene) {
 			probe?.dispose()
 			probe = pmrem.fromScene(probeScene, 0.02)
 			scene.environment = probe.texture
-			scene.environmentIntensity = 0.75 + (1 - day) * 1.1
+			scene.environmentIntensity = 0.75 + (1 - day) * (1.1 + 0.9 * moon)
 		},
 		/** Fits the shadow map to what the camera is looking at; returns its view. */
 		aimSun(target: Vector3, reach: number) {

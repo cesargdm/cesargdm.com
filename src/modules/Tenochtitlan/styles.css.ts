@@ -183,6 +183,16 @@ export const close = style({
 	background: 'none',
 })
 
+export const drives = style({
+	display: 'grid',
+	gridTemplateColumns: '1fr 1fr',
+	gap: `${vars.space.small} ${vars.space.medium}`,
+	marginTop: vars.space.medium,
+	fontSize: vars.fontSize.xsmall,
+})
+globalStyle(`${drives} dd`, { margin: 0 })
+globalStyle(`${drives} meter`, { width: '100%' })
+
 export const evidence = style({
 	fontSize: vars.fontSize.xsmall,
 	fontWeight: vars.fontWeight.medium,

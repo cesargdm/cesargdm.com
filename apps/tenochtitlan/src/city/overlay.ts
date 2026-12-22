@@ -52,7 +52,7 @@ const dye = (hex: string) => {
 
 /** Draws what only a player sees: sites, reach, squads and fires. */
 export function createOverlay(
-	{ root, time, sun, camera, modelOf }: TenochtitlanScene['stage'],
+	{ root, crowding, camera, modelOf }: TenochtitlanScene['stage'],
 	world: World,
 ) {
 	const patch = new PlaneGeometry(1, 1).rotateX(-Math.PI / 2)
@@ -110,7 +110,7 @@ export function createOverlay(
 			transparent: true,
 			depthWrite: false,
 			...(blaze && { blending: AdditiveBlending }),
-			uniforms: { uTime: time },
+			uniforms: { uTime: crowding.time },
 			vertexShader: /* glsl */ `
 				attribute vec3 seed;
 				uniform float uTime;
@@ -146,7 +146,7 @@ export function createOverlay(
 	})
 	sparks.setDrawRange(0, 0)
 
-	const troops = createTroops(time, sun)
+	const troops = createTroops(crowding)
 	const parts = [tiles, ghost, footprint, ring, ...fires, troops.root]
 	root.add(...parts)
 

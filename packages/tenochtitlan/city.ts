@@ -311,6 +311,19 @@ export function buildCity(seed = 1325): City {
 			fillBlock(world, block, inside, reserved, random(seed + i * 977 + j))
 		}
 
+	for (let i = 0; i + 1 < xs.length; i++)
+		for (let j = 0; j + 1 < zs.length; j++) {
+			const [west, north] = [xs[i]!, zs[j]!]
+			const z = north.at + span(north) / 2
+			const x = west.at + span(west) / 2
+			const wide = xs[i + 1]!.at - x
+			if (north.water)
+				for (const at of [0.22, 0.7])
+					addPlank(world, [x + wide * at, z], north.water, 'z', wide * 0.3)
+			if (west.water)
+				addPlank(world, [x, z + 6], west.water, 'x', zs[j + 1]!.at - z - 12)
+		}
+
 	layRoad(world, ALBARRADON.map(project), 7, 8, 'dike', 'dike')
 	addTowns(world, random(seed + 7))
 	addLake(world)
@@ -390,6 +403,39 @@ function fillBlock(
 				x += w
 			}
 		}
+	}
+}
+
+/**
+ * Cortés and Díaz saw beams laid across the canals, to be drawn up at need.
+ * Lays one towards lower `axis` from a point on a bank, or a little further on.
+ */
+function addPlank(
+	world: World,
+	[x, z]: Vec2,
+	water: number,
+	axis: 'x' | 'z',
+	reach: number,
+) {
+	for (let aside = 0; aside < reach; aside += 3) {
+		const at = (over: number): Vec2 =>
+			axis === 'z' ? [x + aside, z + over] : [x + over, z + aside]
+		const ends = [at(1), at(-water - 1)]
+		if (
+			!ends.every(([u, v]) => world.groundAt(u, v) && !world.buildingAt(u, v))
+		)
+			continue
+		const [cx, cz] = at(-water / 2)
+		const size = { w: 1.8, d: water + 1.2 }
+		const plank = {
+			x: cx,
+			z: cz,
+			w: axis === 'z' ? size.w : size.d,
+			d: axis === 'z' ? size.d : size.w,
+			angle: 0,
+		}
+		world.addGround({ ...plank, kind: 'bridge', top: TOP.bridge })
+		return
 	}
 }
 

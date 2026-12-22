@@ -137,7 +137,7 @@ export function overlaps(a: Rect, b: Rect) {
 	return true
 }
 
-function contains(rect: Rect, x: number, z: number) {
+export function contains(rect: Rect, x: number, z: number) {
 	const c = Math.cos(rect.angle)
 	const s = Math.sin(rect.angle)
 	const dx = x - rect.x
@@ -243,6 +243,19 @@ export class World {
 		for (const item of this.groundIndex.at(x, z) ?? [])
 			if (contains(item, x, z) && (!best || item.top > best.top)) best = item
 		return best
+	}
+
+	/** Ground that touches a rectangle, lowest first. */
+	groundIn(rect: Rect) {
+		return [...this.groundIndex.query(rect)]
+			.filter((item) => overlaps(rect, item))
+			.sort((a, b) => a.top - b.top)
+	}
+
+	buildingsIn(rect: Rect) {
+		return [...this.buildingIndex.query(rect)].filter((item) =>
+			overlaps(rect, item),
+		)
 	}
 
 	buildingAt(x: number, z: number) {

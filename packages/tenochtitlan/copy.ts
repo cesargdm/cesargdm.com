@@ -22,6 +22,7 @@ type Copy = {
 	kinds: Record<Exclude<BuildingKind, 'landmark'>, string>
 	districts: Record<District, string>
 	generated: string
+	imagined: string
 	about: string
 	method: string[]
 	credits: string
@@ -31,7 +32,7 @@ export const TENOCHTITLAN_COPY: Record<Locale, Copy> = {
 	en: {
 		title: 'Tenochtitlan in 3D',
 		description:
-			'The Mexica capital in November 1519, at true scale and on its real coordinates: temples, canals, chinampas and causeways on Lake Texcoco. Explore it, or play from its founding in 1325.',
+			'The Mexica capital in November 1519, at true scale and on its real coordinates: temples, canals, chinampas and causeways on Lake Texcoco. Explore it on foot or from the air.',
 		loading: 'Building the city…',
 		error: 'The 3D view could not start. The places are listed below.',
 		noscript: 'The 3D view needs JavaScript. The places are listed below.',
@@ -88,6 +89,7 @@ export const TENOCHTITLAN_COPY: Record<Locale, Copy> = {
 			mainland: 'Lake shore',
 		},
 		generated: 'Placed by a rule, not a find.',
+		imagined: 'An imagined resident, with a name from Nahua censuses.',
 		about: 'What is known and what is guessed',
 		method: [
 			'Relief, distances and orientation are real. The city’s grid is turned 7.5° from north, as the streets of the Centro Histórico still are, and the sun follows its path of 8 November 1519.',
@@ -100,7 +102,7 @@ export const TENOCHTITLAN_COPY: Record<Locale, Copy> = {
 	es: {
 		title: 'Tenochtitlan en 3D',
 		description:
-			'La capital mexica en noviembre de 1519, a escala real y en sus coordenadas: templos, canales, chinampas y calzadas sobre el lago de Texcoco. Recórrela, o juega desde su fundación en 1325.',
+			'La capital mexica en noviembre de 1519, a escala real y en sus coordenadas: templos, canales, chinampas y calzadas sobre el lago de Texcoco. Recórrela a pie o desde el aire.',
 		loading: 'Construyendo la ciudad…',
 		error: 'No se pudo iniciar la vista 3D. Los lugares están listados abajo.',
 		noscript:
@@ -158,6 +160,7 @@ export const TENOCHTITLAN_COPY: Record<Locale, Copy> = {
 			mainland: 'Ribera',
 		},
 		generated: 'Colocado por una regla, no por un hallazgo.',
+		imagined: 'Un habitante imaginado, con nombre de los censos nahuas.',
 		about: 'Qué se sabe y qué se supone',
 		method: [
 			'El relieve, las distancias y la orientación son reales. La traza está girada 7.5° respecto al norte, como siguen las calles del Centro Histórico, y el sol sigue su recorrido del 8 de noviembre de 1519.',

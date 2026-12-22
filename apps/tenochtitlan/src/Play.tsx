@@ -1,6 +1,7 @@
 import { buildCity } from '@city/city'
-import type { Building, Rect } from '@city/world'
 import { groupBy } from '@city/group'
+import type { Portrait } from '@city/life'
+import type { Building, Rect } from '@city/world'
 import * as Haptics from 'expo-haptics'
 import { useKeepAwake } from 'expo-keep-awake'
 import { useEffect, useEffectEvent, useReducer, useRef, useState } from 'react'
@@ -32,6 +33,7 @@ import { openPack, writeSave } from './store'
 import BuildSheet from './ui/BuildSheet'
 import type { BuildTab, Tool } from './ui/BuildSheet'
 import { APP_COPY } from './ui/copy'
+import type { IconId } from './ui/icons'
 import {
 	Button,
 	COLOR,
@@ -44,7 +46,6 @@ import {
 	Tabs,
 } from './ui/kit'
 import type { Desk } from './ui/kit'
-import type { IconId } from './ui/icons'
 import { PetitionLetter, StoryLetter, TermsLetter } from './ui/Letters'
 import {
 	ArmyPanel,
@@ -59,7 +60,15 @@ import {
 	TradePanel,
 } from './ui/Panels'
 import type { Tint } from './ui/Panels'
-import { amount, besideText, fill, kindName, newsText, signed } from './ui/words'
+import { PersonNotes } from './ui/PersonNotes'
+import {
+	amount,
+	besideText,
+	fill,
+	kindName,
+	newsText,
+	signed,
+} from './ui/words'
 
 const SPEEDS = [1, 3, 8]
 const LEVELS = ['#d64533', '#e5a93a', '#4caf6a'] as const
@@ -79,6 +88,7 @@ type Open =
 	| { type: 'sheet' }
 	| { type: 'panel'; panel: Panel }
 	| { type: 'building'; building: Building }
+	| { type: 'person'; person: Portrait }
 	| { type: 'tool'; tool: Tool }
 
 /** Steps out from the point aimed at, nearest first. */
@@ -249,6 +259,10 @@ export default function Play({
 			id: next?.type === 'building' ? next.building.id : null,
 		})
 		send({
+			type: 'follow',
+			id: next?.type === 'person' ? next.person.id : null,
+		})
+		send({
 			type: 'aim',
 			at:
 				next?.type === 'tool'
@@ -289,9 +303,7 @@ export default function Play({
 			? siteAt(game, tool.kind, aim.x, aim.z, angle)
 			: undefined
 	const block =
-		game && aim && tool?.type === 'claim'
-			? game.land.blockAt(aim.x, aim.z)
-			: -1
+		game && aim && tool?.type === 'claim' ? game.land.blockAt(aim.x, aim.z) : -1
 	const blocked =
 		site?.refusal ??
 		(tool?.type === 'claim' ? game?.checkClaim(block) : undefined)
@@ -335,6 +347,9 @@ export default function Play({
 				.map(({ x, z }) => ({ x, z })),
 		})
 	}
+	useEffect(() => {
+		if (status === 'shown') send({ type: 'pace', pace: waits ? 0 : 1 })
+	}, [status, waits])
 	// The plan follows every redraw, which comes four times a second at least.
 	useEffect(drawPlan)
 
@@ -367,15 +382,21 @@ export default function Play({
 				if (!game) return
 				if (tool) send({ type: 'aim', at: report.screen })
 				else if (chosen.length && !open) {
-					if (report.point)
-						order(game, chosen, report.point.x, report.point.z)
-				} else
+					if (report.point) order(game, chosen, report.point.x, report.point.z)
+				} else if (report.person)
+					show({ type: 'person', person: report.person })
+				else
 					show(
 						report.building && {
 							type: 'building',
 							building: report.building,
 						},
 					)
+				break
+			}
+			case 'person': {
+				if (open?.type === 'person' && open.person.id === report.person.id)
+					setOpen({ type: 'person', person: report.person })
 			}
 		}
 	})
@@ -473,9 +494,7 @@ export default function Play({
 	if (!game || status !== 'shown')
 		return (
 			<View style={s.loading}>
-				<Say as="title">
-					{status === 'failed' ? copy.failed : app.loading}
-				</Say>
+				<Say as="title">{status === 'failed' ? copy.failed : app.loading}</Say>
 				{status === 'failed' ? (
 					<Button main label={copy.ui.close} onPress={onLeave} />
 				) : null}
@@ -556,7 +575,11 @@ export default function Play({
 									}}
 									style={s.stock}
 								>
-									<Icon id={id} size={17} color={low ? COLOR.red : COLOR.gold} />
+									<Icon
+										id={id}
+										size={17}
+										color={low ? COLOR.red : COLOR.gold}
+									/>
 									<View>
 										<Say
 											as="small"
@@ -817,9 +840,7 @@ export default function Play({
 							</Say>
 						) : (
 							<Say as="small" color={COLOR.faint}>
-								{tool.type === 'build'
-									? copy.ui.placeTouch
-									: copy.ui.claimHint}
+								{tool.type === 'build' ? copy.ui.placeTouch : copy.ui.claimHint}
 							</Say>
 						)}
 					</View>
@@ -902,7 +923,7 @@ export default function Play({
 				</View>
 			) : null}
 
-			{panel || open?.type === 'building' ? (
+			{panel || open?.type === 'building' || open?.type === 'person' ? (
 				<View
 					style={[
 						s.panel,
@@ -913,12 +934,11 @@ export default function Play({
 					]}
 				>
 					<Tabs
-						tabs={(
-							CITY_TABS.some((id) => id === panel)
-								? CITY_TABS
-								: WAR_TABS.some((id) => id === panel)
-									? WAR_TABS
-									: []
+						tabs={(CITY_TABS.some((id) => id === panel)
+							? CITY_TABS
+							: WAR_TABS.some((id) => id === panel)
+								? WAR_TABS
+								: []
 						).map((id) => ({
 							id,
 							icon: TAB_ICONS[id],
@@ -955,6 +975,12 @@ export default function Play({
 									show(undefined)
 								}}
 							/>
+						) : null}
+						{open?.type === 'person' ? (
+							<>
+								<Say as="title">{open.person.name}</Say>
+								<PersonNotes person={open.person} locale={locale} wants />
+							</>
 						) : null}
 						{panel === 'goals' ? (
 							<GoalsPanel

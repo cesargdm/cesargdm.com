@@ -28,6 +28,7 @@ import { PACK_IDS, PACKS } from '../shop/packs'
 import type { PackId } from '../shop/packs'
 import type { Shop } from '../shop/useShop'
 import { useWallet } from '../store'
+
 import { APP_COPY } from './copy'
 import EmpireMap from './EmpireMap'
 import {
@@ -80,9 +81,7 @@ export function GoalsPanel({
 	const year = 1325 + Math.floor(day / YEAR)
 	return (
 		<>
-			<Say as="title">
-				{won ? copy.ui.won : copy.chapters[chapter]!.title}
-			</Say>
+			<Say as="title">{won ? copy.ui.won : copy.chapters[chapter]!.title}</Say>
 			<Say color={COLOR.faint}>
 				{year} · {yearName(year)} · {veintena(day)} · {rulerOf(year)}
 			</Say>
@@ -96,11 +95,14 @@ export function GoalsPanel({
 						<Heading>{copy.ui[list === 'goals' ? 'goals' : 'extras']}</Heading>
 						{CHAPTERS[chapter]![list].map((goal, i) => {
 							const { now, of } = game.progress(goal)
-							const met =
-								now >= of || (list === 'extra' && extras.includes(i))
+							const met = now >= of || (list === 'extra' && extras.includes(i))
 							const name = goalText(goal, locale)
 							return (
-								<Line key={name} name={name} color={met ? COLOR.jade : undefined}>
+								<Line
+									key={name}
+									name={name}
+									color={met ? COLOR.jade : undefined}
+								>
 									{met ? '✓' : `${amount(Math.min(now, of))}/${amount(of)}`}
 								</Line>
 							)
@@ -622,7 +624,9 @@ function ProvinceCard({
 					{chosen.length ? (
 						<Say as="small" color={COLOR.ink}>
 							{Object.entries(game.supplies(chosen, id))
-								.map(([good, n]) => `${copy.stocks[good as Good]} ${Math.ceil(n)}`)
+								.map(
+									([good, n]) => `${copy.stocks[good as Good]} ${Math.ceil(n)}`,
+								)
 								.join(' · ')}
 						</Say>
 					) : null}
@@ -633,10 +637,7 @@ function ProvinceCard({
 }
 
 /** Where every good stands, and one good's comings and goings. */
-export function GoodsPanel({
-	game,
-	locale,
-}: Pick<Desk, 'game' | 'locale'>) {
+export function GoodsPanel({ game, locale }: Pick<Desk, 'game' | 'locale'>) {
 	const copy = GAME_COPY[locale]
 	const [open, setOpen] = useState<Good>()
 	return (
@@ -678,7 +679,10 @@ export function GoodsPanel({
 										name={
 											from in copy.flows
 												? copy.flows[from as keyof typeof copy.flows]
-												: kindName(from as Parameters<typeof kindName>[0], locale)
+												: kindName(
+														from as Parameters<typeof kindName>[0],
+														locale,
+													)
 										}
 									>
 										{signed(count)}

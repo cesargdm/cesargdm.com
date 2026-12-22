@@ -5,6 +5,7 @@ import { GAME_COPY } from '../game/copy'
 import { petitionRule, priceOf, spoils, TERMS } from '../game/council'
 import type { Effect } from '../game/council'
 import { provinceRule } from '../game/provinces'
+
 import { Button, COLOR, Goods, Say, s as kit } from './kit'
 import type { Desk } from './kit'
 import { fill, signed } from './words'
@@ -164,11 +165,7 @@ export function TermsLetter({ game, locale, act, onClose }: Props) {
 	)
 }
 
-export function StoryLetter({
-	game,
-	locale,
-	onClose,
-}: Omit<Props, 'act'>) {
+export function StoryLetter({ game, locale, onClose }: Omit<Props, 'act'>) {
 	const copy = GAME_COPY[locale]
 	const { won, chapter } = game.state
 	const { title, story } = copy.chapters[chapter]!
