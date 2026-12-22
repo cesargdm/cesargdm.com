@@ -43,6 +43,9 @@ const fail = (error: unknown) => {
 
 const assets = loadAssets((name) => fetch(FILES[name]!))
 
+/** Set by scripts/city.ts. */
+declare const SIMULATOR: boolean
+
 function servesOf({ kind, landmark }: Building, playing: boolean) {
 	if (landmark === 'market') return { need: 'market', radius: 190 }
 	if (playing && kind !== 'landmark') return rule(kind as GameBuilding).serves
@@ -130,6 +133,7 @@ async function open(locale: Locale, state: State | undefined) {
 			labels,
 			headroom: state ? 24 : -20,
 			assets: await assets,
+			hardShadows: SIMULATOR,
 			life: {
 				year: game?.year ?? 1519,
 				serves: (building) => servesOf(building, Boolean(game)),

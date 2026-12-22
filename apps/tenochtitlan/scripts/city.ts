@@ -8,6 +8,7 @@ const { outputs } = await Bun.build({
 	entrypoints: [path.join(app, 'src/city/page.ts')],
 	target: 'browser',
 	minify: true,
+	define: { SIMULATOR: String(process.env['SIMULATOR'] === '1') },
 	plugins: [
 		{
 			name: 'one three',

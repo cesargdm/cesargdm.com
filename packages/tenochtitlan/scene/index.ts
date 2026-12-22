@@ -1,5 +1,6 @@
 import {
 	ACESFilmicToneMapping,
+	BasicShadowMap,
 	BoxGeometry,
 	ConeGeometry,
 	EdgesGeometry,
@@ -104,6 +105,8 @@ export async function createScene(
 		onFrame?: (seconds: number) => void
 		/** Height at the top that labels keep clear of. */
 		headroom: number
+		/** For the iOS simulator, whose graphics cannot compare depths in a sampler. */
+		hardShadows?: boolean
 		debug?: boolean
 		assets: Assets
 	},
@@ -125,6 +128,7 @@ export async function createScene(
 	renderer.toneMapping = ACESFilmicToneMapping
 	renderer.toneMappingExposure = 0.85
 	renderer.shadowMap.enabled = true
+	if (options.hardShadows) renderer.shadowMap.type = BasicShadowMap
 	renderer.shadowMap.autoUpdate = false
 
 	const scene = new Scene()
@@ -134,7 +138,7 @@ export async function createScene(
 	environment.setHour(options.hour)
 
 	const time = environment.sky.uniforms['uTime'] as { value: number }
-	const water = createWater(time)
+	const water = createWater(time, matchMedia('(pointer: fine)').matches)
 	const materials = {
 		building: createMatte(surfaces, 0.3),
 		ground: createMatte(surfaces, 0.45),
@@ -415,7 +419,8 @@ export async function createScene(
 			const w = element.offsetWidth
 			const visible =
 				point.z < 1 &&
-				Math.abs(point.x) < 1 &&
+				sx > w / 2 &&
+				sx < width - w / 2 &&
 				Math.abs(point.y) < 1 &&
 				sy > options.headroom + 28 &&
 				distance < (major ? Math.max(1_600, camera.position.y * 40) : 1_600) &&
@@ -606,8 +611,8 @@ export async function createScene(
 			crowd.dispose()
 			people.dispose()
 			life.dispose()
-			for (const material of [...Object.values(materials), water.material])
-				material.dispose()
+			water.dispose()
+			for (const material of Object.values(materials)) material.dispose()
 			surfaces.dispose()
 			renderer.dispose()
 		},

@@ -8,11 +8,13 @@ import {
 	PlaneGeometry,
 	PMREMGenerator,
 	Scene,
+	ShaderChunk,
 	ShaderMaterial,
 	SphereGeometry,
 	Vector3,
 } from 'three'
-import type { WebGLRenderer } from 'three'
+import type { Matrix4, WebGLRenderer } from 'three'
+import { Reflector } from 'three/addons/objects/Reflector.js'
 
 import { GRID_AZIMUTH, ORIGIN } from '../geo'
 import { TERRAIN } from '../terrain'
@@ -20,6 +22,46 @@ import { TERRAIN } from '../terrain'
 import { NOISE } from './materials'
 
 const DEG = Math.PI / 180
+
+/**
+ * Three's fog, plus light scattered forward from the sun and a mist that lies
+ * on the lake while the sun is low. The sun is the scene's only lamp, so its
+ * own uniforms say where it stands.
+ */
+ShaderChunk.fog_pars_vertex = /* glsl */ `
+	#ifdef USE_FOG
+		varying vec3 vFogView;
+	#endif`
+ShaderChunk.fog_vertex = /* glsl */ `
+	#ifdef USE_FOG
+		vFogView = mvPosition.xyz;
+	#endif`
+ShaderChunk.fog_pars_fragment = /* glsl */ `
+	#ifdef USE_FOG
+		uniform vec3 fogColor;
+		uniform float fogDensity;
+		varying vec3 vFogView;
+	#endif`
+ShaderChunk.fog_fragment = /* glsl */ `
+	#ifdef USE_FOG
+		float fogDepth = length(vFogView);
+		float fogFactor = 1.0 - exp(-fogDensity * fogDensity * fogDepth * fogDepth);
+		vec3 fogLight = fogColor;
+		#if NUM_DIR_LIGHTS > 0
+			vec3 fogRay = vFogView / fogDepth;
+			vec3 fogUp = viewMatrix[1].xyz;
+			vec3 fogSun = directionalLights[0].direction;
+			float lowSun = 1.0 - smoothstep(0.1, 0.5, dot(fogSun, fogUp));
+			// Mist thins by e every 9 m up; its depth along the ray is exact.
+			float rise = dot(fogRay, fogUp) * fogDepth / 9.0;
+			float mist = 0.0016 * lowSun * fogDepth * exp(-max(cameraPosition.y, 0.0) / 9.0)
+				* (abs(rise) < 0.001 ? 1.0 : (1.0 - exp(-rise)) / rise);
+			fogFactor = 1.0 - (1.0 - fogFactor) * exp(-mist);
+			float toSun = max(dot(fogRay, fogSun), 0.0);
+			fogLight += directionalLights[0].color * (0.05 * toSun * toSun + 0.12 * pow(toSun, 12.0));
+		#endif
+		gl_FragColor.rgb = mix(gl_FragColor.rgb, fogLight, fogFactor);
+	#endif`
 
 /**
  * The sun on 8 November 1519 (18 November in today's calendar), when its
@@ -196,26 +238,63 @@ export function createEnvironment(renderer: WebGLRenderer, scene: Scene) {
 	}
 }
 
-export function createWater(time: { value: number }) {
+/** Metres above the lake at which its mirror has faded out. */
+const MIRROR_TOP = 140
+
+/** `mirror` shows the city in the lake, which draws everything twice. */
+export function createWater(time: { value: number }, mirror: boolean) {
+	const { half, center } = TERRAIN.far
+	const water = new Reflector(new PlaneGeometry(half * 2, half * 2), {
+		textureWidth: 1024,
+		textureHeight: 576,
+		multisample: 0,
+	})
+	const reflected = {
+		uMirror: { value: 0 },
+		uImage: { value: water.getRenderTarget().texture },
+		uImageAt: (water.material as ShaderMaterial).uniforms['textureMatrix'] as {
+			value: Matrix4
+		},
+	}
+	;(water.material as ShaderMaterial).dispose()
+	const drawMirror = water.onBeforeRender.bind(water)
+	let frame = 0
+	water.onBeforeRender = (...parts) => {
+		const strength = mirror
+			? Math.min(1, Math.max(0, 1.6 * (1 - parts[2].position.y / MIRROR_TOP)))
+			: 0
+		reflected.uMirror.value = strength
+		// Every other frame: the image keeps the matrix it was drawn with, so
+		// the ripples hide the lag.
+		if (strength && frame++ % 2 === 0) drawMirror(...parts)
+	}
 	const material = new MeshStandardMaterial({
 		color: '#42524a',
 		roughness: 0.1,
 		metalness: 0,
 	})
 	material.onBeforeCompile = (shader) => {
-		shader.uniforms['uTime'] = time
+		Object.assign(shader.uniforms, reflected, { uTime: time })
 		shader.vertexShader = shader.vertexShader
-			.replace('#include <common>', '#include <common>\nvarying vec3 vWorld;')
+			.replace(
+				'#include <common>',
+				'#include <common>\nvarying vec3 vWorld;\nvarying vec4 vImage;\nuniform mat4 uImageAt;',
+			)
 			.replace(
 				'#include <project_vertex>',
-				'#include <project_vertex>\nvWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;',
+				`#include <project_vertex>
+				vWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;
+				vImage = uImageAt * vec4(transformed, 1.0);`,
 			)
 		shader.fragmentShader = shader.fragmentShader
 			.replace(
 				'#include <common>',
 				`#include <common>
 				uniform float uTime;
+				uniform float uMirror;
+				uniform sampler2D uImage;
 				varying vec3 vWorld;
+				varying vec4 vImage;
 				${NOISE}
 				// Each octave is turned against the last so no grid shows, and
 				// fades out before it is finer than a pixel.
@@ -260,7 +339,14 @@ export function createWater(time: { value: number }) {
 				reflectedLight.directSpecular *= 0.15 + 0.85 * exp(-away * 0.0004);
 				// Silty water greys the sky it mirrors.
 				reflectedLight.indirectSpecular = mix(reflectedLight.indirectSpecular,
-					vec3(dot(reflectedLight.indirectSpecular, vec3(0.3, 0.6, 0.1))), 0.3);`,
+					vec3(dot(reflectedLight.indirectSpecular, vec3(0.3, 0.6, 0.1))), 0.3);
+				if (uMirror > 0.0) {
+					vec2 at = vImage.xy / vImage.w - slope * vec2(0.35, 0.9);
+					vec3 image = texture2D(uImage, clamp(at, 0.002, 0.998)).rgb;
+					float graze = 0.03 + 0.97 * pow(1.0 - saturate(dot(normal, geometryViewDir)), 5.0);
+					reflectedLight.indirectSpecular = mix(reflectedLight.indirectSpecular,
+						image * graze, uMirror * (1.0 - 0.5 * breeze));
+				}`,
 			)
 			.replace(
 				'#include <normal_fragment_maps>',
@@ -268,8 +354,7 @@ export function createWater(time: { value: number }) {
 				normal = normalize((viewMatrix * vec4(-slope.x, 1.0, -slope.y, 0.0)).xyz);`,
 			)
 	}
-	const { half, center } = TERRAIN.far
-	const water = new Mesh(new PlaneGeometry(half * 2, half * 2), material)
+	water.material = material
 	water.position.set(center[0], 0, center[1])
 	water.rotation.x = -Math.PI / 2
 	water.receiveShadow = true

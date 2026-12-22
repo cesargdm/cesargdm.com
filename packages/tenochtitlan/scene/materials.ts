@@ -115,7 +115,13 @@ export function createMatte(
 				vec3 photo = texture(uSurfaces, vec3(lay / REPEAT[layer], layer)).rgb;
 				vec2 flat2 = vWorld.xz + vWorld.y * vec2(0.71, 0.53);
 				float wear = noise(flat2 * 0.11) * 0.7 + noise(flat2 * 0.9) * 0.3;
-				diffuseColor.rgb *= photo / 0.35 * (1.0 + (wear - 0.5) * ${grain.toFixed(2)});`,
+				diffuseColor.rgb *= photo / 0.35 * (1.0 + (wear - 0.5) * ${grain.toFixed(2)});
+				if (lean > 0.8) {
+					// Rain runs down the walls and leaves them streaked.
+					float run = noise(vec2(lay.x * 1.7, lay.y * 0.16));
+					float streak = smoothstep(0.52, 0.95, run * 0.75 + noise(lay * vec2(5.0, 0.5)) * 0.35);
+					diffuseColor.rgb *= mix(vec3(1.0), vec3(0.66, 0.6, 0.52), streak * 0.7);
+				}`,
 			)
 			.replace(
 				'#include <normal_fragment_maps>',
