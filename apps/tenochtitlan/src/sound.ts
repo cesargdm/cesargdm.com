@@ -154,6 +154,8 @@ export function playAt({ kind, landmark }: Building) {
 const TICK = 0.2
 /** Seconds of the city alone between two pieces. */
 const REST = 40
+/** Milliseconds before the war piece may be heard again. */
+const PEACE = 300_000
 
 type Voice = { player: AudioPlayer; volume: number }
 const places = new Map<Place, Voice>()
@@ -161,6 +163,8 @@ let song: (Voice & { id: Song }) | undefined
 let last: Song | undefined
 let rest = 0
 let mood: Mood = 'title'
+/** When the war piece last ended: raids can follow one another for days. */
+let fought = -Infinity
 let air: Air | undefined
 
 /** Chooses the music; a piece of another mood fades out. */
@@ -186,7 +190,8 @@ export function hear(now: Air) {
 }
 
 function songsOf(): readonly Song[] {
-	if (mood !== 'city') return [mood]
+	if (mood === 'title' || (mood === 'war' && Date.now() - fought > PEACE))
+		return [mood]
 	return air && isNight(air.hour) ? ['night'] : ['day', 'market']
 }
 
@@ -203,7 +208,7 @@ function loudness(place: Place) {
 			return isNight(hour) ? 0.7 * dry : 0
 		}
 		case 'rain': {
-			return 0.9 * rain
+			return rain > 0.01 ? 0.9 * rain : 0
 		}
 		case 'town': {
 			return hour > 6 && hour < 20 ? 0.8 * near * dry : 0
@@ -258,7 +263,8 @@ function mix() {
 		if (!didJustFinish || song?.player !== player) return
 		player.remove()
 		song = undefined
-		rest = mood === 'war' ? 3 : REST
+		if (id === 'war') fought = Date.now()
+		rest = REST
 	})
 	player.play()
 	song = { id, player, volume: 0 }
