@@ -11,6 +11,7 @@ import type { Report } from './src/city/protocol'
 import type { State } from './src/game/sim'
 import Play from './src/Play'
 import { useShop } from './src/shop/useShop'
+import { hear } from './src/sound'
 import Start from './src/Start'
 import { COLOR } from './src/ui/kit'
 
@@ -40,7 +41,8 @@ export default function App() {
 						if (report.type === 'loaded') setLoads((n) => n + 1)
 						if (report.type === 'failed')
 							console.error('Tenochtitlan city failed', report.message)
-						listen.current?.(report)
+						if (report.type === 'air') hear(report)
+						else listen.current?.(report)
 					}}
 				/>
 				{state ? (

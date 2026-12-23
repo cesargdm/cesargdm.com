@@ -33,6 +33,9 @@ export type Drawing = Partial<{
 	ranks: Rank[]
 }>
 
+/** The hour, how hard it rains and how high the camera stands. */
+export type Air = { hour: number; rain: number; height: number }
+
 /** What the app tells the page that draws the city. */
 export type Order =
 	/** The city of 1519, or the one of a game. */
@@ -68,3 +71,5 @@ export type Report =
 	| { type: 'place'; id: string }
 	| { type: 'rank'; id: number }
 	| { type: 'aim'; x: number; z: number }
+	/** What there is to hear, every second. */
+	| ({ type: 'air' } & Air)

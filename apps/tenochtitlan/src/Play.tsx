@@ -31,7 +31,16 @@ import { mustered, order, spendSkill } from './game/war'
 import { PACKS } from './shop/packs'
 import type { PackId } from './shop/packs'
 import type { Shop } from './shop/useShop'
-import { NEWS_CUES, play, setSilent, silent } from './sound'
+import {
+	NEWS_CUES,
+	play,
+	playAt,
+	score,
+	setSilent,
+	setUnsung,
+	silent,
+	unsung,
+} from './sound'
 import type { CityLink } from './Start'
 import { openPack, writeSave } from './store'
 import BuildSheet from './ui/BuildSheet'
@@ -251,6 +260,7 @@ export default function Play({
 		'story' | 'petition' | 'terms' | undefined
 	>(state.day === 0 ? 'story' : undefined)
 	const [mute, setMute] = useState(silent)
+	const [songless, setSongless] = useState(unsung)
 	const [refusal, setRefusal] = useState<Refusal>()
 	const [toasts, setToasts] = useState<{ item: News; until: number }[]>([])
 	/** The point of the city under the aim. */
@@ -395,6 +405,10 @@ export default function Play({
 	useEffect(() => {
 		if (status === 'shown') send({ type: 'pace', pace: waits ? 0 : 1 })
 	}, [status, waits])
+	const war = state.squads.some(({ side, away }) => side === 'enemy' && !away)
+	useEffect(() => {
+		score(war ? 'war' : 'city')
+	}, [war])
 	const year = game?.year
 	useEffect(() => {
 		if (status === 'shown' && year) send({ type: 'year', year })
@@ -453,6 +467,7 @@ export default function Play({
 					if (report.point) order(game, chosen, report.point.x, report.point.z)
 				} else {
 					const { person, building } = report
+					if (building && !person) playAt(building)
 					show(
 						person
 							? { type: 'person', person }
@@ -1245,6 +1260,14 @@ export default function Play({
 									onPress={() => {
 										setSilent(!mute)
 										setMute(!mute)
+									}}
+								/>
+								<Button
+									label={songless ? copy.ui.noMusic : copy.ui.music}
+									disabled={mute}
+									onPress={() => {
+										setUnsung(!songless)
+										setSongless(!songless)
 									}}
 								/>
 								<Button

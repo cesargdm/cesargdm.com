@@ -69,6 +69,7 @@ async function open(locale: Locale, state: State | undefined) {
 	let aimed = ''
 	let following: string | undefined
 	let watched = 0
+	let heard = 0
 	let ranks: Rank[] = []
 	const tags = new Map<number, HTMLElement>()
 
@@ -161,6 +162,11 @@ async function open(locale: Locale, state: State | undefined) {
 						.sub(from)
 						.applyAxisAngle(up, DRIFT * seconds)
 						.add(from)
+				}
+				heard -= seconds
+				if (heard < 0) {
+					heard = 1
+					report({ type: 'air', ...scene.air })
 				}
 				watched -= seconds
 				if (following && watched < 0) {
