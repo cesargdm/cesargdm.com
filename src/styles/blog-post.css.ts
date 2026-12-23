@@ -91,3 +91,21 @@ globalStyle(`${articleContainer} p`, {
 	marginBottom: vars.fontSize.large,
 	fontSize: vars.fontSize.large,
 })
+
+globalStyle(`${articleContainer} p a, ${articleContainer} li a`, {
+	textDecoration: 'underline',
+	textUnderlineOffset: '0.15em',
+})
+
+globalStyle(`${articleContainer} ul, ${articleContainer} ol`, {
+	paddingLeft: '1.4em',
+	marginBottom: vars.fontSize.large,
+})
+
+globalStyle(`${articleContainer} ul > li`, { listStyle: 'disc' })
+globalStyle(`${articleContainer} ol > li`, { listStyle: 'decimal' })
+
+globalStyle(`${articleContainer} li`, {
+	lineHeight: '1.65',
+	marginBottom: '0.4em',
+})
