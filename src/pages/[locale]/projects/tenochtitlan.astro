@@ -87,6 +87,14 @@ const jsonLd = buildWebAppJsonLd({
 		<div class={catalog}>
 			{[...LANDMARKS, ...ROUTE_LABELS].map((place) => (
 				<article>
+					<img
+						class={shot}
+						src={`/images/tenochtitlan/places/${place.id}.webp`}
+						alt=""
+						width={960}
+						height={640}
+						loading="lazy"
+					/>
 					<h3>{place.name[locale]}</h3>
 					<p class={evidence}>{copy.evidence[place.evidence]}</p>
 					<p>{place.description[locale]}</p>
