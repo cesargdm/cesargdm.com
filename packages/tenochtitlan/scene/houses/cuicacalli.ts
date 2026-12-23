@@ -2,6 +2,7 @@ import { random } from '../../city'
 import { PAINT } from '../kit'
 import type { HouseModel } from '../kit'
 import type { Mesher } from '../mesher'
+import { brazier } from '../pottery'
 
 // After Durán, Ritos ch. 21: large, well-worked rooms round a great patio where the
 // youths of each ward danced before sunset, the drums in the middle.
@@ -14,7 +15,6 @@ const OCHRE = '#c08a3a'
 const BLACK = '#2a2522'
 const TEZONTLE = '#874a3c'
 const TIMBER = '#6b4a2f'
-const SKIN = '#9c6644'
 const HAIR = '#1d1713'
 const MAT = '#b59a5c'
 const FLOWERS = ['#b8342a', '#d9a21b', '#e9e1d0', '#a34a73']
@@ -240,50 +240,6 @@ function body(
 	}
 }
 
-/** One young person, facing local -z; girls with flowers in their hair. */
-function dancer(m: Mesher, i: number) {
-	const girl = i % 2 === 1
-	const cloth = CLOTH[(i * 3) % CLOTH.length]!
-	if (girl) body(m, [0.56, 0.4], [0.36, 0.24], 0, 0.8, STUCCO)
-	else body(m, [0.3, 0.2], [0.34, 0.22], 0, 0.7, SKIN)
-	body(m, girl ? [0.54, 0.34] : [0.36, 0.26], [0.46, 0.26], 0.66, 1.3, cloth)
-	m.box([0, 1.3, 0], [0.28, 0.28, 0.26], SKIN, {
-		top: girl ? FLOWERS[Math.floor(i / 2) % 2]! : HAIR,
-	})
-}
-
-/** A round dance: hands joined from each dancer to the next; `arc` < 1 leaves it open. */
-function ring(m: Mesher, count: number, rx: number, rz: number, arc = 1) {
-	const spot = (i: number) => {
-		const a = (i / count) * Math.PI * 2 * arc + 0.2
-		return [Math.cos(a) * rx, MID + Math.sin(a) * rz] as const
-	}
-	for (let i = 0; i < count; i++) {
-		const [x, z] = spot(i)
-		m.at(x, BASE, z, Math.atan2(x, z - MID), () => dancer(m, i))
-		if (arc < 1 && i === count - 1) continue
-		const [nx, nz] = spot(i + 1)
-		const hands: [number, number, number] = [
-			(x + nx) / 2,
-			BASE + 0.92,
-			(z + nz) / 2,
-		]
-		for (const [px, pz] of [
-			[x, z],
-			[nx, nz],
-		] as const) {
-			const arm: [number, number, number][] = [
-				[px, BASE + 1.24, pz],
-				[px, BASE + 1.12, pz],
-				[hands[0], hands[1] - 0.05, hands[2]],
-				[hands[0], hands[1] + 0.05, hands[2]],
-			]
-			m.face(arm, SKIN)
-			m.face(arm.toReversed(), SKIN)
-		}
-	}
-}
-
 /** Huehuetl, teponaztli and their players on a reed mat. */
 function music(m: Mesher) {
 	m.at(0, BASE, MID, 0, () => {
@@ -302,23 +258,12 @@ function music(m: Mesher) {
 			m.box([0.6, 0.2, -0.1], [1, 0.3, 0.3], '#7d5330')
 			m.box([0.6, 0.5, -0.1], [0.5, 0.02, 0.05], HAIR)
 		})
-		for (const [x, z, angle, cloth] of [
-			[-0.7, 0.75, 0, RED],
-			[0.6, 0.6, 0, BLUE],
-			[0.1, -0.85, Math.PI, STUCCO],
-		] as const)
-			m.at(x, 0.06, z, angle, () => {
-				body(m, [0.6, 0.5], [0.6, 0.5], 0, 0.22, STUCCO)
-				body(m, [0.34, 0.26], [0.46, 0.26], 0.22, 0.8, cloth)
-				m.box([0, 0.8, 0], [0.26, 0.26, 0.24], SKIN, { top: HAIR })
-			})
 	})
 }
 
-/** Hourglass brazier with its evening fire. */
-function brazier(m: Mesher, x: number, z: number) {
-	m.round([x, BASE, z], 0.36, 0.2, 0.45, STUCCO, { sides: 4 })
-	m.round([x, BASE + 0.45, z], 0.2, 0.42, 0.45, RED, { sides: 4, top: BLACK })
+/** A brazier with its evening fire. */
+function fire(m: Mesher, x: number, z: number) {
+	brazier(m, [x, BASE, z], 0.9, { sides: 8 })
 	m.round([x, BASE + 0.9, z], 0.24, 0, 0.5, '#e58a2c', { sides: 4 })
 }
 
@@ -364,7 +309,7 @@ function standard(m: Mesher, x: number, y: number, z: number, color: string) {
 }
 
 function fires(m: Mesher) {
-	for (const x of [-7.4, 7.4]) brazier(m, x, 4.5)
+	for (const x of [-7.4, 7.4]) fire(m, x, 4.5)
 }
 
 export const cuicacalli: HouseModel = {
@@ -389,7 +334,6 @@ export const cuicacalli: HouseModel = {
 			merlons(m, 23, BASE + H + 0.3, -9.08, 8, RED)
 			merlons(m, 23, BASE + 4.2 + 0.3, 5.52, 9, RED)
 			music(m)
-			ring(m, 12, 4.3, 3.6)
 			fires(m)
 			for (const side of [-1, 1]) {
 				garland(m, [side * 8.15, 3.5, -6], [side * 8.15, 3.5, 5.4], 8, side + 2)
@@ -403,7 +347,6 @@ export const cuicacalli: HouseModel = {
 			house(m, paint, 3.9)
 			merlons(m, 23, BASE + H + 0.3, -9.08, 8, BLUE)
 			music(m)
-			ring(m, 12, 4.1, 3.4)
 			fires(m)
 			m.box([0, BASE, 4.5], [0.14, 5, 0.14], TIMBER)
 			for (const [i, [x, z]] of (
@@ -426,8 +369,6 @@ export const cuicacalli: HouseModel = {
 			house(m, { band: RED, trim: BLUE }, 4.2)
 			merlons(m, 23, BASE + 4.2 + 0.3, 5.52, 9, paint.band)
 			music(m)
-			ring(m, 9, 4.4, 3.6, 0.82)
-			ring(m, 5, 2.7, 2.3)
 			fires(m)
 			for (const side of [-1, 1]) {
 				const x = side * 10

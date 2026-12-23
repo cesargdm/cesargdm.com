@@ -1,18 +1,20 @@
 import { CylinderGeometry, Euler, Quaternion, Vector3 } from 'three'
 
 import { random } from '../../city'
-import { PAINT } from '../kit'
+import { heap as mound, PAINT } from '../kit'
 import type { HouseModel } from '../kit'
 import type { Mesher } from '../mesher'
+
+import { cooking } from './wares'
 
 type P = [number, number, number]
 
 const C = {
 	yard: '#9c8565',
 	lime: '#e9e1d0',
-	adobe: '#b09272',
+	adobe: PAINT.adobe,
 	red: '#96382a',
-	mud: '#3b3127',
+	mud: '#6d5a44',
 	chapin: '#54422f',
 	leaf: '#87a04a',
 	willow: '#768a4c',
@@ -297,19 +299,27 @@ function seedbed(
 /** A heap of canal muck with water weed thrown over it. */
 function heap(m: Mesher, x: number, z: number, r: number) {
 	m.made('earth', () => {
-		m.round([x, 0, z], r, r * 0.55, r * 0.35, C.mud, { sides: 7 })
-		m.round([x + 0.1, r * 0.35, z], r * 0.55, 0.08, r * 0.3, C.mud, {
-			sides: 5,
-		})
+		mound(m, [x, 0, z], r, r * 0.6, C.mud, 9, 'earth')
 	})
 	m.made('plant', () => {
-		for (const [dx, y, dz, s] of [
-			[-0.45, 0.12, 0.25, 0.5],
-			[0.3, 0.4, -0.15, 0.38],
-		] as const)
-			m.round([x + r * dx, r * y, z + r * dz], r * s, 0, r * 0.35, C.weed, {
-				sides: 5,
-			})
+		mound(
+			m,
+			[x - r * 0.4, r * 0.12, z + r * 0.2],
+			r * 0.5,
+			r * 0.35,
+			C.weed,
+			7,
+			'earth',
+		)
+		mound(
+			m,
+			[x + r * 0.25, r * 0.35, z - r * 0.1],
+			r * 0.4,
+			r * 0.33,
+			C.weed,
+			7,
+			'earth',
+		)
 	})
 }
 
@@ -438,25 +448,6 @@ function mat(
 		)
 }
 
-/** Ahuejote, the slim upright willow that holds the chinampa's edge. */
-function ahuejote(m: Mesher, x: number, z: number, h: number) {
-	beam(m, [x, 0, z], [x, h * 0.45, z], 0.16, PAINT.timber, 5, 0.1)
-	m.made('plant', () => {
-		const profile = [
-			[0.3, 0.32],
-			[0.78, 0.46],
-			[0.72, 0.7],
-			[0.5, 0.87],
-			[0.08, 0.98],
-		] as const
-		for (let i = 1; i < profile.length; i++) {
-			const [r0, y0] = profile[i - 1]!
-			const [r1, y1] = profile[i]!
-			m.round([x, y0 * h, z], r0, r1, (y1 - y0) * h, C.willow, { sides: 5 })
-		}
-	})
-}
-
 /** The lot: trodden earth, a muddy landing at the back and its stakes. */
 function lot(m: Mesher) {
 	m.made('earth', () => {
@@ -477,6 +468,7 @@ export const farm: HouseModel = {
 		(m) => {
 			lot(m)
 			house(m, [-3.5, -3.5], [6, 3.8], C.lime, 'flat')
+			cooking(m, -1.2, 0.04, -0.8)
 			cuexcomatl(m, 1.2, -4.3, 1.1)
 			cuexcomatl(m, 4.3, -4.1, 0.95)
 			seedbed(m, 4.6, 0.9, 6, 7, 5)
@@ -488,14 +480,15 @@ export const farm: HouseModel = {
 			huictli(m, [-5.6, 0.05, -1], [-5.6, 1.6, -1.55])
 			huictli(m, [-5, 0.05, -0.95], [-5.1, 1.55, -1.55])
 			scoop(m, [-2.5, 0.4, 3.4], [2.6, 0.12, 3.9])
-			ahuejote(m, -6.2, 5, 6.4)
-			ahuejote(m, 4.6, 5.1, 7)
-			ahuejote(m, 6.2, 5, 5.8)
+			m.tree('willow', [-6.2, 0, 5], 6.4)
+			m.tree('willow', [4.6, 0, 5.1], 7)
+			m.tree('willow', [6.2, 0, 5], 5.8)
 		},
 		// Bare adobe under thatch, the harvest in a pole crib.
 		(m) => {
 			lot(m)
 			house(m, [3.4, -3.5], [5.6, 3.5], C.adobe, 'thatch')
+			cooking(m, -0.2, 0.04, -0.4)
 			cencalli(m, -3.9, -3.7, 3.4, 2.4)
 			seedbed(m, -4.6, 1, 6, 6, 8)
 			rack(m, 4.8, 1.3, Math.PI / 2, 3.4, 23)
@@ -506,15 +499,16 @@ export const farm: HouseModel = {
 			huictli(m, [0.9, 0.05, -1.15], [0.95, 1.55, -1.7])
 			huictli(m, [1.4, 0.05, -1.15], [1.35, 1.6, -1.7])
 			scoop(m, [2.4, 0.4, 3.5], [-2.6, 0.12, 3.9])
-			ahuejote(m, -6.2, 5.1, 7)
-			ahuejote(m, 3, 5.1, 5.6)
-			ahuejote(m, 6.2, 5, 6.6)
+			m.tree('willow', [-6.2, 0, 5.1], 7)
+			m.tree('willow', [3, 0, 5.1], 5.6)
+			m.tree('willow', [6.2, 0, 5], 6.6)
 		},
 		// Two rooms round the yard, one bin and a long seedbed.
 		(m) => {
 			lot(m)
 			house(m, [-1.2, -3.9], [5.2, 3.2], C.lime, 'flat')
 			house(m, [-4.8, 0.3], [3, 3.6], C.adobe, 'thatch')
+			cooking(m, -1, 0.04, -1.2)
 			cuexcomatl(m, -5.4, -4.2, 1.1)
 			seedbed(m, 4.4, -1.4, 7, 8, 13)
 			rack(m, -0.2, 3.9, 0, 3, 37)
@@ -525,9 +519,9 @@ export const farm: HouseModel = {
 			huictli(m, [1.9, 0.05, -4], [1.47, 1.6, -4])
 			huictli(m, [1.95, 0.05, -3.5], [1.47, 1.55, -3.5])
 			scoop(m, [-2.6, 0.35, 3], [-2.9, 0.1, -1.8])
-			ahuejote(m, -6.2, 5, 6)
-			ahuejote(m, -2.6, 5.1, 7)
-			ahuejote(m, 6.2, 5, 6.4)
+			m.tree('willow', [-6.2, 0, 5], 6)
+			m.tree('willow', [-2.6, 0, 5.1], 7)
+			m.tree('willow', [6.2, 0, 5], 6.4)
 		},
 	],
 	plain(m) {

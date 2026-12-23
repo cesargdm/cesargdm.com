@@ -1,13 +1,9 @@
-import {
-	ConeGeometry,
-	CylinderGeometry,
-	SphereGeometry,
-	TorusGeometry,
-} from 'three'
+import { CylinderGeometry, SphereGeometry, TorusGeometry } from 'three'
 
 import { PAINT } from '../kit'
 import type { LandmarkModel } from '../kit'
 import type { Mesher } from '../mesher'
+import { brazier } from '../pottery'
 
 const RED = '#96382a'
 const BLUE = '#3f7f93'
@@ -154,12 +150,6 @@ function idol(
 	})
 }
 
-function brazier(m: Mesher, x: number, y: number, z: number) {
-	m.round([x, y, z], 0.34, 0.2, 0.42, SHADE, { sides: 8 })
-	m.round([x, y + 0.42, z], 0.2, 0.4, 0.45, RED, { sides: 8, top: BLACK })
-	m.round([x, y + 0.66, z], 0.36, 0.38, 0.08, WHITE, { sides: 8, top: BLACK })
-}
-
 /** One side of the court; `s` is -1 north (excavated), 1 south (mirrored). */
 function bank(m: Mesher, s: number) {
 	const span = (a: number, b: number): Span => [s * a, s * b]
@@ -269,8 +259,8 @@ function bank(m: Mesher, s: number) {
 	}
 	for (const e of [-1, 1]) {
 		idol(m, [e * 3, TOP, s * (FACE + 0.5)], s > 0 ? Math.PI : 0, 0.95, STONE)
-		brazier(m, e * (HALF - 0.8), TOP, s * 10.6)
-		brazier(m, e * 3.7, WALK, s * 12.75)
+		brazier(m, [e * (HALF - 0.8), TOP, s * 10.6], 0.87, { sides: 10 })
+		brazier(m, [e * 3.7, WALK, s * 12.75], 0.87, { sides: 10 })
 	}
 
 	// The lords' shade: the top has a stucco floor with post holes (INAH).
@@ -374,7 +364,7 @@ function head(m: Mesher, e: number) {
 			m.made('stone', () =>
 				m.box([e * 24.35, F, s * 1.5], [1.29, 2.7, 0.45], STONE),
 			)
-		brazier(m, e * 22.9, F, s * 2.6)
+		brazier(m, [e * 22.9, F, s * 2.6], 0.87, { sides: 10 })
 		m.detail(() => {
 			for (let x = 16; x <= 24; x += 1.6)
 				for (const z of [14.66, 15.97]) disc(m, [e * x, 1.3, s * z], 0.22)
@@ -387,34 +377,7 @@ function head(m: Mesher, e: number) {
 
 /** Colorín trees, planted outside the walls (Durán). */
 function tree(m: Mesher, x: number, z: number, k: number) {
-	m.made('timber', () =>
-		m.round([x, 0, z], 0.2 * k, 0.11 * k, 2.8 * k, PAINT.timber, { sides: 6 }),
-	)
-	m.made('plant', () => {
-		for (const [dx, dy, r] of [
-			[0, 3.4, 0.9],
-			[0.7, 2.9, 0.55],
-			[-0.7, 3, 0.6],
-		] as const)
-			m.add(
-				new SphereGeometry(r * k, 7, 5),
-				[x + dx * k, dy * k, z],
-				'#5d6b36',
-				{ scale: [1, 0.75, 0.8] },
-			)
-		m.detail(() => {
-			for (let i = 0; i < 12; i++)
-				m.add(
-					new ConeGeometry(0.07, 0.3, 4),
-					[
-						x + Math.cos(i * 2.4) * 0.8 * k,
-						(3.3 + (i % 3) * 0.3) * k,
-						z + Math.sin(i * 2.4) * 0.6 * k,
-					],
-					RED,
-				)
-		})
-	})
+	m.tree('broad', [x, 0, z], 4.4 * k)
 }
 
 export const ballcourt: LandmarkModel = {

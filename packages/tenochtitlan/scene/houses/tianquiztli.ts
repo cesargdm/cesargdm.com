@@ -1,8 +1,11 @@
 import { random } from '../../city'
 import type { Zone } from '../../crowd'
-import { PAINT } from '../kit'
+import { heap, PAINT } from '../kit'
 import type { HouseModel } from '../kit'
 import type { Mesher } from '../mesher'
+import { stack } from '../pottery'
+
+import { ware } from './wares'
 
 type P = [number, number, number]
 type Rand = () => number
@@ -31,24 +34,6 @@ const C = {
 }
 
 /** A low cone with no floor: a heap of anything. */
-function heap(
-	m: Mesher,
-	x: number,
-	y: number,
-	z: number,
-	radius: number,
-	h: number,
-	color: string,
-	sides = 6,
-) {
-	const at = (i: number): P => {
-		const a = (i / sides) * Math.PI * 2
-		return [x + Math.cos(a) * radius, y, z + Math.sin(a) * radius]
-	}
-	for (let i = 0; i < sides; i++)
-		m.face([at(i + 1), at(i), [x, y + h, z]], color)
-}
-
 /** A level four-cornered thing seen only from above. */
 function leaf(
 	m: Mesher,
@@ -76,17 +61,7 @@ function basket(m: Mesher, x: number, z: number, color: string, s = 1) {
 			sides: 5,
 		}),
 	)
-	heap(m, x, 0.47 * s + 0.01, z, 0.35 * s, 0.26 * s, color, 5)
-}
-
-function pot(m: Mesher, x: number, z: number, s: number, color: string) {
-	m.made('earth', () => {
-		m.round([x, 0.09, z], s * 0.55, s, s * 0.8, color, { sides: 5 })
-		m.round([x, 0.09 + s * 0.8, z], s, s * 0.5, s * 0.7, color, {
-			sides: 5,
-			top: C.dark,
-		})
-	})
+	heap(m, [x, 0.47 * s + 0.01, z], 0.35 * s, 0.26 * s, color, 5)
 }
 
 const produce =
@@ -97,9 +72,7 @@ const produce =
 		for (let i = 0; i < 4; i++)
 			heap(
 				m,
-				(i - 1.5) * 0.6,
-				0.09,
-				-0.45 + r() * 0.15,
+				[(i - 1.5) * 0.6, 0.09, -0.45 + r() * 0.15],
 				0.26,
 				0.22 + r() * 0.1,
 				i % 3 ? color : other,
@@ -132,24 +105,21 @@ const fish: Goods = (m, r) => {
 			i % 3 ? C.fish : '#64746d',
 		)
 	basket(m, 1, 0.45, C.fish, 0.8)
-	pot(m, -1.05, 0.4, 0.27, C.clayDark)
+	ware(m, 'olla', [-1.05, 0.09, 0.4], { h: 0.38 })
 }
 
+/** A potter's petate: cooking pots and water jars behind, stacks in front. */
 const pottery: Goods = (m, r) => {
-	pot(m, -0.9, 0.25, 0.42, C.clay)
-	pot(m, 0, 0.35, 0.3, C.clayPale)
-	pot(m, 0.85, 0.15, 0.36, C.clayDark)
-	for (let i = 0; i < 4; i++)
-		m.made('earth', () =>
-			m.round(
-				[(i - 1.5) * 0.65, 0.09, -0.5 + r() * 0.1],
-				0.12,
-				0.22,
-				0.14,
-				i % 2 ? C.red : C.clay,
-				{ sides: 5, top: C.dark },
-			),
-		)
+	const y = 0.09
+	for (let i = 0; i < 2; i++)
+		ware(m, 'olla', [-0.8 + i * 0.5, y, 0.25], { angle: r() * 6 })
+	for (let i = 0; i < 2; i++)
+		ware(m, 'cantaro', [0.45 + i * 0.45, y, 0.35], { angle: r() * 6 })
+	stack(m, 'comal', [-0.95, y, -0.4], 2 + Math.floor(r() * 3), 6)
+	stack(m, 'bowl', [-0.4, y, -0.5], 2 + Math.floor(r() * 2), 6)
+	stack(m, 'molcajete', [0.05, y, -0.4], 2, 6)
+	stack(m, 'plate', [0.5, y, -0.5], 3, 6)
+	for (const x of [0.95, 1.12]) ware(m, 'goblet', [x, y, -0.3])
 }
 
 const cloth: Goods = (m, r) => {
@@ -164,7 +134,7 @@ const cloth: Goods = (m, r) => {
 }
 
 const salt: Goods = (m) => {
-	heap(m, -0.75, 0.09, 0.15, 0.6, 0.55, '#f3f0e6', 8)
+	heap(m, [-0.75, 0.09, 0.15], 0.6, 0.55, '#f3f0e6', 8)
 	for (let i = 0; i < 6; i++)
 		m.round(
 			[0.15 + (i % 3) * 0.4, 0.09, i < 3 ? -0.35 : 0.25],
@@ -182,8 +152,8 @@ const turkeys: Goods = (m) => {
 		[0, -0.2],
 		[0.75, 0.25],
 	] as const) {
-		heap(m, x, 0.22, z, 0.3, 0.45, C.dark, 5)
-		heap(m, x, 0.09, z, 0.3, 0.14, C.wood, 4)
+		heap(m, [x, 0.22, z], 0.3, 0.45, C.dark, 5)
+		heap(m, [x, 0.09, z], 0.3, 0.14, C.wood, 4)
 		m.box([x + 0.22, 0.42, z], [0.09, 0.34, 0.09], C.chilli)
 		const tail: P[] = [
 			[x - 0.15, 0.35, z],
@@ -220,7 +190,7 @@ const wood: Goods = (m, r) => {
 				i % 3 ? C.wood : PAINT.timber,
 			)
 	})
-	heap(m, 0.7, 0.09, 0, 0.55, 0.45, C.dark, 7)
+	heap(m, [0.7, 0.09, 0], 0.55, 0.45, C.dark, 7)
 }
 
 function pole(m: Mesher, x: number, z: number, y: number, h: number) {
@@ -365,17 +335,9 @@ function momoztli(m: Mesher) {
 			[1.45, 0.6, C.tomato],
 			[1.3, -0.9, C.leaf],
 		] as const)
-			heap(m, x, 1.25, z, 0.36, 0.17, color)
+			heap(m, [x, 1.25, z], 0.36, 0.17, color)
 		for (const x of [-1.7, 1.7])
-			m.made('earth', () =>
-				m.at(x, 1.24, -1.2, 0, () => {
-					m.round([0, 0, 0], 0.16, 0.3, 0.42, C.clay, {
-						sides: 6,
-						top: C.dark,
-					})
-					heap(m, 0, 0.43, 0, 0.18, 0.24, C.tomato, 4)
-				}),
-			)
+			ware(m, 'olla', [x, 1.24, -1.2], { h: 0.55, fill: C.tomato })
 	})
 }
 
@@ -540,7 +502,7 @@ export const tianquiztli: HouseModel = {
 				[7.6, C.fish],
 				[8.9, C.tomato],
 			] as const)
-				heap(m, x, 0.46, 9.3, 0.42, 0.4, color)
+				heap(m, [x, 0.46, 9.3], 0.42, 0.4, color)
 		},
 	],
 	plain(m) {

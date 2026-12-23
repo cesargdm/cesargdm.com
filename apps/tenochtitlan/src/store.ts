@@ -1,7 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import { useSyncExternalStore } from 'react'
 
-import { VERSION } from './game/sim'
+import { upgrade } from './game/sim'
 import type { State } from './game/sim'
 import { emptyWallet, spend } from './shop/packs'
 import type { PackId, Wallet } from './shop/packs'
@@ -55,10 +55,9 @@ export function openPack(id: PackId, state: State, receive: () => void) {
 
 export async function readSave() {
 	try {
-		const state = JSON.parse(
-			(await AsyncStorage.getItem(SAVE)) ?? 'null',
-		) as State | null
-		return state?.version === VERSION ? state : undefined
+		return upgrade(
+			JSON.parse((await AsyncStorage.getItem(SAVE)) ?? 'null') as State | null,
+		)
 	} catch (error) {
 		report(error)
 		return undefined

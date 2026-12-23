@@ -38,8 +38,8 @@ export const HOUSE_NOTES: Record<
 		es: 'Patio salinero a la orilla del lago. La tierra salitrosa se lixiviaba en filtros de barro, la salmuera se hervía en ollas y la sal se moldeaba en panes. La disposición se estima a partir de salineros tradicionales posteriores.',
 	},
 	magueyes: {
-		en: 'Maguey grown for its fibre and sap. Commoners wore ixtle cloth, the law keeping cotton for lords, and the sap was fermented into octli. The leaf was scraped on a slanted plank and the fibre hung to dry. The layout is estimated from later practice.',
-		es: 'Magueyes cultivados por su fibra y su savia. La gente común vestía de ixtle, pues la ley reservaba el algodón a los señores, y del aguamiel se hacía octli. La penca se raspaba sobre un madero inclinado y la fibra se tendía a secar. La disposición se estima a partir de prácticas posteriores.',
+		en: 'Maguey grown for its fibre and sap. Commoners wore ixtle cloth, and the sap was fermented into octli. Durán reports a law that kept cotton for lords, but cotton spinning tools turn up in commoners’ houses too. The leaf was scraped on a slanted plank and the fibre hung to dry. The layout is estimated from later practice.',
+		es: 'Magueyes cultivados por su fibra y su savia. La gente común vestía de ixtle, y del aguamiel se hacía octli. Durán habla de una ley que reservaba el algodón a los señores, pero en casas macehuales también aparecen malacates para hilarlo. La penca se raspaba sobre un madero inclinado y la fibra se tendía a secar. La disposición se estima a partir de prácticas posteriores.',
 	},
 	granary: {
 		en: "A state storehouse, or petlacalco, where a steward kept count of maize, beans and tribute goods. The idea is recorded in sixteenth-century sources; this building's plan, bins and size are estimates.",
@@ -78,8 +78,8 @@ export const HOUSE_NOTES: Record<
 		es: 'Mercado de barrio: vendedores sobre petates alrededor de un pequeño altar redondo donde dejaban ofrendas de sus productos, según Durán. Su tamaño y trazo son estimados.',
 	},
 	fountain: {
-		en: "A neighbourhood water point fed from the Chapultepec aqueduct. People filled jars here and carriers loaded canoes to sell water. The aqueduct is recorded; the basin's shape and size are estimated.",
-		es: 'Toma de agua del barrio alimentada por el acueducto de Chapultepec. Aquí se llenaban cántaros y aguadores cargaban canoas para vender agua. El acueducto está documentado; la forma y tamaño de la pila son estimados.',
+		en: "A neighbourhood water point: a well or spring at first, and later water from the Chapultepec aqueduct. People filled jars here and carriers loaded canoes to sell water. The aqueduct is recorded; the basin's shape and size are estimated.",
+		es: 'Toma de agua del barrio: primero un pozo o manantial, y después el agua del acueducto de Chapultepec. Aquí se llenaban cántaros y aguadores cargaban canoas para vender agua. El acueducto está documentado; la forma y tamaño de la pila son estimados.',
 	},
 	temazcal: {
 		en: 'A temazcalli, or steam bath. A fire heats a porous stone wall and water thrown on it makes steam. Healers used it, watched over by the goddess Toci. Form follows codices and excavation; details are estimated.',

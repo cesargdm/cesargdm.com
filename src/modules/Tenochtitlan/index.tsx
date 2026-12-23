@@ -5,6 +5,7 @@ import { HOUSE_NOTES } from '@tenochtitlan/house-notes'
 import { DRIVES } from '@tenochtitlan/life'
 import type { Portrait } from '@tenochtitlan/life'
 import { doingNow, LIFE_COPY, tradeOf } from '@tenochtitlan/life-copy'
+import { NAHUATL_KINDS } from '@tenochtitlan/nahuatl'
 import { CITY, LABELS, PLACES, START_HOUR, viewOf } from '@tenochtitlan/places'
 import type { Place, View } from '@tenochtitlan/places'
 import type { TenochtitlanScene } from '@tenochtitlan/scene'
@@ -21,18 +22,22 @@ const STREET: View = { x: -330, z: 13, distance: 75, heading: 90, pitch: 7 }
 const LAKE: View = { x: 600, z: 900, distance: 7200, heading: 118, pitch: 11 }
 const VIEWS: Record<string, View> = { city: CITY, street: STREET, lake: LAKE }
 
-/** The city of 1519 to look round. */
 /** Where the steam baths stood is not known, so no one here can reach one. */
 const SHOWN = DRIVES.filter((drive) => drive !== 'dirt')
 
+/** The city of 1519 to look round. */
 export default function Tenochtitlan({ locale }: { locale: Locale }) {
 	const copy = TENOCHTITLAN_COPY[locale]
 	const life = LIFE_COPY[locale]
 	const canvas = useRef<HTMLCanvasElement>(null)
+	const panel = useRef<HTMLElement>(null)
 	const labels = useRef(new Map<string, HTMLElement>())
 	const scene = useRef<TenochtitlanScene>(undefined)
-	const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading')
+	const [status, setStatus] = useState<'loading' | 'ready' | 'error' | 'lost'>(
+		'loading',
+	)
 	const [hour, setHour] = useState(START_HOUR)
+	const [rain, setRain] = useState(false)
 	const [place, setPlace] = useState<Place>()
 	const [building, setBuilding] = useState<Building>()
 	const [person, setPerson] = useState<Portrait>()
@@ -40,6 +45,20 @@ export default function Tenochtitlan({ locale }: { locale: Locale }) {
 	useEffect(() => {
 		const controller = new AbortController()
 		const { signal } = controller
+		canvas.current?.addEventListener(
+			'webglcontextlost',
+			() => {
+				setStatus('lost')
+			},
+			{ signal },
+		)
+		canvas.current?.addEventListener(
+			'webglcontextrestored',
+			() => {
+				setStatus('ready')
+			},
+			{ signal },
+		)
 		void (async () => {
 			try {
 				const [{ createScene }, { buildCity }, assets] = await Promise.all([
@@ -85,6 +104,13 @@ export default function Tenochtitlan({ locale }: { locale: Locale }) {
 					},
 					debug: import.meta.env.DEV,
 					assets,
+					carver: new Worker(
+						new URL(
+							'../../../packages/tenochtitlan/scene/carver.worker.ts',
+							import.meta.url,
+						),
+						{ type: 'module' },
+					),
 				})
 				if (signal.aborted) {
 					created.dispose()
@@ -104,6 +130,29 @@ export default function Tenochtitlan({ locale }: { locale: Locale }) {
 			scene.current = undefined
 		}
 	}, [])
+
+	const opened = Boolean(place ?? building ?? person)
+	useEffect(() => {
+		if (!opened) return
+		const opener = document.activeElement
+		const view = canvas.current
+		// The arrow keys go on choosing in the list of places.
+		if (opener instanceof HTMLSelectElement) return
+		const shown = panel.current
+		shown?.focus({ preventScroll: true })
+		return () => {
+			if (
+				!shown?.contains(document.activeElement) &&
+				document.activeElement !== document.body
+			)
+				return
+			const back =
+				opener instanceof HTMLElement && opener !== document.body
+					? opener
+					: view
+			back?.focus({ preventScroll: true })
+		}
+	}, [opened])
 
 	const personId = person?.id
 	useEffect(() => {
@@ -138,7 +187,15 @@ export default function Tenochtitlan({ locale }: { locale: Locale }) {
 	const clock = `${Math.floor(minutes / 60)}:${String(minutes % 60).padStart(2, '0')}`
 
 	return (
-		<section className={s.frame} aria-label={copy.canvas}>
+		// oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- Escape closes the panel from anywhere in the view
+		<section
+			className={s.frame}
+			aria-label={copy.canvas}
+			data-failed={status === 'error' || undefined}
+			onKeyDown={(event) => {
+				if (event.key === 'Escape') close()
+			}}
+		>
 			{/* oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- the keyboard moves the camera */}
 			<canvas ref={canvas} className={s.canvas} tabIndex={0} title={copy.help}>
 				{copy.canvas}
@@ -212,16 +269,32 @@ export default function Tenochtitlan({ locale }: { locale: Locale }) {
 							}}
 						/>
 					</label>
+					<label className={s.rain}>
+						<input
+							type="checkbox"
+							checked={rain}
+							onChange={(event) => {
+								const { checked } = event.currentTarget
+								setRain(checked)
+								scene.current?.setDate(undefined, checked ? 'storm' : undefined)
+							}}
+						/>
+						{copy.rain}
+					</label>
 					<p className={s.help}>{copy.help}</p>
+					<p className={s.touch}>{copy.touch}</p>
 				</div>
 			) : (
-				<output className={s.status}>
-					{status === 'loading' ? copy.loading : copy.error}
-				</output>
+				<output className={s.status}>{copy[status]}</output>
 			)}
 
-			{place || building || person ? (
-				<aside className={s.panel}>
+			{opened ? (
+				<aside
+					ref={panel}
+					className={s.panel}
+					tabIndex={-1}
+					aria-labelledby="tenochtitlan-panel"
+				>
 					<button
 						type="button"
 						className={s.close}
@@ -232,7 +305,7 @@ export default function Tenochtitlan({ locale }: { locale: Locale }) {
 					</button>
 					{place ? (
 						<>
-							<h2>{place.name[locale]}</h2>
+							<h2 id="tenochtitlan-panel">{place.name[locale]}</h2>
 							<p className={s.evidence}>{copy.evidence[place.evidence]}</p>
 							<p>{place.description[locale]}</p>
 							<ul className={s.sources}>
@@ -246,7 +319,7 @@ export default function Tenochtitlan({ locale }: { locale: Locale }) {
 					) : null}
 					{person ? (
 						<>
-							<h2>{person.name}</h2>
+							<h2 id="tenochtitlan-panel">{person.name}</h2>
 							<p>
 								{tradeOf(locale, person)}, {life.years(person.age)}
 							</p>
@@ -274,7 +347,10 @@ export default function Tenochtitlan({ locale }: { locale: Locale }) {
 					) : null}
 					{!place && building && building.kind !== 'landmark' ? (
 						<>
-							<h2>{copy.kinds[building.kind]}</h2>
+							<h2 id="tenochtitlan-panel">{copy.kinds[building.kind]}</h2>
+							{NAHUATL_KINDS[building.kind] ? (
+								<p lang="nci">{NAHUATL_KINDS[building.kind]}</p>
+							) : null}
 							<p>{copy.districts[building.district]}</p>
 							<p>{HOUSE_NOTES[building.kind][locale]}</p>
 							<p className={s.evidence}>

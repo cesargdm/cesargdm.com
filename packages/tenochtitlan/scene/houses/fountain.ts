@@ -1,16 +1,10 @@
-import {
-	CylinderGeometry,
-	Euler,
-	LatheGeometry,
-	Quaternion,
-	SphereGeometry,
-	Vector2,
-	Vector3,
-} from 'three'
+import { CylinderGeometry, Euler, Quaternion, Vector3 } from 'three'
 
 import { PAINT } from '../kit'
 import type { HouseModel } from '../kit'
 import type { Mesher } from '../mesher'
+
+import { ware } from './wares'
 
 type P = [number, number, number]
 
@@ -25,10 +19,6 @@ const C = {
 	mud: '#4a3d30',
 	clay: '#a9603c',
 	clayDark: '#6e4330',
-	skin: '#8a5a3c',
-	hair: '#1d1612',
-	cotton: '#ded5c0',
-	huipil: '#c08a3a',
 	reed: '#87a04a',
 }
 
@@ -55,78 +45,6 @@ function beam(
 	const g = new CylinderGeometry(tip, r, length, sides, 1, true)
 	m.add(g, [mid.x, mid.y, mid.z], color, { turn: [e.x, e.y, e.z] })
 	g.dispose()
-}
-
-const JAR = [
-	[0, 0],
-	[0.26, 0.12],
-	[0.29, 0.34],
-	[0.11, 0.56],
-	[0.15, 0.66],
-].map(([r, y]) => new Vector2(r, y))
-
-/** Comitl: a round-bellied water jar, its mouth dark or full. */
-function jar(m: Mesher, [x, y, z]: P, s = 1, color = C.clay, mouth = C.hair) {
-	const g = new LatheGeometry(JAR, 6)
-	m.add(g, [x, y, z], color, { scale: [s, s, s] })
-	g.dispose()
-	m.round([x, y + 0.6 * s, z], 0.11 * s, 0.11 * s, 0.01, mouth, { sides: 5 })
-}
-
-/** A still figure looking along its own -z. */
-function person(
-	m: Mesher,
-	x: number,
-	z: number,
-	angle: number,
-	pose: 'kneel' | 'bend' | 'carry',
-) {
-	const woman = pose === 'kneel'
-	const dress = woman ? C.huipil : C.skin
-	m.at(x, 0.06, z, angle, () => {
-		const hip = woman ? 0.3 : 0.78
-		const lean = pose === 'kneel' ? 0.18 : pose === 'bend' ? 0.45 : 0.22
-		const neck: P = [0, hip + 0.55 - lean * 0.2, -lean]
-		if (woman) m.frustum([0, 0, 0.1], [0.58, 0.7], [0.34, 0.3], hip, C.red)
-		else {
-			for (const s of [-1, 1])
-				beam(m, [s * 0.13, 0, s * 0.12], [s * 0.1, hip, 0], 0.07, C.skin)
-			m.box([0, hip - 0.14, 0], [0.32, 0.2, 0.24], C.cotton)
-		}
-		beam(m, [0, hip, 0], neck, 0.15, dress, 6, 0.2)
-		const head = new SphereGeometry(0.13, 6, 4)
-		m.add(head, [neck[0], neck[1] + 0.14, neck[2] - 0.02], C.skin)
-		m.add(head, [neck[0], neck[1] + 0.18, neck[2] + 0.02], C.hair, {
-			scale: [1.1, 0.85, 1.1],
-		})
-		head.dispose()
-		const hand: P =
-			pose === 'carry'
-				? [0.12, neck[1] - 0.05, neck[2] - 0.2]
-				: [0.1, hip + 0.1, -lean - 0.42]
-		for (const s of [-1, 1])
-			beam(
-				m,
-				[s * 0.21, neck[1] - 0.06, neck[2]],
-				[s * hand[0], hand[1], hand[2]],
-				0.055,
-				C.skin,
-			)
-		if (pose !== 'carry') {
-			jar(m, [0, hand[1] - 0.45, hand[2] - 0.05], 0.75)
-			return
-		}
-		// Jar on the back, hung from a tumpline across the forehead.
-		jar(m, [0, hip + 0.05, 0.3], 0.95, C.clayDark)
-		for (const s of [-1, 1])
-			beam(
-				m,
-				[s * 0.12, neck[1] + 0.22, neck[2] - 0.08],
-				[s * 0.24, hip + 0.35, 0.3],
-				0.018,
-				C.cotton,
-			)
-	})
 }
 
 /** A stone rim `len` long, limed, with a red band and a flagged coping. */
@@ -208,7 +126,10 @@ function canoe(m: Mesher, x: number, z: number, length: number) {
 			m.face([...floor].reverse(), PAINT.dark)
 		})
 		for (let i = 0; i < 4; i++)
-			jar(m, [(i - 1.5) * 0.55, 0.13, 0], 0.9, C.clayDark, C.water)
+			ware(m, 'cantaro', [(i - 1.5) * 0.55, 0.17, 0], {
+				h: 0.45,
+				fill: C.water,
+			})
 		beam(
 			m,
 			[-length * 0.42, 0.56, -0.3],
@@ -233,9 +154,11 @@ function jars(
 	m: Mesher,
 	spots: readonly (readonly [number, number, number])[],
 ) {
-	spots.forEach(([x, z, s], i) =>
-		jar(m, [x, 0.06, z], s, i % 3 ? C.clay : C.clayDark),
-	)
+	for (const [x, z, s] of spots)
+		ware(m, s > 1 ? 'tinaja' : 'cantaro', [x, 0.06, z], {
+			h: 0.55 * s,
+			fill: C.water,
+		})
 }
 
 function rectangular(m: Mesher, w: number, z0: number, z1: number) {
@@ -265,10 +188,9 @@ export const fountain: HouseModel = {
 			overflow(m, 0, 1.5, 2.5)
 			conduit(m, 1.2, 0.3, 0, 2.75)
 			canoe(m, -0.9, 3.2, 4)
-			person(m, -0.9, -1.2, Math.PI, 'kneel')
-			person(m, -2.35, 0.3, -Math.PI / 2, 'bend')
-			person(m, 1.6, 2.5, -2.4, 'carry')
 			jars(m, [
+				[-0.9, -1.2, 0.85],
+				[1.6, 2.5, 0.95],
 				[0.5, -1.05, 1],
 				[1.05, -1.15, 0.8],
 				[-2.9, 1.3, 1.2],
@@ -316,9 +238,6 @@ export const fountain: HouseModel = {
 				[-2.3, -0.5, 1],
 			])
 			canoe(m, 1.2, 3.2, 4.2)
-			person(m, 0.2, -1.55, Math.PI, 'kneel')
-			person(m, -1.2, 2.6, -0.8, 'carry')
-			person(m, 1.95, 0.55, Math.PI / 2, 'bend')
 		},
 		// The channel crosses the landing; two canoes wait beside it.
 		(m) => {
@@ -328,9 +247,6 @@ export const fountain: HouseModel = {
 			conduit(m, 0, 0.55, -Math.PI / 2, 3.35)
 			canoe(m, -2.2, 3.2, 3.2)
 			canoe(m, 2.2, 3.2, 3.2)
-			person(m, 2.05, 0, Math.PI / 2, 'kneel')
-			person(m, -2.05, 0.6, -Math.PI / 2, 'bend')
-			person(m, -2.8, 1.9, 0.5, 'carry')
 			jars(m, [
 				[2.1, 0.8, 1],
 				[2.5, 1.3, 1.2],

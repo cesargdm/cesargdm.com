@@ -1,14 +1,9 @@
-import {
-	ExtrudeGeometry,
-	LatheGeometry,
-	Shape,
-	SphereGeometry,
-	Vector2,
-} from 'three'
+import { ExtrudeGeometry, Shape, SphereGeometry, Vector2 } from 'three'
 
 import { random } from '../../city'
 import type { LandmarkModel } from '../kit'
 import type { Mesher } from '../mesher'
+import { brazier } from '../pottery'
 
 const RED = '#96382a'
 const REDS = ['#8b3426', '#a04231', '#96382a']
@@ -23,7 +18,6 @@ const TIMBER = '#6b4a2f'
 const BASALT = '#55504b'
 const ANDESITE = '#8d7670'
 const GREEN = '#4c7a55'
-const FIRE = '#f08a35'
 
 // 80 gradas (Durán) of about 26 cm (López Luján) = 20.8 m.
 const STEPS = 80
@@ -55,70 +49,10 @@ function slab(
 	geometry.dispose()
 }
 
-function turned(
-	m: Mesher,
-	at: Vec3,
-	profile: [number, number][],
-	color: string,
-	sides = 12,
-) {
-	const geometry = new LatheGeometry(
-		profile.map(([r, y]) => new Vector2(r, y)),
-		sides,
-	)
-	m.add(geometry, at, color)
-	geometry.dispose()
-}
-
 function ball(m: Mesher, at: Vec3, color: string, scale: Vec3) {
 	const geometry = new SphereGeometry(1, 8, 6)
 	m.add(geometry, at, color, { scale })
 	geometry.dispose()
-}
-
-/** Stone brazier with a pinched waist, burning. */
-function brazier(m: Mesher, [x, y, z]: Vec3, s: number) {
-	m.made('stone', () => {
-		turned(
-			m,
-			[x, y, z],
-			[
-				[0.55, 0],
-				[0.55, 0.15],
-				[0.34, 0.55],
-				[0.36, 0.7],
-				[0.68, 1.15],
-				[0.7, 1.3],
-				[0.55, 1.3],
-				[0.45, 1.1],
-				[0, 1.1],
-			].map(([r, h]) => [r! * s, h! * s]),
-			SHADE,
-		)
-		turned(
-			m,
-			[x, y + 0.56 * s, z],
-			[
-				[0.4 * s, 0],
-				[0.4 * s, 0.14 * s],
-			],
-			RED,
-		)
-	})
-	m.round([x, y + 1.1 * s, z], 0.42 * s, 0.12 * s, 0.3 * s, BLACK, {
-		sides: 8,
-		top: FIRE,
-	})
-	m.detail(() => {
-		for (const [dx, dz, h] of [
-			[0, 0, 0.55],
-			[0.17, 0.1, 0.35],
-			[-0.14, -0.13, 0.4],
-		] as const)
-			m.round([x + dx * s, y + 1.2 * s, z + dz * s], 0.11 * s, 0, h * s, FIRE, {
-				sides: 5,
-			})
-	})
 }
 
 /** Stepped merlon, thin along x. */
@@ -168,31 +102,6 @@ function standard(m: Mesher, x: number, y: number, z: number) {
 		)
 	m.round([x, y + 4.6, z], 0.3, 0, 0.9, GREEN, { sides: 6 })
 	m.round([x, y + 4.4, z], 0.02, 0.3, 0.2, WHITE, { sides: 6 })
-}
-
-/** Feathered serpent head at the foot of a balustrade, looking west. */
-function serpent(m: Mesher, z: number) {
-	m.made('stone', () => {
-		m.frustum([-13.05, 0, z], [1.5, 1.35], [1.3, 1.2], 0.35, BASALT)
-		m.box([-13.2, 0.35, z], [1.1, 0.1, 0.9], RED)
-		ball(m, [-13, 0.82, z], BASALT, [0.85, 0.42, 0.68])
-		m.frustum([-13.35, 0.72, z], [1.15, 1.05], [0.9, 0.85], 0.3, ANDESITE)
-	})
-	m.detail(() => {
-		for (const side of [-1, 1]) {
-			ball(m, [-13.25, 1.06, z + side * 0.42], WHITE, [0.15, 0.15, 0.1])
-			ball(m, [-13.36, 1.07, z + side * 0.45], BLACK, [0.07, 0.07, 0.07])
-			for (const dz of [0.18, 0.4])
-				m.frustum(
-					[-13.82, 0.47, z + side * dz],
-					[0.02, 0.02],
-					[0.14, 0.14],
-					0.26,
-					WHITE,
-				)
-		}
-		m.box([-13.75, 0.45, z], [0.45, 0.07, 0.3], RED)
-	})
 }
 
 function body(m: Mesher) {
@@ -372,8 +281,8 @@ function stair(m: Mesher) {
 			[
 				[FOOT + 0.3, 0],
 				[HEAD + 0.6, 0],
-				[HEAD + 0.6, HIGH],
-				[knee + 0.9, HIGH],
+				[HEAD + 0.6, HIGH + 0.03],
+				[knee + 0.9, HIGH + 0.03],
 				[knee, bend + 0.45],
 				[FOOT + 0.3, 0.75],
 			],
@@ -397,8 +306,8 @@ function stair(m: Mesher) {
 		m.box([HEAD - 0.6, HIGH, z], [2.1, 0.2, RAIL + 0.3], SHADE)
 		m.box([HEAD - 0.6, HIGH + 0.2, z], [1.8, 0.95, RAIL], RED)
 		m.box([HEAD - 0.6, HIGH + 1.15, z], [2.1, 0.22, RAIL + 0.3], WHITE)
-		serpent(m, z)
-		brazier(m, [-12.6, 0, side * 12.4], 1.25)
+		m.piece('serpent-stone', [-13.1, 0, z], 0, 1.3)
+		brazier(m, [-12.6, 0, side * 12.4], 1.6, { sides: 10 })
 	}
 }
 
@@ -611,8 +520,8 @@ function summit(m: Mesher) {
 			m.frustum([3.5, 0, 0], [0.55, 0.5], [0.4, 0.36], 0.75, BASALT),
 		)
 		for (const side of [-1, 1]) {
-			brazier(m, [5.4, 0, side * 3], 1.15)
-			brazier(m, [6.5, 0, side * 12.5], 1.4)
+			brazier(m, [5.4, 0, side * 3], 1.5, { sides: 10 })
+			brazier(m, [6.5, 0, side * 12.5], 1.8, { sides: 10 })
 			standard(m, 9.6, 0, side * 9)
 			standard(m, 9.6, 0, side * 16.5)
 			standard(m, 4, 0, side * 17)

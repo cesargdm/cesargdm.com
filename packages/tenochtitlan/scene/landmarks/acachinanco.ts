@@ -1,9 +1,10 @@
-import { CylinderGeometry, LatheGeometry, SphereGeometry, Vector2 } from 'three'
+import { CylinderGeometry, SphereGeometry } from 'three'
 
 import { random } from '../../city'
 import type { Vec2 } from '../../geo'
 import type { LandmarkModel } from '../kit'
 import type { Mesher } from '../mesher'
+import { brazier } from '../pottery'
 
 const LIME = '#e9e1d0'
 const SHADE = '#d6cab0'
@@ -182,22 +183,6 @@ function weather(m: Mesher, rand: () => number) {
 		})
 }
 
-function brazier(m: Mesher, x: number, y: number, z: number, s = 1) {
-	const profile = [
-		[0, 0],
-		[0.42, 0],
-		[0.26, 0.45],
-		[0.3, 0.6],
-		[0.52, 1],
-		[0.4, 1],
-		[0, 0.86],
-	].map(([r, h]) => new Vector2(r! * s, h! * s))
-	m.made('earth', () =>
-		m.add(new LatheGeometry(profile, 10), [x, y, z], '#9a5b3c'),
-	)
-	m.round([x, y + 0.86 * s, z], 0.36 * s, 0.3 * s, 0.1 * s, BLACK, { sides: 8 })
-}
-
 /** A pole with a paper banner and a tuft of feathers. */
 function standard(
 	m: Mesher,
@@ -357,7 +342,8 @@ function tower(m: Mesher, side: number) {
 		})
 	for (const at of [back + 0.62, front - 0.62])
 		crest(m, [cx - 1.95, cx + 1.95], at, high + 2.18, true, 0.75)
-	for (const edge of [-1, 1]) brazier(m, cx + edge * 2.85, top, -7.2, 0.95)
+	for (const edge of [-1, 1])
+		brazier(m, [cx + edge * 2.85, top, -7.2], 0.95, { sides: 10 })
 	standard(m, cx + side * 3.1, top, -13.4, 6, side < 0 ? RED : OCHRE)
 }
 
@@ -520,7 +506,9 @@ export const acachinanco: LandmarkModel = {
 						}
 					})
 				})
-				brazier(m, side * 5.4, 0.03, north ? j0 - 0.75 : j1 + 0.75, 1.2)
+				brazier(m, [side * 5.4, 0.03, north ? j0 - 0.75 : j1 + 0.75], 1.2, {
+					sides: 10,
+				})
 			}
 		for (const side of [-1, 1]) {
 			wall(m, side < 0 ? [-18, -16.5] : [16.5, 18], [-16.6, 8.2], WALL - 0.04)

@@ -4,6 +4,7 @@ import { random } from '../../city'
 import { PAINT } from '../kit'
 import type { LandmarkModel } from '../kit'
 import type { Mesher } from '../mesher'
+import { brazier, pot } from '../pottery'
 
 // Layout, profile and murals: PTM reconstruction (López Luján 2017, lámina 3) and
 // elevations by Carrizosa and De Anda (López Luján and De Anda 2017, figs. 18-20).
@@ -789,31 +790,6 @@ const lathe = (profile: UV[], sides = 10) =>
 		sides,
 	)
 
-/** Hourglass incense brazier with its embers. */
-function brazier(m: Mesher, x: number, y: number, z: number) {
-	m.add(
-		lathe([
-			[0.3, 0],
-			[0.17, 0.35],
-			[0.19, 0.45],
-			[0.36, 0.78],
-			[0.29, 0.78],
-			[0.02, 0.68],
-		]),
-		[x, y, z],
-		'#a9623f',
-	)
-	m.add(new CylinderGeometry(0.28, 0.28, 0.04, 10), [x, y + 0.73, z], BLACK)
-	m.detail(() => {
-		for (let i = 0; i < 4; i++)
-			m.box(
-				[x + Math.cos(i * 2) * 0.12, y + 0.75, z + Math.sin(i * 2) * 0.12],
-				[0.07, 0.06, 0.07],
-				'#d2642c',
-			)
-	})
-}
-
 function furnish(m: Mesher, south: boolean) {
 	const rand = random(south ? 1520 : 1519)
 	// The round altar of the atrium.
@@ -833,8 +809,8 @@ function furnish(m: Mesher, south: boolean) {
 		[4.1, FLOOR, 0],
 		WHITE,
 	)
-	brazier(m, 2.6, FLOOR, -2.95)
-	brazier(m, 2.6, FLOOR, 2.95)
+	for (const z of [-2.95, 2.95])
+		brazier(m, [2.6, FLOOR, z], 0.78, { angle: Math.PI, sides: 10 })
 
 	// Image of Xochipilli, seated and facing the rising sun.
 	m.box([-3.9, TOP, 0], [1.5, 0.3, 1.7], WHITE)
@@ -902,7 +878,7 @@ function furnish(m: Mesher, south: boolean) {
 		)
 	}
 	for (const side of [-1, 1]) {
-		brazier(m, -1.6, TOP, side * 2.7)
+		brazier(m, [-1.6, TOP, side * 2.7], 0.78, { angle: Math.PI, sides: 10 })
 		// Feather standards.
 		const z = side * 2.4
 		m.made('timber', () => m.box([-5.4, TOP, z], [0.1, 1.9, 0.1], PAINT.timber))
@@ -972,16 +948,7 @@ function furnish(m: Mesher, south: boolean) {
 			for (let i = 0; i < 24; i++)
 				bloom(2.02 + rand() * 0.3, FLOOR + 0.05, (rand() - 0.5) * 3.4)
 		})
-		m.add(
-			lathe([
-				[0.02, 0],
-				[0.2, 0.02],
-				[0.24, 0.16],
-				[0.18, 0.16],
-			]),
-			[4.1, FLOOR + 1.05, 0],
-			'#a9623f',
-		)
+		pot(m, 'basin', [4.1, FLOOR + 1.05, 0], { sides: 7 })
 		// Soot and foot-worn plaster.
 		for (let i = 0; i < 26; i++) {
 			const x = 2.2 + rand() * 4

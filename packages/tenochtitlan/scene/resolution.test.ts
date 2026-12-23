@@ -24,7 +24,7 @@ test('a card short of fill rate settles where it keeps up', () => {
 	expect(ratio).toBeGreaterThan(1)
 })
 
-test('a cut that buys nothing is undone for good', () => {
+test('a cut that buys nothing is undone, and seldom tried again', () => {
 	expect(run(4000, () => 33)).toMatchObject({ ratio: 2, changes: 1 })
 })
 

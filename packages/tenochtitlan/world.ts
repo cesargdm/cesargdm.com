@@ -81,6 +81,8 @@ export type Building = Rect & {
 	built?: number
 	/** Share of its full size, for a temple enlarged reign by reign. */
 	size?: number
+	/** While it is enlarged, the size of the old one inside. */
+	core?: number
 }
 
 export type TravelMode = 'walk' | 'canoe'
@@ -223,7 +225,10 @@ export class World {
 	}
 
 	/** Changes how far a building has come, and tells whoever draws it. */
-	update(id: number, change: Partial<Pick<Building, 'built' | 'size'>>) {
+	update(
+		id: number,
+		change: Partial<Pick<Building, 'built' | 'size' | 'core'>>,
+	) {
 		const building = this.buildings.get(id)
 		if (building)
 			this.emit({ type: 'change', building: Object.assign(building, change) })

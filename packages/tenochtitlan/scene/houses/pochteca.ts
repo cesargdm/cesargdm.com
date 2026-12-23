@@ -4,6 +4,8 @@ import { random } from '../../city'
 import type { HouseModel } from '../kit'
 import type { Mesher } from '../mesher'
 
+import { SOOTY, ware } from './wares'
+
 // A long-distance merchant's house (Sahagún, book 9): high bare walls outside,
 // the goods, porters' gear and travellers' staves out of sight round the court.
 
@@ -279,12 +281,8 @@ function staves(m: Mesher, x: number, z: number) {
 	] as const)
 		m.box([x + dx, y + dy, front - 0.04], [0.12, 0.12, 0.02], BLACK)
 	m.box([x, y + 1.25, z + 0.18], [0.84, 0.14, 0.32], RED)
-	m.made('earth', () =>
-		m.round([x - 0.9, G + 0.3, z - 0.2], 0.12, 0.26, 0.4, '#9a5b3a', {
-			sides: 6,
-			top: DARK,
-		}),
-	)
+	ware(m, 'olla', [x - 0.9, G + 0.3, z - 0.2], { color: SOOTY, bare: true })
+	ware(m, 'bowl', [x - 0.62, G + 0.3, z - 0.28])
 	m.made('plant', () =>
 		m.box([x + 0.9, G + 0.3, z - 0.2], [0.4, 0.14, 0.4], OCHRE),
 	)

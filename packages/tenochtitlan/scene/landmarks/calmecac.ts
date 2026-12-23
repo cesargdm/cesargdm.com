@@ -10,6 +10,7 @@ import {
 import { random } from '../../city'
 import type { LandmarkModel } from '../kit'
 import type { Mesher } from '../mesher'
+import { brazier, pot } from '../pottery'
 
 // Front faces south (+z): INAH, the rooms were entered from an open plaza to the south.
 // Massing follows the museum's polychrome model at Centro Cultural de España.
@@ -331,40 +332,8 @@ function crest(
 	}
 }
 
-/** Hourglass stone brazier with a fire kept burning. */
-function brazier(m: Mesher, x: number, y: number, z: number) {
-	m.round([x, y, z], 0.55, 0.34, 0.55, C.stucco, { sides: 10 })
-	m.round([x, y + 0.55, z], 0.34, 0.66, 0.6, C.stucco, { sides: 10 })
-	m.round([x, y + 0.5, z], 0.42, 0.42, 0.14, C.red, { sides: 10 })
-	m.round([x, y + 1.15, z], 0.7, 0.7, 0.12, C.red, { sides: 10, top: C.dark })
-	m.detail(() => {
-		for (const [dx, dz, h] of [
-			[0, 0, 0.55],
-			[0.22, 0.12, 0.35],
-			[-0.18, -0.16, 0.4],
-		] as const)
-			m.round([x + dx, y + 1.27, z + dz], 0.16, 0, h, '#e8862c', { sides: 5 })
-	})
-}
-
 function shrub(m: Mesher, x: number, z: number, size: number) {
-	m.box([x, 0, z], [1.5, 0.35, 1.5], C.stucco, { top: C.soil })
-	m.made('timber', () =>
-		m.round([x, 0.35, z], 0.14, 0.09, size * 1.1, C.timber, { sides: 6 }),
-	)
-	m.made('plant', () => {
-		for (const [dx, dy, dz, r] of [
-			[0, 1.35, 0, 0.62],
-			[0.35, 1, 0.2, 0.45],
-			[-0.3, 1.05, -0.25, 0.42],
-		] as const)
-			m.add(
-				new IcosahedronGeometry(r * size, 0),
-				[x + dx * size, 0.35 + dy * size, z + dz * size],
-				C.leaf,
-				{ scale: [1, 0.85, 1] },
-			)
-	})
+	m.tree('broad', [x, 0, z], 2.4 * size)
 }
 
 function maguey(m: Mesher, x: number, y: number, z: number, seed: number) {
@@ -386,17 +355,6 @@ function maguey(m: Mesher, x: number, y: number, z: number, seed: number) {
 				{ turn: [Math.cos(a) * lean, 0, -Math.sin(a) * lean] },
 			)
 		}
-	})
-}
-
-function jar(m: Mesher, x: number, y: number, z: number) {
-	m.made('earth', () => {
-		m.round([x, y, z], 0.18, 0.34, 0.28, C.clay, { sides: 8 })
-		m.round([x, y + 0.28, z], 0.34, 0.14, 0.25, C.clay, { sides: 8 })
-		m.round([x, y + 0.53, z], 0.14, 0.19, 0.14, C.clay, {
-			sides: 8,
-			top: C.dark,
-		})
 	})
 }
 
@@ -578,8 +536,8 @@ export const calmecac: LandmarkModel = {
 				m.box([x, BASE, z], [3.4, 0.18, 2.4], '#8c9c94')
 			}
 			m.detail(() => {
-				jar(m, x - 3.3, BASE + 0.04, z - 2.3)
-				jar(m, x - 2.6, BASE + 0.04, z - 2.6)
+				pot(m, 'tinaja', [x - 3.3, BASE + 0.04, z - 2.3], { sides: 8 })
+				pot(m, 'cantaro', [x - 2.6, BASE + 0.04, z - 2.6], { sides: 8 })
 				broom(m, x + 3.6, BASE, z + 2.6, -0.2)
 				m.made('thatch', () =>
 					m.box([x + 2.6, BASE + 0.06, z - 2.4], [2, 0.05, 1], C.straw),
@@ -635,11 +593,17 @@ export const calmecac: LandmarkModel = {
 		m.box([0, BASE, -3], [8, 0.95, 5], C.stucco, { top: C.floor })
 		m.box([0, BASE + 0.95, -3], [8.3, 0.25, 5.3], C.red, { top: C.floor })
 		stair(m, [0, BASE, 0.7], 3, 4, [0.3, 0.3], C.stucco, true)
-		brazier(m, 0, BASE + 1.2, -3.6)
+		brazier(m, [0, BASE + 1.2, -3.6], 1.27, { angle: -Math.PI / 2, sides: 10 })
 
 		for (const side of [-1, 1]) {
-			brazier(m, side * 8.5, BASE, -10.2)
-			brazier(m, side * 10.3, 0.06, 16.3)
+			brazier(m, [side * 8.5, BASE, -10.2], 1.27, {
+				angle: Math.PI / 2,
+				sides: 10,
+			})
+			brazier(m, [side * 10.3, 0.06, 16.3], 1.27, {
+				angle: Math.PI / 2,
+				sides: 10,
+			})
 			shrub(m, side * 12.5, 17.4, 1.15)
 			shrub(m, side * 16.5, 17.4, 0.95)
 			// Paper banners before the upper hall.
@@ -657,7 +621,7 @@ export const calmecac: LandmarkModel = {
 				thornBall(m, side * 2.6, BASE + 1.2, -1.8)
 				broom(m, side * 9.6, BASE, 7.6, side * 0.18)
 				broom(m, side * 10.3, BASE, 7.5, side * 0.25)
-				jar(m, side * 11.2, BASE, -10.4)
+				pot(m, 'tinaja', [side * 11.2, BASE, -10.4], { sides: 8 })
 				for (let k = 0; k < 3; k++)
 					maguey(m, side * (28 + k * 2), 0.05, 16.6, k + side + 5)
 				// Firewood brought for the braziers.

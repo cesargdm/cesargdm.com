@@ -1,8 +1,8 @@
 import {
 	CatmullRomCurve3,
+	Color,
 	CylinderGeometry,
 	ExtrudeGeometry,
-	LatheGeometry,
 	Shape,
 	SphereGeometry,
 	TorusGeometry,
@@ -12,6 +12,7 @@ import {
 } from 'three'
 
 import { random } from '../../city'
+import { merlons, room } from '../kit'
 import type { LandmarkModel } from '../kit'
 import type { Mesher } from '../mesher'
 
@@ -20,6 +21,8 @@ type Rect = [x0: number, x1: number, z0: number, z1: number]
 
 const C = {
 	stucco: '#e9e1d0',
+	/** The lime skin of the whole pyramid, weathered off white. */
+	lime: '#e3dbc9',
 	shade: '#d6cab2',
 	tread: '#d3c7ae',
 	floor: '#c4b49a',
@@ -34,7 +37,6 @@ const C = {
 	blood: '#8a4a3a',
 	wood: '#6b4a2f',
 	dark: '#241b15',
-	fire: '#ff9a3c',
 }
 
 // Platform, four bodies, summit: metres. Base 83.6 x 78 (Matos; López Austin and López Luján 2009).
@@ -97,120 +99,6 @@ function side(low: P[], high: P[], i: number) {
 	}
 }
 
-/** A side outline given `depth` along z, centred. */
-function profile(points: [number, number][], depth: number) {
-	const geometry = new ExtrudeGeometry(
-		new Shape(points.map(([x, y]) => new Vector2(x, y))),
-		{ depth, bevelEnabled: false },
-	)
-	geometry.translate(0, 0, -depth / 2)
-	return geometry
-}
-
-// Snout curled back, heavy brow, gaping mouth.
-const SKULL = profile(
-	[
-		[-1.2, 0.82],
-		[-1.5, 1.08],
-		[-1.48, 1.42],
-		[-1.22, 1.55],
-		[-1.08, 1.32],
-		[-0.55, 1.34],
-		[-0.2, 1.74],
-		[0.45, 1.76],
-		[1.05, 1.48],
-		[1.3, 0.95],
-		[1.3, 0.42],
-		[0.35, 0.45],
-		[0, 0.86],
-	],
-	0.8,
-)
-const JAW = profile(
-	[
-		[-1.25, 0],
-		[1.3, 0],
-		[1.3, 0.46],
-		[0.3, 0.46],
-		[-0.1, 0.26],
-		[-1.05, 0.26],
-		[-1.32, 0.44],
-		[-1.4, 0.18],
-	],
-	0.72,
-)
-
-/**
- * Serpent head looking west, resting on the origin, about 2.8 m long. The north
- * ones are blue with rings and jade, the south ones ochre with feathers.
- */
-function serpent(
-	m: Mesher,
-	at: P,
-	angle: number,
-	s: number,
-	left: string,
-	right = left,
-) {
-	m.at(...at, angle, () => {
-		const halves = [
-			[-1, left],
-			[1, right],
-		] as const
-		m.made('stone', () => {
-			for (const [z, color] of halves) {
-				const scale: P = [s, s, s]
-				m.add(SKULL, [0, 0, z * 0.4 * s], color, { scale })
-				m.add(JAW, [0, 0, z * 0.36 * s], color, { scale })
-				const eye: P = [0.05 * s, 1.35 * s, z * 0.78 * s]
-				m.add(s < 0.6 ? bead : ball, eye, C.white, {
-					scale: [0.45 * s, 0.45 * s, 0.25 * s],
-				})
-				if (s >= 0.6)
-					m.add(ring, [0.05 * s, 1.35 * s, z * 0.86 * s], color, {
-						scale: [0.55 * s, 0.55 * s, 0.7 * s],
-					})
-			}
-		})
-		const box = ([x, y, z]: P, [w, h, d]: P, color: string) =>
-			m.box([x * s, y * s, z * s], [w * s, h * s, d * s], color)
-		box([0.2, 0.42, 0], [0.4, 0.46, 1.36], C.dark)
-		box([-0.6, 0.28, 0], [1.6, 0.08, 0.5], C.red)
-		box([-1.45, 0.02, 0], [0.1, 0.36, 0.4], C.red)
-		m.detail(() => {
-			for (const [z, color] of halves) {
-				m.add(bead, [0, 1.35 * s, z * 0.91 * s], C.black, {
-					scale: [0.2 * s, 0.2 * s, 0.12 * s],
-				})
-				for (const [x, h] of [
-					[-1.12, 0.56],
-					[-0.78, 0.26],
-					[-0.48, 0.24],
-					[-0.18, 0.22],
-				] as const)
-					m.add(cone, [x * s, (0.86 - h / 2) * s, z * 0.62 * s], C.white, {
-						turn: [Math.PI, 0, 0],
-						scale: [0.2 * s, h * s, 0.2 * s],
-					})
-				for (let i = 0; i < 4; i++)
-					if (color === C.blue)
-						m.add(
-							bead,
-							[(0.4 + i * 0.25) * s, (1.78 - i * i * 0.04) * s, z * 0.6 * s],
-							C.jade,
-							{ scale: [0.24 * s, 0.24 * s, 0.24 * s] },
-						)
-					else
-						m.box(
-							[(1.05 + i * 0.08) * s, (1.5 - i * 0.3) * s, z * 0.84 * s],
-							[1.1 * s, 0.18 * s, 0.1 * s],
-							i % 2 ? C.ochre : C.red,
-						)
-			}
-		})
-	})
-}
-
 /** The long undulating stucco body that runs along the front of the platform. */
 function body(m: Mesher, sign: number, color: string) {
 	const curve = new CatmullRomCurve3(
@@ -225,7 +113,12 @@ function body(m: Mesher, sign: number, color: string) {
 		),
 	)
 	m.add(new TubeGeometry(curve, 28, 0.42, 6), [0, 0, 0], color)
-	serpent(m, [-39.1, PLATFORM, sign * 25], 0, 0.6, color)
+	m.piece(
+		sign < 0 ? 'serpent-blue-tongue' : 'serpent-ochre-tongue',
+		[-39.1, PLATFORM, sign * 25],
+		0,
+		1.3,
+	)
 	m.detail(() => {
 		for (let i = 1; i < 26; i++) {
 			const p = curve.getPoint(i / 26)
@@ -235,92 +128,6 @@ function body(m: Mesher, sign: number, color: string) {
 				scale: [0.86, 0.86, 0.5],
 			})
 		}
-	})
-}
-
-const BRAZIER = new LatheGeometry(
-	[
-		[0, 0],
-		[0.55, 0],
-		[0.4, 0.45],
-		[0.36, 0.7],
-		[0.68, 1.35],
-		[0.72, 1.5],
-		[0.56, 1.5],
-		[0.5, 1.3],
-		[0, 1.3],
-	].map(([x, y]) => new Vector2(x, y)),
-	10,
-)
-
-/** Great masonry brazier: Tlaloc's face on the north, a knotted red bow south. */
-function brazier(m: Mesher, at: P, tlaloc: boolean, s: number) {
-	m.at(...at, 0, () => {
-		m.add(BRAZIER, [0, 0, 0], C.shade, { scale: [s, s, s] })
-		m.add(disc, [0, 1.38 * s, 0], C.fire, { scale: [s, 0.08, s] })
-		m.add(ring, [0, 1.12 * s, 0], tlaloc ? C.blue : C.ochre, {
-			turn: [Math.PI / 2, 0, 0],
-			scale: [1.2 * s, 1.2 * s, 1.2 * s],
-		})
-		m.detail(() => {
-			for (const z of [-1, 1]) {
-				if (tlaloc) {
-					m.add(ring, [-0.64 * s, 1.14 * s, z * 0.2 * s], C.blue, {
-						turn: [0, Math.PI / 2, 0],
-						scale: [0.34 * s, 0.34 * s, 0.8 * s],
-					})
-					m.add(cone, [-0.6 * s, 0.82 * s, z * 0.16 * s], C.white, {
-						turn: [Math.PI, 0, 0],
-						scale: [0.14 * s, 0.34 * s, 0.14 * s],
-					})
-				} else {
-					m.add(ring, [-0.66 * s, s, z * 0.25 * s], C.red, {
-						turn: [z * 0.4, Math.PI / 2, 0],
-						scale: [0.5 * s, 0.32 * s, 0.9 * s],
-					})
-					m.box(
-						[-0.62 * s, 0.45 * s, z * 0.14 * s],
-						[0.08 * s, 0.55 * s, 0.16 * s],
-						C.red,
-					)
-				}
-			}
-			for (let i = 0; i < 5; i++)
-				m.add(
-					cone,
-					[
-						Math.sin(i * 2.5) * 0.25 * s,
-						1.65 * s,
-						Math.cos(i * 2.5) * 0.25 * s,
-					],
-					i % 2 ? C.fire : '#ffc45a',
-					{ scale: [0.25 * s, (0.4 + (i % 3) * 0.15) * s, 0.25 * s] },
-				)
-		})
-	})
-}
-
-/** Seated stone figure holding a pole with a paper banner. */
-function bearer(m: Mesher, at: P, color: string) {
-	m.at(...at, 0, () => {
-		m.made('stone', () => {
-			m.box([0, 0, 0], [0.8, 0.3, 0.8], C.basalt)
-			m.box([-0.25, 0.3, 0], [0.55, 0.45, 0.65], C.basalt)
-			m.frustum([0.08, 0.3, 0], [0.45, 0.6], [0.35, 0.5], 1, C.basalt)
-			m.add(ball, [0.02, 1.55, 0], C.basalt, { scale: [0.48, 0.52, 0.5] })
-			m.box([0, 1.76, 0], [0.4, 0.22, 0.62], color)
-		})
-		m.box([-0.45, 0.3, 0.42], [0.08, 3.4, 0.08], C.wood)
-		m.box([-0.45, 2.3, 0.82], [0.04, 1.35, 0.72], C.white)
-		m.detail(() => {
-			for (let i = 0; i < 3; i++)
-				m.box([-0.45, 2.4 + i * 0.42, 0.82], [0.1, 0.14, 0.74], color)
-			for (let i = 0; i < 4; i++)
-				m.add(bead, [-0.45, 3.85, 0.42], i % 2 ? color : C.white, {
-					turn: [i * 0.8, 0, 0],
-					scale: [0.08, 0.6, 0.14],
-				})
-		})
 	})
 }
 
@@ -549,48 +356,12 @@ function shrine(m: Mesher, z: number, north: boolean) {
 	})
 }
 
-/** Reclining figure with a vessel on its belly, his head turned to the stair. */
-function chacmool(m: Mesher, at: P) {
-	m.at(...at, 0, () =>
-		m.made('stone', () => {
-			m.box([0, 0, 0], [1.1, 0.25, 2.2], C.basalt)
-			m.box([0, 0.25, 0.15], [0.65, 0.4, 0.8], C.blue)
-			m.add(ball, [0, 0.78, -0.45], C.red, {
-				turn: [0.5, 0, 0],
-				scale: [0.66, 0.65, 0.9],
-			})
-			for (const x of [-0.2, 0.2]) {
-				m.add(ball, [x, 0.72, 0.62], C.blue, {
-					turn: [-0.75, 0, 0],
-					scale: [0.28, 0.26, 0.85],
-				})
-				m.box([x, 0.25, 0.9], [0.24, 0.55, 0.22], C.red)
-			}
-			m.box([-0.02, 1.02, -0.8], [0.5, 0.5, 0.44], C.red)
-			m.box([0, 1.52, -0.8], [0.62, 0.3, 0.55], C.white)
-			m.box([-0.29, 1.2, -0.8], [0.06, 0.1, 0.36], C.black)
-			m.add(disc, [-0.12, 0.96, -0.05], C.white, {
-				scale: [0.55, 0.18, 0.55],
-			})
-			m.detail(() => {
-				for (const e of [-1, 1]) {
-					m.add(ring, [-0.3, 1.36, -0.8 + e * 0.11], C.blue, {
-						turn: [0, Math.PI / 2, 0],
-						scale: [0.18, 0.18, 0.4],
-					})
-					m.box([-0.34, 0.66, -0.25 + e * 0.12], [0.12, 0.12, 0.45], C.red)
-				}
-			})
-		}),
-	)
-}
-
 function summit(m: Mesher) {
 	const n = -12.4
 	const s = -n
 	shrine(m, n, true)
 	shrine(m, s, false)
-	chacmool(m, [3.4, TOP, n])
+	m.piece('chacmool', [3.4, TOP, n], 0, 1.1)
 	// Techcatl, the stone of sacrifice, near the head of the stair.
 	m.made('stone', () => {
 		m.box([-1.6, TOP, s], [1.2, 0.15, 1.2], C.basalt)
@@ -608,7 +379,19 @@ function summit(m: Mesher) {
 		[n, true],
 		[s, false],
 	] as const)
-		for (const e of [-1, 1]) brazier(m, [4.6, TOP, z + e * 6.2], north, 1.25)
+		for (const e of [-1, 1]) {
+			m.piece(
+				north ? 'brazier-tlaloc' : 'brazier-bow',
+				[4.6, TOP, z + e * 6.2],
+				0,
+				1.3,
+			)
+			// The Coatlicue and her sisters, thought to have stood round the shrines.
+			if (e < 0 === north) {
+				m.piece('coatlicue', [5.2, TOP, z + e * 9.5])
+				m.piece('coatlicue', [25, TOP, z + e * 10], Math.PI)
+			}
+		}
 	// The great snakeskin drum that Díaz describes beside the idols.
 	m.made('timber', () =>
 		m.add(disc, [5.4, TOP + 0.95, s - 3.4], C.wood, { scale: [1.3, 1.9, 1.3] }),
@@ -631,7 +414,7 @@ function bodies(m: Mesher) {
 			lip,
 		)
 		const low = rect([front, 38.5 - inset, -35.6 + inset, 35.6 - inset], y0)
-		m.made('stone', () => m.loft(low, high, '#d8ccb4'))
+		m.loft(low, high, C.lime)
 		m.box(
 			[(front + 1.55 + 37 - inset) / 2, lip, 0],
 			[37 - inset - front - 1.55 + 0.5, 0.55, 68.7 - inset * 2],
@@ -641,8 +424,8 @@ function bodies(m: Mesher) {
 		// The north half carries a second moulding; the south half does not.
 		for (const [face, u] of [
 			[0, [0, 1]],
-			[1, [0, 0.5]],
-			[3, [0.5, 1]],
+			[1, [0.5, 1]],
+			[3, [0, 0.5]],
 		] as [number, [number, number]][]) {
 			const f = side(low, high, face)
 			f.panel(m, u, [0.72, 0.82], C.shade, 0.14)
@@ -668,33 +451,38 @@ function bodies(m: Mesher) {
 						jewel(m, f.at((k + 1) / n, 0.45, 0.07), face, 1, C.red)
 				}
 			})
-			if (face === 3) continue
-			const turn =
-				face === 0 ? -Math.PI / 2 : face === 2 ? Math.PI / 2 : Math.PI
-			const heads = 2
-			for (let k = 0; k < heads; k++) {
-				const p = f.at((k + 0.5) / heads, 0.28, -0.1)
-				m.detail(() => serpent(m, p, turn, 0.55, p[2] < 0 ? C.blue : C.ochre))
-			}
+			// The lime has come off in places and shows the masonry.
+			m.made('stone', () => {
+				for (let k = 0; k < 5; k++) {
+					const u = rand()
+					const v = rand() < 0.6 ? 0.08 : 0.45
+					const size = 0.5 + rand() * 1.1
+					const edge = Array.from({ length: 7 }, (_, j) => {
+						const a = (j / 7) * Math.PI * 2
+						const r = size * (0.6 + rand() * 0.6)
+						return f.at(
+							Math.min(1, Math.max(0, u + (Math.cos(a) * r * 1.5) / f.length)),
+							Math.max(0.01, v + (Math.sin(a) * r) / TIER),
+							0.03,
+						)
+					})
+					if (face === 3 && edge.some((p) => Math.abs(p[2]) < 23.5)) continue
+					m.face(edge, '#b3a48c')
+				}
+			})
 		}
-		// Heads on the front margins beside the stairs.
-		m.detail(() => {
-			for (const z of [-1, 1])
-				serpent(
-					m,
-					[front + 0.4, y0 + 1.6, z * (29.4 - inset * 0.75)],
-					0,
-					0.59,
-					z < 0 ? C.blue : C.ochre,
-				)
-		})
 	}
 }
 
+/** Runs of blood: place across the stair, half width at the top, how far down. */
+const BLOOD = [
+	[0.3, 1.5, 0.85],
+	[-1.7, 0.45, 0.45],
+	[2.2, 0.55, 0.6],
+] as const
+
 function stairs(m: Mesher) {
-	const rand = random(1519)
 	const riser = RISE / STEPS
-	const treads = [C.stucco, C.tread, '#ddd2bc']
 	const knee = PLATFORM + RISE * 0.84
 	const kneeX = stairX(knee) - 0.8
 	for (const sign of [-1, 1]) {
@@ -704,30 +492,66 @@ function stairs(m: Mesher) {
 			const y = PLATFORM + i * riser
 			const x = stairX(y)
 			const next = stairX(y + riser)
-			const color = treads[Math.floor(rand() * treads.length)]!
-			const step = (a: [number, number], b: [number, number]) =>
+			const strip = (
+				[ax, ay]: [number, number],
+				[bx, by]: [number, number],
+				[a0, a1]: [number, number],
+				[b0, b1]: [number, number],
+				color: string,
+			) =>
 				m.face(
 					[
-						[a[0], a[1], z - 9.6],
-						[a[0], a[1], z + 9.6],
-						[b[0], b[1], z + 9.6],
-						[b[0], b[1], z - 9.6],
+						[ax, ay, z + a0],
+						[ax, ay, z + a1],
+						[bx, by, z + b1],
+						[bx, by, z + b0],
 					],
 					color,
 				)
-			step([x, y], [x, y + riser])
-			step([x, y + riser], [next, y + riser])
-			// Blood run down Huitzilopochtli's stair, fading on the way.
-			if (sign > 0 && rand() < 0.15 + (i / STEPS) * 0.8)
-				m.box(
-					[
-						x + 0.08,
-						y + riser,
-						z + 0.7 + Math.sin(i * 0.17) * 0.6 + (rand() - 0.5) * 1.4,
-					],
-					[0.2, 0.035, 0.15 + rand() * (0.3 + (i / STEPS) * 1.3)],
-					i > 80 ? C.blood : '#a9735c',
+			const all: [number, number] = [-9.6, 9.6]
+			strip([x, y], [x, y + riser], all, all, C.lime)
+			// Feet have worn the middle of each tread pale.
+			for (const [from, to, color] of [
+				[-9.6, -3.4, C.tread],
+				[-3.4, 3.4, '#ddd3bd'],
+				[3.4, 9.6, C.tread],
+			] as const)
+				strip([x, y + riser], [next, y + riser], [from, to], [from, to], color)
+			if (sign < 0) continue
+			// Blood run down Huitzilopochtli's stair, thinning and fading on the way.
+			for (const [middle, half, end] of BLOOD) {
+				const down = (STEPS - i) / STEPS
+				if (down > end) continue
+				const edge = (step: number): [number, number] => {
+					const t = Math.min(1, (STEPS - step) / STEPS / end)
+					const centre =
+						middle +
+						Math.sin(step * 0.05 + middle) * 0.3 +
+						Math.sin(step * 0.13 + middle * 3) * 0.1
+					const wide =
+						half *
+						(1 - t) ** 0.7 *
+						(1 +
+							0.16 * Math.sin(step * 0.19 + middle * 5) +
+							0.08 * Math.sin(step * 0.47))
+					return [centre - wide, centre + wide]
+				}
+				const color = `#${new Color(C.blood).lerp(new Color(C.lime), (down / end) * 0.75).getHexString()}`
+				strip(
+					[x - 0.02, y],
+					[x - 0.02, y + riser],
+					edge(i),
+					edge(i + 0.5),
+					color,
 				)
+				strip(
+					[x - 0.02, y + riser + 0.012],
+					[next, y + riser + 0.012],
+					edge(i + 0.5),
+					edge(i + 1),
+					color,
+				)
+			}
 		}
 		for (const e of [-1, 1]) {
 			const az = z + e * 10.55
@@ -746,51 +570,15 @@ function stairs(m: Mesher) {
 				[-3.4 - kneeX, 0.25, 2.3],
 				accent,
 			)
-			bearer(m, [-4.8, TOP + 1.35, az], accent)
-			serpent(
-				m,
+			m.piece('bearer', [-4.8, TOP + 1.35, az])
+			m.piece(
+				sign < 0 ? 'serpent-blue' : 'serpent-plumed',
 				[FOOT - 1.7, PLATFORM, az],
 				0,
-				1.15,
-				sign < 0 ? C.blue : C.ochre,
+				1.6,
 			)
 		}
 	}
-}
-
-/** The dismembered moon goddess lying at the foot of the southern stair. */
-function coyolxauhqui(m: Mesher, [x, y, z]: P) {
-	m.made('stone', () => {
-		m.add(disc, [x, y + 0.12, z], '#b9a58c', { scale: [3.3, 0.24, 3.3] })
-		const limb = (
-			dx: number,
-			dz: number,
-			angle: number,
-			length: number,
-			color: string,
-		) => m.box([x + dx, y + 0.2, z + dz], [length, 0.12, 0.3], color, { angle })
-		limb(0.1, 0.05, 0.5, 1.1, C.ochre)
-		for (const [dx, dz, a] of [
-			[-0.8, -0.55, 0.9],
-			[0.7, -0.8, -0.6],
-			[-0.5, 0.85, -0.8],
-			[0.85, 0.65, 0.7],
-		] as const) {
-			limb(dx, dz, a, 0.9, C.ochre)
-			limb(dx * 1.35, dz * 0.9, a + 1.4, 0.6, C.ochre)
-			limb(dx * 0.75, dz * 0.75, a + 1.57, 0.4, C.red)
-		}
-		m.add(ball, [x - 0.9, y + 0.28, z + 0.15], C.ochre, {
-			scale: [0.7, 0.3, 0.65],
-		})
-		m.add(ball, [x - 1.2, y + 0.28, z + 0.15], C.blue, {
-			scale: [0.35, 0.28, 0.9],
-		})
-		m.add(ring, [x, y + 0.25, z], C.red, {
-			turn: [Math.PI / 2, 0, 0],
-			scale: [2.9, 2.9, 0.5],
-		})
-	})
 }
 
 function platform(m: Mesher) {
@@ -810,7 +598,7 @@ function platform(m: Mesher) {
 		m.box([-40.9, 0, z * 24.3], [1.8, PLATFORM + 0.05, 1], C.shade)
 		body(m, z, z < 0 ? C.blue : C.ochre)
 	}
-	serpent(m, [-40.55, 0, 0], 0, 0.9, C.blue, C.ochre)
+	m.piece('serpent-half', [-42, 0, 0], 0, 1.4)
 	// Heads set into the other three sides, each between two braziers.
 	for (const [p, angle, north] of [
 		[[6, 0.15, -37.7], -Math.PI / 2, true],
@@ -819,8 +607,13 @@ function platform(m: Mesher) {
 		[[6, 0.15, 37.7], Math.PI / 2, false],
 	] as [P, number, boolean][])
 		m.at(...p, angle, () => {
-			serpent(m, [0.2, 0, 0], 0, 0.75, north ? C.blue : C.ochre)
-			for (const e of [-1, 1]) brazier(m, [-0.5, -0.15, e * 2.1], north, 0.95)
+			m.piece(north ? 'viper-blue' : 'viper-ochre', [0, 0, 0], 0, 1.4)
+			for (const e of [-1, 1])
+				m.piece(north ? 'brazier-tlaloc' : 'brazier-bow', [
+					-0.85,
+					-0.15,
+					e * 2.1,
+				])
 		})
 
 	// Altars of the Frogs (Tlaloc) and of the serpents (Huitzilopochtli).
@@ -846,22 +639,17 @@ function platform(m: Mesher) {
 					})
 					continue
 				}
-				m.add(ball, [-37.3, PLATFORM + 1.15, at], C.blue, {
-					turn: [0, 0, -0.3],
-					scale: [1.3, 0.75, 0.95],
-				})
-				for (const k of [-1, 1]) {
-					m.add(ball, [-37.85, PLATFORM + 1.55, at + k * 0.25], C.white, {
-						scale: [0.25, 0.25, 0.25],
-					})
-					m.add(ball, [-36.95, PLATFORM + 0.98, at + k * 0.45], C.blue, {
-						scale: [0.8, 0.35, 0.3],
-					})
-				}
+				m.piece('frog', [-37.3, PLATFORM + 0.8, at], 0, 1.15)
 			}
 		})
 	}
-	coyolxauhqui(m, [-33.6, PLATFORM, 11.7])
+	// Rooms at the western corners of the platform.
+	for (const s of [-1, 1])
+		m.at(-32.5, PLATFORM, s * 32.5, 0, () => {
+			room(m, [0, 0], [8, 7.5], 3.6, 'w')
+			m.box([0, 3.1, 0], [8.2, 0.25, 7.7], s < 0 ? C.blue : C.red)
+			for (const e of [-1, 1]) merlons(m, [e * 3.3, -3], [e * 3.3, 3], 3.6, 2)
+		})
 }
 
 export const temploMayor: LandmarkModel = {

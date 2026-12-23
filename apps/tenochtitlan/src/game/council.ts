@@ -31,6 +31,8 @@ type PetitionRule = {
 	/** First and last chapter it may come in. */
 	from: number
 	to: number
+	/** First year it may come in. */
+	since?: number
 	/** Only while this town is held, or is not. */
 	held?: Province
 	unheld?: Province
@@ -62,8 +64,9 @@ export const PETITIONS = {
 		],
 	},
 	culhuacan: {
-		from: 0,
-		to: 0,
+		from: 1,
+		to: 1,
+		since: 1370,
 		choices: [{ goods: { cacao: -150 }, prestige: 16 }, { favour: 6 }],
 	},
 	'lake-shrine': {
@@ -85,6 +88,7 @@ export const PETITIONS = {
 	cuauhnahuac: {
 		from: 1,
 		to: 1,
+		since: 1391,
 		choices: [
 			{ goods: { cacao: -180, cotton: 90 }, prestige: 8 },
 			{ goods: { cacao: 40 } },
@@ -93,6 +97,7 @@ export const PETITIONS = {
 	envoys: {
 		from: 1,
 		to: 1,
+		since: 1391,
 		choices: [
 			{ goods: { cacao: -220 }, prestige: 10, unrest: -10 },
 			{ unrest: 10 },
@@ -210,6 +215,7 @@ export const PETITIONS = {
 	spring: {
 		from: 4,
 		to: 4,
+		since: 1499,
 		held: 'coyoacan',
 		choices: [
 			{ goods: { stone: -100, fish: 160 }, prestige: 14, unrest: 18 },

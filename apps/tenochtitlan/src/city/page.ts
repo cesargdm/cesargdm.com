@@ -19,6 +19,7 @@ import { createOverlay } from './overlay'
 import type { Drawing, Order, Rank, Report } from './protocol'
 
 declare const FILES: Record<string, string>
+declare const CARVER: string
 
 const FOUNDING: View = { x: -330, z: 20, distance: 430, heading: 62, pitch: 36 }
 /** Radians a second that the city turns behind the start menu. */
@@ -133,6 +134,7 @@ async function open(locale: Locale, state: State | undefined) {
 			labels,
 			headroom: state ? 24 : -20,
 			assets: await assets,
+			carver: new Worker(URL.createObjectURL(new Blob([CARVER]))),
 			hardShadows: SIMULATOR,
 			life: {
 				year: game?.year ?? 1519,
@@ -216,6 +218,14 @@ async function open(locale: Locale, state: State | undefined) {
 					made.setPace(order.pace)
 					break
 				}
+				case 'year': {
+					made.setYear(order.year)
+					break
+				}
+				case 'date': {
+					made.setDate(order.date, order.spell)
+					break
+				}
 				case 'follow': {
 					following = order.id ?? undefined
 					made.follow(following)
@@ -254,9 +264,13 @@ function replay(world: World, change: WorldChange) {
 			break
 		}
 		case 'change': {
-			const { id, built, size } = change.building
+			const { id, built, size, core } = change.building
 			// JSON leaves out what is undefined, and a finished building has no `built`.
-			world.update(id, { built, ...(size && { size }) } as object)
+			world.update(id, {
+				built,
+				...(size && { size }),
+				...(core && { core }),
+			} as object)
 			break
 		}
 		case 'ground': {
@@ -284,7 +298,7 @@ document.addEventListener(
 
 let current: Awaited<ReturnType<typeof open>> | undefined
 let queue = Promise.resolve()
-window.addEventListener('message', ({ data }) => {
+const obey = ({ data }: MessageEvent) => {
 	if (typeof data !== 'string') return
 	const order = JSON.parse(data) as Order
 	// In turn, so nothing reaches a city that is still going up.
@@ -300,7 +314,10 @@ window.addEventListener('message', ({ data }) => {
 			report({ type: 'shown' })
 		})
 		.catch(fail)
-})
+}
+window.addEventListener('message', obey)
+// Android's web view hands its messages to the document.
+document.addEventListener('message', obey as EventListener)
 window.addEventListener('error', ({ error, message }) => {
 	fail(error ?? message)
 })

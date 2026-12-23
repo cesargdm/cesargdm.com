@@ -1,5 +1,6 @@
 import { LANDMARKS } from '@city/data'
 import { HOUSE_NOTES } from '@city/house-notes'
+import { NAHUATL_KINDS } from '@city/nahuatl'
 import type { Building } from '@city/world'
 import { Fragment, useState } from 'react'
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native'
@@ -14,7 +15,6 @@ import {
 	CLASSES,
 	GOODS,
 	NEEDS,
-	PRICES,
 	ROTA,
 	rule,
 	TECH_IDS,
@@ -23,7 +23,7 @@ import {
 	unitRule,
 	WANTS,
 } from '../game/rules'
-import type { Good, Need } from '../game/rules'
+import type { Good, Need, Tech } from '../game/rules'
 import { YEAR } from '../game/sim'
 import { mustered, rankOf, strengthOf } from '../game/war'
 import { PACK_IDS, PACKS } from '../shop/packs'
@@ -54,9 +54,11 @@ import {
 	fill,
 	goalText,
 	kindName,
+	NAHUATL_GOODS,
 	newsText,
 	opening,
 	signed,
+	workName,
 } from './words'
 
 /** What the homes are coloured by. */
@@ -83,7 +85,11 @@ export function GoalsPanel({
 				{year} · {yearName(year)} · {veintena(day)} · {rulerOf(year)}
 			</Say>
 			{game.ready ? (
-				<Button main label={copy.ui.nextReign} onPress={onReign} />
+				<Button
+					main
+					label={copy.ui[CHAPTERS[chapter + 1] ? 'nextReign' : 'finish']}
+					onPress={onReign}
+				/>
 			) : null}
 			{children}
 			{(['goals', 'extra'] as const).map((list) =>
@@ -159,7 +165,9 @@ export function CityPanel({
 				).map(([id, value]) => (
 					<View key={id} accessible style={s.vital}>
 						<Icon id={id} color={COLOR.gold} />
-						<Say as="title">{amount(value)}</Say>
+						<Say as="title">
+							{id === 'mood' && !game.people ? '–' : amount(value)}
+						</Say>
 						<Say as="small" color={COLOR.faint}>
 							{vitals[id]}
 						</Say>
@@ -213,7 +221,7 @@ export function CityPanel({
 
 			<Heading>{copy.ui.people}</Heading>
 			{CLASSES.map((kind) => (
-				<Line key={kind} name={copy.classes[kind]}>
+				<Line key={kind} name={`${copy.classes[kind]} (${kind})`}>
 					{`${amount(game.peopleOf(kind))} · ${copy.ui.hands} ${amount(workers[kind].have)} · ${copy.ui.jobs} ${amount(workers[kind].need)}`}
 				</Line>
 			))}
@@ -247,7 +255,9 @@ export function CouncilPanel({ game, locale, act, flyTo }: Desk) {
 				return (
 					<Card key={seat}>
 						<Row style={s.between}>
-							<Say as="strong">{copy.seats[seat].name}</Say>
+							<Say as="strong" style={s.grow}>
+								{copy.seats[seat].name}
+							</Say>
 							<Say color={COLOR.gold}>
 								{'●'.repeat(rank)}
 								{'○'.repeat(SEAT_RANKS - rank)}
@@ -287,54 +297,83 @@ export function CouncilPanel({ game, locale, act, flyTo }: Desk) {
 	)
 }
 
+/** What still keeps the city from learning something. */
+function missing({ game, locale }: Pick<Desk, 'game' | 'locale'>, id: Tech) {
+	const copy = GAME_COPY[locale]
+	const { chapter, after, staffed, work, held } = techRule(id)
+	const refusal = game.checkTech(id)
+	if (!refusal || refusal === 'cost') return undefined
+	if (refusal === 'done') return copy.ui.learned
+	if (refusal === 'chapter') return opening(chapter, locale)
+	const wanted =
+		refusal === 'tech'
+			? after
+					?.filter((tech) => !game.has(tech))
+					.map((tech) => copy.techs[tech].name)
+					.join(', ')
+			: refusal === 'province'
+				? held && provinceRule(held).name
+				: refusal === 'works'
+					? (work && workName(work, locale)) ||
+						(staffed && kindName(staffed, locale))
+					: undefined
+	return wanted ? `${copy.ui.requires}: ${wanted}` : copy.refusals[refusal]
+}
+
 export function LearningPanel({ game, locale, act }: Desk) {
 	const copy = GAME_COPY[locale]
 	const { research } = game.state
+	const [open, setOpen] = useState<Tech>()
+	const card = (id: Tech) => {
+		const { cost, pays } = techRule(id)
+		const { name, about, note } = copy.techs[id]
+		const current = research?.id === id
+		const lacks = current ? undefined : missing({ game, locale }, id)
+		return (
+			<Card key={id} style={lacks && open !== id ? kit.off : undefined}>
+				<Row style={s.between}>
+					<Pressable
+						style={s.grow}
+						disabled={!note}
+						accessibilityRole={note ? 'button' : undefined}
+						accessibilityState={note ? { expanded: open === id } : undefined}
+						onPress={() => {
+							setOpen(open === id ? undefined : id)
+						}}
+					>
+						<Say as="strong">{name}</Say>
+						<Say color={COLOR.faint}>{about}</Say>
+					</Pressable>
+					{lacks || current ? null : (
+						<Button
+							label={`${copy.ui.study} · ${cost}`}
+							disabled={game.checkTech(id) === 'cost'}
+							onPress={() => {
+								act(() => game.study(id))
+							}}
+						/>
+					)}
+				</Row>
+				{current ? (
+					<Bar value={research.done / cost} label={copy.ui.studying} />
+				) : null}
+				{pays && !current && !game.has(id) ? (
+					<Cost cost={pays} game={game} locale={locale} />
+				) : null}
+				{lacks ? <Say as="small">{lacks}</Say> : null}
+				{note && open === id ? <Say>{note}</Say> : null}
+			</Card>
+		)
+	}
 	return (
 		<>
 			<Say color={COLOR.faint}>
 				{fill(copy.ui.points, { n: amount(game.learning) })}
 			</Say>
-			{TECH_IDS.map((id) => {
-				const refusal = game.checkTech(id)
-				const { cost, chapter, after } = techRule(id)
-				const current = research?.id === id
-				return (
-					<Card key={id} style={refusal && !current ? kit.off : undefined}>
-						<Row style={s.between}>
-							<View style={s.grow}>
-								<Say as="strong">{copy.techs[id].name}</Say>
-								<Say color={COLOR.faint}>{copy.techs[id].about}</Say>
-							</View>
-							{refusal || current ? null : (
-								<Button
-									label={`${copy.ui.study} · ${cost}`}
-									onPress={() => {
-										act(() => game.study(id))
-									}}
-								/>
-							)}
-						</Row>
-						{current ? (
-							<Bar value={research.done / cost} label={copy.ui.studying} />
-						) : null}
-						{refusal === 'done' ? (
-							<Say as="small">{copy.ui.learned}</Say>
-						) : null}
-						{refusal === 'chapter' ? (
-							<Say as="small">{opening(chapter, locale)}</Say>
-						) : null}
-						{refusal === 'tech' ? (
-							<Say as="small">
-								{after
-									?.filter((tech) => !game.has(tech))
-									.map((tech) => copy.techs[tech].name)
-									.join(', ')}
-							</Say>
-						) : null}
-					</Card>
-				)
-			})}
+			<Heading>{copy.ui.inventions}</Heading>
+			{TECH_IDS.filter((id) => copy.techs[id].note).map(card)}
+			<Heading>{copy.ui.knowledge}</Heading>
+			{TECH_IDS.filter((id) => !copy.techs[id].note).map(card)}
 		</>
 	)
 }
@@ -355,7 +394,7 @@ export function TradePanel({ game, locale, act }: Desk) {
 				<Row key={good}>
 					<Icon id={good} size={18} color={COLOR.gold} />
 					<View style={s.grow}>
-						<Say as="strong" lines={1}>
+						<Say as="strong" lines={2}>
 							{copy.stocks[good]}
 						</Say>
 						<Say as="small" color={COLOR.faint}>
@@ -364,7 +403,7 @@ export function TradePanel({ game, locale, act }: Desk) {
 					</View>
 					{(['buy', 'sell'] as const).map((way) => {
 						const on = routes.some((r) => r.good === good && r.way === way)
-						const price = Math.round((PRICES[good][way] * load) / 10)
+						const price = Math.round((game.price(good, way) * load) / 10)
 						return (
 							<Button
 								key={way}
@@ -396,6 +435,7 @@ function Squads({
 }: Desk & Command & { brief?: boolean }) {
 	const copy = GAME_COPY[locale]
 	const squads = mustered(game)
+	const [sure, setSure] = useState<number>()
 	const here = squads.filter((squad) => !squad.away).map(({ id }) => id)
 	if (!squads.length) return <Say>{copy.ui.noSquads}</Say>
 	return (
@@ -411,40 +451,78 @@ function Squads({
 			{squads.map((squad) => {
 				const on = chosen.includes(squad.id)
 				const others = chosen.filter((id) => id !== squad.id)
+				const rising = game.checkRise(squad)
 				return (
-					<Row key={squad.id}>
-						<Pressable
-							accessibilityRole="checkbox"
-							accessibilityLabel={copy.units[squad.unit]}
-							accessibilityState={{ checked: on, disabled: squad.away }}
-							disabled={squad.away}
-							onPress={() => {
-								choose(on ? others : [...chosen, squad.id])
-							}}
-							style={[kit.card, s.grow, on && s.chosen, squad.away && kit.off]}
-						>
-							<Row style={s.between}>
-								<Say as="strong">{copy.units[squad.unit]}</Say>
-								<Say as="small">
-									{squad.away
-										? copy.ui.away
-										: `${copy.ranks[rankOf(squad)]} · ${squad.men}/${unitRule(squad.unit).men}`}
-								</Say>
-							</Row>
-							<Bar value={squad.morale / 100} label={copy.ui.morale} />
-						</Pressable>
-						{brief || squad.away ? null : (
-							<Button
-								label={copy.ui.disband}
+					<Fragment key={squad.id}>
+						<Row>
+							<Pressable
+								accessibilityRole="checkbox"
+								accessibilityLabel={copy.units[squad.unit]}
+								accessibilityState={{ checked: on, disabled: squad.away }}
+								disabled={squad.away}
 								onPress={() => {
-									choose(others)
-									act(() => {
-										game.disband(squad.id)
-									})
+									choose(on ? others : [...chosen, squad.id])
 								}}
-							/>
+								style={[
+									kit.card,
+									s.grow,
+									on && s.chosen,
+									squad.away && kit.off,
+								]}
+							>
+								<Row style={s.between}>
+									<Say as="strong" style={s.grow}>
+										{copy.units[squad.unit]}
+									</Say>
+									<Say as="small">
+										{squad.away
+											? copy.ui.away
+											: `${copy.ranks[rankOf(squad)]} · ${squad.men}/${unitRule(squad.unit).men}`}
+									</Say>
+								</Row>
+								<Bar value={squad.morale / 100} label={copy.ui.morale} />
+							</Pressable>
+							{brief || squad.away ? null : (
+								<Button
+									label={
+										sure === squad.id ? copy.ui.disbandSure : copy.ui.disband
+									}
+									onPress={() => {
+										if (sure !== squad.id) {
+											setSure(squad.id)
+											return
+										}
+										choose(others)
+										act(() => {
+											game.disband(squad.id)
+										})
+									}}
+								/>
+							)}
+						</Row>
+						{brief || !(rising === undefined || rising === 'cost') ? null : (
+							<Button
+								label={copy.ui.rise}
+								disabled={Boolean(rising)}
+								onPress={() => {
+									act(() => game.rise(squad))
+								}}
+							>
+								{squad.men > unitRule('eagle').men ? (
+									<Say as="small">
+										{fill(copy.ui.men, {
+											n: `${squad.men} → ${unitRule('eagle').men}`,
+										})}
+									</Say>
+								) : null}
+								<Cost
+									cost={unitRule('eagle').cost}
+									game={game}
+									locale={locale}
+								/>
+							</Button>
 						)}
-					</Row>
+					</Fragment>
 				)
 			})}
 		</>
@@ -477,7 +555,9 @@ export function ArmyPanel(props: Desk & Command) {
 								<Say as="small" color={COLOR.gold} style={s.refusal}>
 									{refusal === 'chapter'
 										? opening(chapter, locale)
-										: copy.refusals[refusal]}
+										: refusal === 'people'
+											? `${copy.refusals.people}: ${amount(game.peopleOf(kind))}/${men * 2}`
+											: copy.refusals[refusal]}
 								</Say>
 							) : (
 								<Button
@@ -526,7 +606,7 @@ export function EmpirePanel(props: Desk & Command) {
 				choose={setOpen}
 			/>
 			{open ? <ProvinceCard {...props} id={open} /> : null}
-			<Line name={copy.ui.held}>{String(game.held().length)}</Line>
+			<Line name={copy.ui.tributaries}>{String(game.held().length)}</Line>
 			<Line name={copy.ui.ours}>{amount(ours)}</Line>
 			{game.allied ? (
 				<Line name={copy.ui.allies}>{amount(game.allied)}</Line>
@@ -538,8 +618,6 @@ export function EmpirePanel(props: Desk & Command) {
 }
 
 type EnvoyProps = Pick<Desk, 'game' | 'locale' | 'act'> & { id: Province }
-
-const BURDEN = { light: 1, heavy: 2, ally: 0.5 } as const
 
 function ProvinceCard({
 	game,
@@ -569,7 +647,7 @@ function ProvinceCard({
 						goods={Object.fromEntries(
 							Object.entries(tribute).map(([good, n]) => [
 								good,
-								n * (held ? BURDEN[burden] : 1),
+								held ? Math.round(n * game.dues(id) * 10) / 10 : n,
 							]),
 						)}
 						locale={locale}
@@ -603,7 +681,13 @@ function ProvinceCard({
 				<Say as="small" color={COLOR.gold}>
 					{opening(chapter, locale)}
 				</Say>
-			) : game.state.expeditions.some((e) => e.to === id) ? null : (
+			) : game.state.expeditions.some(
+					(e) => e.to === id,
+			  ) ? null : !game.mustered(chosen).length ? (
+				<Say as="small" color={COLOR.gold}>
+					{copy.ui.pickSquads}
+				</Say>
+			) : (
 				<Button
 					label={fill(copy.ui.march, { n: march })}
 					disabled={Boolean(game.checkMarch(chosen, id))}
@@ -612,15 +696,7 @@ function ProvinceCard({
 						choose([])
 					}}
 				>
-					{chosen.length ? (
-						<Say as="small">
-							{Object.entries(game.supplies(chosen, id))
-								.map(
-									([good, n]) => `${copy.stocks[good as Good]} ${Math.ceil(n)}`,
-								)
-								.join(' · ')}
-						</Say>
-					) : null}
+					<Cost cost={game.supplies(chosen, id)} game={game} locale={locale} />
 				</Button>
 			)}
 		</Card>
@@ -631,11 +707,12 @@ function Envoys({ game, locale, act, id }: EnvoyProps) {
 	const { ui } = GAME_COPY[locale]
 	const { embassy: sent, prestige: renown, day } = game.state
 	if (sent)
-		return sent.to === id ? (
+		return (
 			<Say color={COLOR.gold}>
+				{sent.to === id ? '' : `${provinceRule(sent.to).name}: `}
 				{fill(ui.envoysOut, { n: Math.max(1, Math.ceil(sent.until - day)) })}
 			</Say>
-		) : null
+		)
 	const { cost, prestige, days } = embassy(id)
 	return (
 		<>
@@ -678,7 +755,14 @@ export function GoodsPanel({ game, locale }: Pick<Desk, 'game' | 'locale'>) {
 						style={s.goodRow}
 					>
 						<Icon id={good} size={18} color={COLOR.gold} />
-						<Say style={s.grow}>{copy.stocks[good]}</Say>
+						<Say style={s.grow}>
+							{copy.stocks[good]}
+							{NAHUATL_GOODS[good] && (
+								<Say as="small" color={COLOR.faint}>
+									{` ${NAHUATL_GOODS[good]}`}
+								</Say>
+							)}
+						</Say>
 						<Say as="strong">{amount(game.state.stocks[good])}</Say>
 						<Say as="small" color={COLOR.faint} style={s.rate}>
 							{signed(game.rates[good])}
@@ -692,7 +776,18 @@ export function GoodsPanel({ game, locale }: Pick<Desk, 'game' | 'locale'>) {
 								})}
 							</Say>
 							<Line name={copy.ui.income}>{signed(game.income)}</Line>
+							{game.levies ? (
+								<Line name={copy.flows.tribute}>{signed(game.levies)}</Line>
+							) : null}
+							{game.state.routes.length ? (
+								<Line name={copy.flows.trade}>{signed(game.traded)}</Line>
+							) : null}
 							<Line name={copy.ui.upkeep}>{signed(-game.upkeep)}</Line>
+							{game.splendour ? (
+								<Line name={copy.ui.court}>
+									{Math.ceil(game.splendour * 100)}%
+								</Line>
+							) : null}
 						</View>
 					) : open === good ? (
 						<View style={s.inset}>
@@ -722,6 +817,9 @@ export function GoodsPanel({ game, locale }: Pick<Desk, 'game' | 'locale'>) {
 	)
 }
 
+const Nahuatl = ({ word }: { word: string | undefined }) =>
+	word ? <Say color={COLOR.faint}>{word}</Say> : null
+
 export function Inspector({
 	game,
 	locale,
@@ -744,6 +842,7 @@ export function Inspector({
 		return building.kind === 'landmark' ? null : (
 			<>
 				<Say as="title">{kindName(building.kind, locale)}</Say>
+				<Nahuatl word={NAHUATL_KINDS[building.kind]} />
 				<Say>{HOUSE_NOTES[building.kind][locale]}</Say>
 			</>
 		)
@@ -769,6 +868,7 @@ export function Inspector({
 	return (
 		<>
 			<Say as="title">{kindName(kind, locale)}</Say>
+			<Nahuatl word={NAHUATL_KINDS[kind]} />
 			{built < 1 ? gauge(copy.ui.underway, built) : null}
 			{fire ? <Say color={COLOR.red}>{copy.ui.onFire}</Say> : null}
 			{sick ? (
@@ -835,7 +935,7 @@ export function Inspector({
 					))}
 				</>
 			) : null}
-			<Facts kind={kind} locale={locale} />
+			<Facts game={game} kind={kind} locale={locale} />
 			<Say color={COLOR.faint}>{HOUSE_NOTES[kind][locale]}</Say>
 			<Row style={s.wrap}>
 				{jobs && built === 1 ? (

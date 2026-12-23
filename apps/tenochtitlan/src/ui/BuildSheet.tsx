@@ -1,10 +1,10 @@
-import { useState } from 'react'
 import { Image, Pressable, ScrollView, StyleSheet, View } from 'react-native'
 
 import { GAME_COPY } from '../game/copy'
 import type { Use } from '../game/land'
 import { GAME_BUILDINGS, OPENS, rule, WORK_IDS, workRule } from '../game/rules'
 import type { GameBuilding, Work } from '../game/rules'
+import type { Lesson } from '../game/tutorial'
 
 import type { IconId } from './icons'
 import { Bar, Button, COLOR, Card, Cost, Goods, Round, Say, Tabs } from './kit'
@@ -29,7 +29,17 @@ const TABS: BuildTab[] = [
 	'works',
 ]
 
-type Props = Desk & { hold: (tool: Tool) => void }
+type Props = Desk & {
+	hold: (tool: Tool) => void
+	lesson: Lesson | undefined
+}
+
+/** What the tutorial asks for comes first, where it can be seen. */
+const asked = <T extends string>(
+	ids: readonly T[],
+	lesson: Lesson | undefined,
+) =>
+	ids.toSorted((a, b) => Number(b === lesson?.aim) - Number(a === lesson?.aim))
 
 export default function BuildSheet({
 	tab,
@@ -47,6 +57,7 @@ export default function BuildSheet({
 			<Tabs
 				tabs={TABS.map((id) => ({ id, icon: id, label: copy.menus[id] }))}
 				at={tab}
+				hint={TABS.find((id) => id === props.lesson?.menu)}
 				onChange={onTab}
 			>
 				<Round icon="close" label={copy.ui.close} onPress={onClose} />
@@ -62,9 +73,10 @@ export default function BuildSheet({
 				) : tab === 'works' ? (
 					<Works {...props} />
 				) : (
-					GAME_BUILDINGS.filter((kind) => rule(kind).menu === tab).map(
-						(kind) => <Building key={kind} {...props} kind={kind} />,
-					)
+					asked(
+						GAME_BUILDINGS.filter((kind) => rule(kind).menu === tab),
+						props.lesson,
+					).map((kind) => <Building key={kind} {...props} kind={kind} />)
 				)}
 			</ScrollView>
 		</>
@@ -73,7 +85,7 @@ export default function BuildSheet({
 
 const WIDTH = 152
 
-/** Pictures of the models stand side by side, in the order of the rules. */
+/** Pictures of the models, in rows of six and in the order of the rules. */
 export function Preview({
 	kind,
 	width,
@@ -81,14 +93,16 @@ export function Preview({
 	kind: GameBuilding
 	width: number
 }) {
+	const at = GAME_BUILDINGS.indexOf(kind)
 	return (
 		<View style={{ width, height: width / 2, overflow: 'hidden' }}>
 			<Image
 				source={require('../../assets/buildings.webp')}
 				style={{
-					width: width * GAME_BUILDINGS.length,
-					height: width / 2,
-					marginLeft: -width * GAME_BUILDINGS.indexOf(kind),
+					width: width * 6,
+					height: (width / 2) * 5,
+					marginLeft: -width * (at % 6),
+					marginTop: (-width / 2) * Math.floor(at / 6),
 				}}
 			/>
 		</View>
@@ -100,6 +114,7 @@ function Building({
 	game,
 	locale,
 	hold,
+	lesson,
 }: Props & { kind: GameBuilding }) {
 	const copy = GAME_COPY[locale]
 	const chapter = OPENS[kind] ?? 0
@@ -118,13 +133,14 @@ function Building({
 			}}
 			style={({ pressed }) => [
 				s.card,
+				kind === lesson?.aim && s.asked,
 				closed && s.closed,
 				pressed && s.pressed,
 			]}
 		>
 			<Preview kind={kind} width={WIDTH} />
 			<View style={s.text}>
-				<Say as="strong" lines={1}>
+				<Say as="strong" lines={2}>
 					{name}
 				</Say>
 				{closed ? (
@@ -163,7 +179,7 @@ function Building({
 	)
 }
 
-const Uses = ({ game, locale, hold }: Props) =>
+const Uses = ({ game, locale, hold, lesson }: Props) =>
 	(['lots', 'fields'] as const).map((use) => {
 		const { name, about } = GAME_COPY[locale].uses[use]
 		return (
@@ -176,7 +192,7 @@ const Uses = ({ game, locale, hold }: Props) =>
 				}}
 				style={({ pressed }) => pressed && s.pressed}
 			>
-				<Card style={s.wide}>
+				<Card style={[s.wide, use === lesson?.aim && s.asked]}>
 					<Say as="strong">{name}</Say>
 					<Cost cost={game.claimCost} game={game} locale={locale} />
 					<Say color={COLOR.faint}>{about}</Say>
@@ -185,7 +201,7 @@ const Uses = ({ game, locale, hold }: Props) =>
 		)
 	})
 
-function Works({ game, locale, act, flyTo }: Props) {
+function Works({ game, locale, act, flyTo, lesson }: Props) {
 	const copy = GAME_COPY[locale]
 	const { works, chapter } = game.state
 	const rank = (id: Work) => {
@@ -194,68 +210,70 @@ function Works({ game, locale, act, flyTo }: Props) {
 		if (refusal === 'done') return 3
 		return refusal && refusal !== 'cost' ? 2 : 1
 	}
-	return WORK_IDS.filter((id) => workRule(id).chapter <= chapter + 1)
-		.sort((a, b) => rank(a) - rank(b))
-		.map((id) => {
-			const { stages = 1, serves, days, prestige, chapter: from } = workRule(id)
-			const { stage = 0, progress } = works[id] ?? {}
-			const refusal = game.checkWork(id)
-			const at = [...game.plan.world.buildings.values()].find(
-				(b) => b.landmark === id,
-			)
-			return (
-				<Card key={id} style={s.wide}>
-					<Say as="strong" lines={1}>
-						{workName(id, locale)}
-						{stages > 1
-							? ` · ${fill(copy.ui.stage, { n: stage, x: stages })}`
-							: ''}
-					</Say>
-					{progress === undefined ? null : (
-						<Bar value={progress} label={copy.ui.underway} />
-					)}
-					{refusal === 'done' ? (
-						<Say color={COLOR.jade}>{copy.ui.done}</Say>
-					) : (
-						<>
-							<Cost cost={game.workCost(id)} game={game} locale={locale} />
-							<Say as="small" color={COLOR.faint} lines={1}>
-								{fill(copy.ui.days, { n: days })} · {copy.ui.prestige} +
-								{prestige}
-								{serves ? ` · ${copy.needs[serves.need]}` : ''}
-							</Say>
-						</>
-					)}
-					{refusal && refusal !== 'cost' && refusal !== 'done' ? (
-						<Say as="small" color={COLOR.gold}>
-							{refusal === 'chapter' && from > chapter
-								? opening(from, locale)
-								: copy.refusals[refusal]}
+	return asked(
+		WORK_IDS.filter((id) => workRule(id).chapter <= chapter + 1).sort(
+			(a, b) => rank(a) - rank(b),
+		),
+		lesson,
+	).map((id) => {
+		const { stages = 1, serves, days, prestige, chapter: from } = workRule(id)
+		const { stage = 0, progress } = works[id] ?? {}
+		const refusal = game.checkWork(id)
+		const at = [...game.plan.world.buildings.values()].find(
+			(b) => b.landmark === id,
+		)
+		return (
+			<Card key={id} style={[s.wide, id === lesson?.aim && s.asked]}>
+				<Say as="strong" lines={1}>
+					{workName(id, locale)}
+					{stages > 1
+						? ` · ${fill(copy.ui.stage, { n: stage, x: stages })}`
+						: ''}
+				</Say>
+				{progress === undefined ? null : (
+					<Bar value={progress} label={copy.ui.underway} />
+				)}
+				{refusal === 'done' ? (
+					<Say color={COLOR.jade}>{copy.ui.done}</Say>
+				) : (
+					<>
+						<Cost cost={game.workCost(id)} game={game} locale={locale} />
+						<Say as="small" color={COLOR.faint} lines={1}>
+							{fill(copy.ui.days, { n: days })} · {copy.ui.prestige} +{prestige}
+							{serves ? ` · ${copy.needs[serves.need]}` : ''}
 						</Say>
+					</>
+				)}
+				{refusal && refusal !== 'cost' && refusal !== 'done' ? (
+					<Say as="small" color={COLOR.gold}>
+						{refusal === 'chapter' && from > chapter
+							? opening(from, locale)
+							: copy.refusals[refusal]}
+					</Say>
+				) : null}
+				<View style={s.actions}>
+					{!refusal || refusal === 'cost' ? (
+						<Button
+							main
+							label={copy.ui.begin}
+							disabled={refusal === 'cost'}
+							onPress={() => {
+								act(() => game.startWork(id))
+							}}
+						/>
 					) : null}
-					<View style={s.actions}>
-						{!refusal || refusal === 'cost' ? (
-							<Button
-								main
-								label={copy.ui.begin}
-								disabled={refusal === 'cost'}
-								onPress={() => {
-									act(() => game.startWork(id))
-								}}
-							/>
-						) : null}
-						{at ? (
-							<Button
-								label={copy.ui.show}
-								onPress={() => {
-									flyTo([at.x, at.z], 260)
-								}}
-							/>
-						) : null}
-					</View>
-				</Card>
-			)
-		})
+					{at ? (
+						<Button
+							label={copy.ui.show}
+							onPress={() => {
+								flyTo([at.x, at.z], 260)
+							}}
+						/>
+					) : null}
+				</View>
+			</Card>
+		)
+	})
 }
 
 const s = StyleSheet.create({
@@ -267,6 +285,7 @@ const s = StyleSheet.create({
 		overflow: 'hidden',
 		backgroundColor: COLOR.raised,
 	},
+	asked: { borderWidth: 2, borderColor: COLOR.gold },
 	closed: { opacity: 0.45 },
 	pressed: { opacity: 0.7 },
 	text: { padding: 8, gap: 4 },

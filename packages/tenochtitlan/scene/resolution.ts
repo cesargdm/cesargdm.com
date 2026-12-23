@@ -5,6 +5,8 @@ const SLOW = 20
 const PATIENCE = { slow: 2, fast: 8 }
 const STEP = 0.8
 const LEAST = 0.6
+/** Milliseconds before cutting again after a cut that bought nothing. */
+const RETRY = 30_000
 
 /**
  * Chooses how many pixels to draw for each CSS pixel from how long frames
@@ -20,11 +22,16 @@ export function createResolution(most: number) {
 	let fast = 0
 	let cut: { from: number; pace: number } | undefined
 	let raised = false
-	let settled = false
+	let rest = 0
+	let patience = RETRY
 
 	return (milliseconds: number) => {
 		// A hidden tab or a one-off stall says nothing about the card.
-		if (settled || milliseconds > 250) return ratio
+		if (milliseconds > 250) return ratio
+		if (rest > 0) {
+			rest -= milliseconds
+			return ratio
+		}
 		sum += milliseconds
 		if (++count < FRAMES) return ratio
 		const pace = sum / count
@@ -33,7 +40,9 @@ export function createResolution(most: number) {
 		if (cut) {
 			if (pace > cut.pace * 0.93) {
 				ratio = cut.from
-				settled = true
+				cut = undefined
+				rest = patience
+				patience *= 2
 				return ratio
 			}
 			cut = undefined

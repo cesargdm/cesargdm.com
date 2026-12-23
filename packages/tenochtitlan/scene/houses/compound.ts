@@ -3,6 +3,9 @@ import { LatheGeometry, Vector2 } from 'three'
 import { random } from '../../city'
 import type { HouseModel } from '../kit'
 import type { Mesher } from '../mesher'
+import { censer } from '../pottery'
+
+import { cooking, ware } from './wares'
 
 // Plan after Calnek (1972, 1974): a walled lot, one-room dwellings with their
 // own doors on an open patio, one entrance from the street, canal behind.
@@ -199,20 +202,6 @@ function lathe(points: [r: number, y: number][], sides: number) {
 	)
 }
 
-function jar(m: Mesher, x: number, z: number, s: number, y = G) {
-	const pot = lathe(
-		[
-			[0.18, 0],
-			[0.36, 0.3],
-			[0.17, 0.62],
-			[0.23, 0.72],
-		],
-		5,
-	)
-	m.made('earth', () => m.add(pot, [x, y, z], CLAY, { scale: [s, s, s] }))
-	pot.dispose()
-}
-
 /** Maize cobs and chillies laid to dry after the November harvest. */
 function drying(m: Mesher, x: number, y: number, z: number, seed: number) {
 	const rand = random(seed)
@@ -236,24 +225,13 @@ function spouts(m: Mesher, y: number, xs: number[]) {
 	})
 }
 
-/** Grinding stone and three-stone hearth with its clay griddle. */
+/** Grinding stone and the three-stone hearth with its pots. */
 function kitchen(m: Mesher, x: number, z: number) {
 	m.made('stone', () => {
 		m.box([x, G, z], [0.55, 0.16, 0.8], STONE)
 		m.box([x, G + 0.16, z - 0.1], [0.62, 0.1, 0.14], '#6f675c')
-		for (let i = 0; i < 3; i++)
-			m.box(
-				[x + 1 + Math.cos(i * 2.1) * 0.28, G, z + Math.sin(i * 2.1) * 0.28],
-				[0.2, 0.2, 0.2],
-				'#5d554b',
-			)
 	})
-	m.made('earth', () =>
-		m.round([x + 1, G + 0.2, z], 0.42, 0.42, 0.06, CLAY, {
-			sides: 8,
-			top: DARK,
-		}),
-	)
+	cooking(m, x + 1, G, z, Math.PI / 2)
 }
 
 /** Backstrap loom slung from a post, as in the Codex Mendoza. */
@@ -302,9 +280,7 @@ function shrine(m: Mesher, x: number, z: number, body: string) {
 	m.box([x, G, z], [1.7, 0.25, 1.7], body, { top: PAVING })
 	m.box([x, G + 0.25, z], [1.15, 0.45, 1.15], body)
 	m.box([x, G + 0.7, z], [1.27, 0.14, 1.27], RED)
-	m.made('earth', () => {
-		m.round([x, G + 0.84, z], 0.14, 0.3, 0.42, CLAY, { sides: 8, top: DARK })
-	})
+	censer(m, [x - 0.2, G + 0.84, z])
 	m.made('plant', () => {
 		for (const s of [-1, 1])
 			m.box([x + s * 0.42, G + 0.84, z], [0.18, 0.14, 0.6], '#d38a24')
@@ -430,9 +406,9 @@ function whitewashed(m: Mesher) {
 	shrine(m, -4.9, 3, WHITE)
 	crib(m, -7.6, 4.4)
 	kitchen(m, -5.2, -2.9)
-	jar(m, 5, -3.5, 1.1)
-	jar(m, 5.6, -3.45, 0.8)
-	jar(m, 5.3, 1.6, 1)
+	ware(m, 'tinaja', [5, G, -3.5])
+	ware(m, 'cantaro', [5.6, G, -3.1])
+	ware(m, 'tinaja', [5.3, G, 1.6], { h: 0.7 })
 	loom(m, 5.2, -0.4)
 	drying(m, 5.6, G + 3.2, -5.9, 1)
 	drying(m, 0.4, G + 3.8, 4.3, 2)
@@ -479,9 +455,9 @@ function redDado(m: Mesher) {
 	shrine(m, 5.1, 1.9, WHITE)
 	crib(m, -5.6, 5.1)
 	kitchen(m, 4.6, -3.3)
-	jar(m, -3.2, -3.4, 1.2)
+	ware(m, 'tinaja', [-3.2, G, -3.4], { h: 0.85 })
 	// Flowers in pots on the terrace, and a feather standard over the upper room.
-	jar(m, -6.1, -1.6, 0.9, G + 2.8)
+	ware(m, 'tinaja', [-6.1, G + 2.8, -1.6], { h: 0.6, fill: '#5d4c3d' })
 	m.made('plant', () =>
 		m.frustum([-6.1, G + 3.4, -1.6], [0.5, 0.5], [0.2, 0.2], 0.45, LEAF),
 	)
@@ -526,8 +502,8 @@ function bareAdobe(m: Mesher) {
 	shrine(m, 4.9, 2.2, ADOBE)
 	cuezcomatl(m, -4.3, 3.6)
 	kitchen(m, -5.6, -3)
-	jar(m, -4, -3.5, 1.1)
-	jar(m, 4.6, -3.5, 1)
+	ware(m, 'tinaja', [-4, G, -3.5])
+	ware(m, 'cantaro', [4.6, G, -3.5], { h: 0.65 })
 	loom(m, 5.1, -0.4)
 	// Garden bed of dry maize and marigolds.
 	m.made('earth', () => m.box([-7.7, G, 4.1], [3.4, 0.12, 3.4], '#4f3d2c'))

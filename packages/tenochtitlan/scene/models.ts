@@ -1,16 +1,22 @@
-import { BufferAttribute, BufferGeometry, Vector3 } from 'three'
+import { BufferAttribute, BufferGeometry, MathUtils, Vector3 } from 'three'
 
 import { random } from '../city'
 import type { GroundKind } from '../world'
 
+import { SMALL } from './device'
+import type { Fire } from './fires'
 import { PAINT } from './kit'
 import { Mesher } from './mesher'
-import type { Surface } from './mesher'
+import type { Leaves, Surface, Tree } from './mesher'
 
 export type Model = {
 	geometry: BufferGeometry
 	/** Same shape in far fewer triangles, for a distance. */
 	plain: BufferGeometry
+	/** Metres beyond which it is not worth drawing. */
+	reach?: number
+	fires: Fire[]
+	trees: Tree[]
 	/** Size it was drawn at; instances stretch it to their footprint. */
 	w: number
 	d: number
@@ -21,13 +27,17 @@ export function model(
 	d: number,
 	draw: (m: Mesher) => void,
 	drawPlain = draw,
+	reach?: number,
 ): Model {
-	const [geometry, plain] = [draw, drawPlain].map((fill) => {
-		const mesher = new Mesher()
+	let fires: Fire[] = []
+	let trees: Tree[] = []
+	const [geometry, plain] = [draw, drawPlain].map((fill, far) => {
+		const mesher = new Mesher(!far)
 		fill(mesher)
-		return mesher.build()
+		if (!far) ({ fires, trees } = mesher)
+		return mesher.build(reach)
 	}) as [BufferGeometry, BufferGeometry]
-	return { geometry, plain, w, d }
+	return { geometry, plain, fires, trees, w, d, ...(reach && { reach }) }
 }
 
 const unitBox = (draw: (m: Mesher) => void, plain?: (m: Mesher) => void) =>
@@ -42,28 +52,14 @@ const MUD = '#41382a'
 /** Low crops, planted close enough to read as one bed. */
 const BEDS: [row: number, x0: number, x1: number, h: number, color: string][] =
 	[
-		[0, -0.15, 0.2, 0.55, '#4c5c35'],
-		[0, 0.23, 0.48, 0.4, '#8c7440'],
-		[1, -0.48, -0.27, 0.3, '#687449'],
-		[1, 0.14, 0.48, 0.5, '#67643a'],
-		[2, -0.48, -0.06, 0.6, '#4c5c35'],
-		[2, -0.04, 0.2, 0.75, '#654a48'],
-		[3, -0.2, 0.3, 0.3, '#62714a'],
+		[0, -0.15, 0.2, 0.3, '#4c5c35'],
+		[0, 0.23, 0.48, 0.22, '#6e6238'],
+		[1, -0.48, -0.27, 0.18, '#59623d'],
+		[1, 0.14, 0.48, 0.26, '#57562f'],
+		[2, -0.48, -0.06, 0.3, '#4c5c35'],
+		[2, -0.04, 0.2, 0.34, '#57443c'],
+		[3, -0.2, 0.3, 0.2, '#535f3e'],
 	]
-
-/** Stands of tall crops: row, first plant, how many, and their two colours. */
-const STANDS: [
-	row: number,
-	x: number,
-	plants: number,
-	colors: [string, string],
-][] = [
-	[0, -0.47, 4, ['#66713f', '#8d8552']],
-	[1, -0.23, 4, ['#75804a', '#99905f']],
-	[2, 0.24, 3, ['#5e6b3b', '#847f4c']],
-	[3, -0.47, 3, ['#6d4a50', '#66603e']],
-	[3, 0.34, 2, ['#66713f', '#8d8552']],
-]
 
 const rowAt = (row: number) => (row - 1.5) * 0.228
 
@@ -117,20 +113,6 @@ function tent(
 	)
 }
 
-/** One tall plant: a leaf-shaped spike seen from either side of its row. */
-function spike(
-	m: Mesher,
-	x: number,
-	z: number,
-	half: number,
-	h: number,
-	color: string,
-) {
-	const apex = [x, h, z] as const
-	m.face([[x - half, 0, z + 0.05], [x + half, 0, z + 0.05], apex], color)
-	m.face([[x + half, 0, z - 0.05], [x - half, 0, z - 0.05], apex], color)
-}
-
 function slab(surface: Surface, side: string, top: string) {
 	return unitBox((m) => {
 		m.made(surface, () => {
@@ -140,9 +122,9 @@ function slab(surface: Surface, side: string, top: string) {
 }
 
 export const GROUND_MODELS: Record<GroundKind, Model> = {
-	street: slab('earth', PAINT.stone, '#c3b393'),
-	causeway: slab('earth', PAINT.stone, '#c9baa0'),
-	plaza: slab('stone', PAINT.stucco, '#e2d3b4'),
+	street: slab('mud', PAINT.stone, '#c3b393'),
+	causeway: slab('mud', PAINT.stone, '#c9baa0'),
+	plaza: slab('stone', PAINT.stucco, '#dfd3c6'),
 	lot: slab('earth', '#7d6749', '#94835a'),
 	dike: slab('earth', PAINT.timber, '#a5957a'),
 	bridge: unitBox(
@@ -179,7 +161,7 @@ export const GROUND_MODELS: Record<GroundKind, Model> = {
 							[0.5 * side, 0.22, z],
 							[-0.5 * side, 0.22, z],
 						],
-						'#777052',
+						'#5f573f',
 					)
 				}
 				for (const [i, [row, x0, x1, h, color]] of BEDS.entries())
@@ -191,17 +173,6 @@ export const GROUND_MODELS: Record<GroundKind, Model> = {
 						i % 2 ? [h, h * 0.6] : [h * 0.7, h],
 						color,
 					)
-				const rand = random(1519)
-				for (const [row, x, plants, colors] of STANDS)
-					for (let i = 0; i < plants; i++)
-						spike(
-							m,
-							x + i * 0.05 + rand() * 0.02,
-							rowAt(row) + (rand() - 0.5) * 0.05,
-							0.014 + rand() * 0.012,
-							1 + rand() * 0.9,
-							colors[i % 2]!,
-						)
 			})
 		},
 		(m) => {
@@ -322,86 +293,288 @@ export function limb(
 
 const v = (x: number, y: number, z: number) => new Vector3(x, y, z)
 
+const up = v(0, 1, 0)
+
+/** Sprays of leaves scattered over a round crown, facing every way. */
+function canopy(
+	m: Mesher,
+	cell: Leaves,
+	seed: number,
+	/** Centre and radii of each mass of leaves, and how many sprays it takes. */
+	masses: [centre: Vector3, r: number, h: number, sprays: number][],
+	size: number,
+	tones: string[],
+	/** How far sprays stand up instead of lying on the crown. */
+	upright: number,
+) {
+	const rand = random(seed)
+	const heart = masses
+		.reduce((sum, [centre]) => sum.add(centre), v(0, 0, 0))
+		.divideScalar(masses.length)
+	const reach = Math.max(
+		...masses.map(
+			([centre, r, h]) => centre.distanceTo(heart) + Math.max(r, h),
+		),
+	)
+	for (const [centre, r, h, sprays] of masses)
+		for (let i = 0; i < sprays; i++) {
+			const y = 1 - (2 * (i + 0.5)) / sprays
+			const a = i * 2.4 + rand()
+			const ring = Math.sqrt(1 - y * y)
+			const out = v(Math.cos(a) * ring, y, Math.sin(a) * ring)
+			const at = v(out.x * r, out.y * h, out.z * r)
+				.multiplyScalar(0.55 + rand() * 0.45)
+				.add(centre)
+			const rise = v(rand() - 0.5, rand() - 0.5, rand() - 0.5)
+				.addScaledVector(up, upright * 2)
+				.addScaledVector(out, 0.6)
+				.normalize()
+			const across = v(
+				rand() - 0.5,
+				(rand() - 0.5) * (1 - upright),
+				rand() - 0.5,
+			)
+				.cross(rise)
+				.normalize()
+			const scale = size * (0.75 + rand() * 0.5)
+			// Deep inside and low down, less of the sky is seen.
+			const open =
+				(at.distanceTo(heart) / reach) * 2 + (at.y - heart.y) / reach + 0.6
+			m.card(
+				cell,
+				at.addScaledVector(rise, -scale / 2),
+				across.multiplyScalar(scale),
+				rise.multiplyScalar(scale),
+				(corner) => {
+					const normal = corner.clone().sub(heart).normalize()
+					normal.y += 0.35
+					return normal.normalize()
+				},
+				tones[
+					MathUtils.clamp(Math.floor(open + rand() * 0.8), 0, tones.length - 1)
+				]!,
+			)
+		}
+}
+
 const WILLOW_BARK = '#77736a'
-const WILLOW_TONES = ['#414c34', '#556140', '#6c764f', '#858d65']
+const WILLOW_TONES = ['#3d3f35', '#56574a', '#6f6f5c', '#87856c']
+
+const WILLOW_MASSES = [
+	[v(0.1, 3.4, 0), 0.8, 1.5],
+	[v(-0.1, 5.2, 0.1), 0.95, 1.6],
+	[v(0.1, 7, -0.05), 0.85, 1.6],
+	[v(0, 8.7, 0), 0.6, 1.5],
+] as const
 
 /** Ahuejote, the slim willow that pins chinampa banks. */
 export const WILLOW = model(
 	1,
 	1,
 	(m) => {
-		limb(m, [0, -0.3, 0], [0.05, 6, 0], 0.2, 0.08, WILLOW_BARK, 4)
-		crown(m, {
-			seed: 7,
-			sprigs: 60,
-			size: 0.45,
-			tones: WILLOW_TONES,
-			clumps: [
-				[v(0.35, 3, 0.1), 0.65, 1.7, 0],
-				[v(-0.45, 3.6, 0.3), 0.7, 1.9, 1],
-				[v(0.15, 4.2, -0.5), 0.75, 2, 0],
-				[v(0.55, 5, 0.25), 0.75, 2, 1],
-				[v(-0.5, 5.3, -0.25), 0.8, 2.2, 1],
-				[v(0, 5.6, 0.45), 0.75, 2, 2],
-				[v(0.3, 6.5, -0.4), 0.8, 2.1, 2],
-				[v(-0.4, 6.9, 0.2), 0.75, 2.1, 1],
-				[v(0.4, 7.5, 0.25), 0.65, 1.9, 2],
-				[v(-0.2, 8.1, -0.25), 0.7, 2, 2],
-				[v(0.15, 8.8, 0.15), 0.6, 1.8, 3],
-				[v(-0.15, 9.5, 0), 0.45, 1.6, 2],
-				[v(0.05, 10.2, 0), 0.3, 1.5, 3],
-				[v(0, 4.8, 0), 0.8, 2.6, 0],
-				[v(0, 7.2, 0), 0.7, 2.4, 1],
-			],
+		m.made('timber', () => {
+			limb(m, [0, -0.3, 0], [0.05, 8, 0], 0.2, 0.05, WILLOW_BARK, 5)
 		})
+		canopy(
+			m,
+			'willow',
+			7,
+			WILLOW_MASSES.map(([at, r, h], i) => [at, r, h, [16, 20, 18, 12][i]!]),
+			1.7,
+			WILLOW_TONES,
+			0.9,
+		)
 	},
 	(m) => {
-		const rand = random(11)
-		clump(m, v(0.1, 4.2, 0), 1.25, 4.2, WILLOW_TONES[1]!, rand, 4)
-		clump(m, v(-0.1, 6.6, 0.1), 1.15, 4.6, WILLOW_TONES[2]!, rand, 4)
-		clump(m, v(0.05, 8.9, -0.05), 0.7, 3.4, WILLOW_TONES[3]!, rand, 4)
+		canopy(
+			m,
+			'willow',
+			11,
+			WILLOW_MASSES.map(([at, r, h]) => [at, r * 0.6, h * 0.7, 3]),
+			3,
+			WILLOW_TONES,
+			1,
+		)
 	},
 )
 
 const TREE_BARK = '#62584a'
-const TREE_TONES = ['#34462a', '#465a32', '#5c6d3b', '#73804a']
+const TREE_TONES = ['#34362c', '#494b3d', '#5f604c', '#76755b']
+
+const TREE_MASSES = [
+	[v(1.5, 3.7, 0.5), 1.4, 1.1],
+	[v(-1.4, 3.8, 0.9), 1.4, 1.2],
+	[v(-0.4, 4, -1.5), 1.4, 1.2],
+	[v(0.1, 5.2, 0.1), 1.7, 1.3],
+] as const
 
 /** Broad crown for patios, gardens and the mainland. */
 export const TREE = model(
 	1,
 	1,
 	(m) => {
-		limb(m, [0, -0.3, 0], [0, 2.2, 0], 0.3, 0.2, TREE_BARK, 4)
-		limb(m, [0, 2, 0], [1.4, 3.9, 0.4], 0.17, 0.06, TREE_BARK)
-		limb(m, [0, 2, 0], [-1.2, 3.8, 0.9], 0.16, 0.06, TREE_BARK)
-		limb(m, [0, 2, 0], [-0.3, 4.4, -1.1], 0.16, 0.06, TREE_BARK)
-		crown(m, {
-			seed: 3,
-			sprigs: 56,
-			size: 0.55,
-			tones: TREE_TONES,
-			clumps: [
-				[v(1.7, 3.5, 0.4), 1.15, 1.5, 0],
-				[v(-1.5, 3.4, 0.9), 1.1, 1.5, 0],
-				[v(-0.4, 3.6, -1.7), 1.15, 1.5, 1],
-				[v(0.4, 3.3, 1.7), 1, 1.3, 1],
-				[v(0, 3.9, 0), 1.4, 1.9, 0],
-				[v(1.4, 4.5, -0.9), 1.1, 1.5, 1],
-				[v(-1.6, 4.5, -0.4), 1.15, 1.6, 2],
-				[v(0.1, 4.7, 1.3), 1.15, 1.5, 2],
-				[v(1.1, 5.1, 0.7), 1, 1.5, 2],
-				[v(-0.6, 5.4, 0.4), 1.2, 1.6, 3],
-				[v(0.4, 5.5, -0.7), 1.1, 1.5, 2],
-				[v(0.2, 6.1, 0.1), 0.9, 1.3, 3],
-				[v(2.1, 4.2, 0.1), 0.7, 1, 2],
-				[v(-2, 3.9, -0.8), 0.7, 1, 1],
-			],
+		m.made('timber', () => {
+			limb(m, [0, -0.3, 0], [0.1, 2.2, 0], 0.3, 0.2, TREE_BARK, 7)
+			limb(m, [0.1, 2, 0], [1.6, 4.2, 0.5], 0.17, 0.05, TREE_BARK, 5)
+			limb(m, [0.1, 2, 0], [-1.4, 4, 0.9], 0.16, 0.05, TREE_BARK, 5)
+			limb(m, [0.1, 2, 0], [-0.4, 4.8, -1.3], 0.16, 0.05, TREE_BARK, 5)
 		})
+		canopy(
+			m,
+			'broad',
+			3,
+			TREE_MASSES.map(([at, r, h], i) => [at, r, h, i === 3 ? 36 : 26]),
+			1.5,
+			TREE_TONES,
+			0.1,
+		)
 	},
 	(m) => {
-		const rand = random(5)
-		limb(m, [0, -0.3, 0], [0, 2.8, 0], 0.3, 0.2, TREE_BARK)
-		clump(m, v(0.3, 3.9, 0.2), 2.8, 2.8, TREE_TONES[1]!, rand, 4)
-		clump(m, v(-0.3, 5, -0.2), 2.1, 2.6, TREE_TONES[2]!, rand, 4)
+		m.made('timber', () => {
+			limb(m, [0, -0.3, 0], [0, 3.2, 0], 0.3, 0.2, TREE_BARK)
+		})
+		canopy(
+			m,
+			'broad',
+			5,
+			TREE_MASSES.map(([at, r, h]) => [at, r * 0.8, h * 0.8, 5]),
+			2.9,
+			TREE_TONES,
+			0.1,
+		)
 	},
+)
+
+const none = () => undefined
+
+/** Mean colour of the walls, then of the roofs, by area. */
+function shades(geometry: BufferGeometry) {
+	const position = geometry.getAttribute('position')
+	const normal = geometry.getAttribute('normal')
+	const color = geometry.getAttribute('color')
+	const sums = [
+		[0, 0, 0, 0],
+		[0, 0, 0, 0],
+	]
+	const [a, b, c] = [v(0, 0, 0), v(0, 0, 0), v(0, 0, 0)]
+	for (let i = 0; i < position.count; i += 3) {
+		a.fromBufferAttribute(position, i)
+		b.fromBufferAttribute(position, i + 1).sub(a)
+		c.fromBufferAttribute(position, i + 2).sub(a)
+		const area = b.cross(c).length()
+		const sum = sums[normal.getY(i) > 0.5 ? 1 : 0]!
+		sum[0]! += color.getX(i) * area
+		sum[1]! += color.getY(i) * area
+		sum[2]! += color.getZ(i) * area
+		sum[3]! += area
+	}
+	return sums.map(([r, g, blue, area]) =>
+		[r!, g!, blue!].map((sum) => sum / (area! || 1)),
+	)
+}
+
+/** Gives the plain shape the colours of the full one, so none change on nearing. */
+export function matchShades({ geometry, plain }: Model) {
+	const [full, bare] = [shades(geometry), shades(plain)]
+	const normal = plain.getAttribute('normal')
+	const color = plain.getAttribute('color')
+	for (let i = 0; i < color.count; i++) {
+		const side = normal.getY(i) > 0.5 ? 1 : 0
+		for (const axis of [0, 1, 2]) {
+			const share = full[side]![axis]! / (bare[side]![axis]! || 1)
+			color.setComponent(
+				i,
+				axis,
+				Math.min(
+					1,
+					color.getComponent(i, axis) * MathUtils.clamp(share, 0.5, 1.5),
+				),
+			)
+		}
+	}
+}
+
+/** Plants standing on the ground, each two pictures crossed. */
+function stand(
+	m: Mesher,
+	cell: Leaves,
+	seed: number,
+	plants: number,
+	[w, d]: readonly [number, number],
+	[least, most]: readonly [number, number],
+	tones: string[],
+	rows?: number,
+) {
+	const rand = random(seed)
+	for (let i = 0; i < plants; i++) {
+		const z = rows
+			? ((Math.floor(rand() * rows) + 0.5) / rows - 0.5) * d
+			: (rand() - 0.5) * d
+		const at = v((rand() - 0.5) * w, -0.05, z + (rand() - 0.5) * 0.3)
+		const h = least + rand() * (most - least)
+		const a = rand() * 3
+		const color = tones[i % tones.length]!
+		for (const turn of [a, a + 1.5])
+			m.card(
+				cell,
+				at,
+				v(Math.cos(turn) * h, 0, Math.sin(turn) * h),
+				v(0, h, 0),
+				() => up,
+				color,
+			)
+	}
+}
+
+const CROP_TONES = ['#62645a', '#7a755f', '#6d7a55', '#7d5a52']
+
+/** A length of chinampa in crop, over the beds its ground is drawn with. */
+export const CROPS = model(
+	11,
+	7,
+	(m) => {
+		stand(
+			m,
+			'maize',
+			1,
+			13,
+			[10, 6],
+			[1.7, 2.5],
+			['#6d6d58', '#8b8360', '#7a7a60'],
+			4,
+		)
+		stand(m, 'reeds', 2, 20, [10, 6], [0.4, 0.9], CROP_TONES, 4)
+	},
+	none,
+	SMALL ? 78 : 130,
+)
+
+/** Rough grass and weeds of a yard. */
+export const WEEDS = model(
+	1,
+	1,
+	(m) => {
+		stand(
+			m,
+			'reeds',
+			4,
+			7,
+			[6, 6],
+			[0.35, 0.8],
+			['#66655a', '#827862', '#6d6d5b'],
+		)
+	},
+	none,
+	SMALL ? 36 : 60,
+)
+
+/** Tules at the foot of a bank. */
+export const REEDS = model(
+	1,
+	1,
+	(m) => {
+		stand(m, 'reeds', 9, 4, [2.6, 0.6], [1.1, 2], ['#5e6055', '#77735f'])
+	},
+	none,
+	SMALL ? 66 : 110,
 )

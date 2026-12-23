@@ -5,13 +5,15 @@ import { PAINT } from '../kit'
 import type { HouseModel } from '../kit'
 import type { Mesher } from '../mesher'
 
+import { ware } from './wares'
+
 type P = [number, number, number]
 type Rect = readonly [x0: number, z0: number, x1: number, z1: number]
 
 const C = {
 	yard: '#a08463',
 	lime: '#e9e1d0',
-	adobe: '#b08a62',
+	adobe: PAINT.adobe,
 	footing: '#7f6258',
 	red: '#96382a',
 	blue: '#3f7f93',
@@ -141,41 +143,9 @@ function room(
 	}
 }
 
-/** Bellied olla; `liquid` fills its mouth. */
-function pot(
-	m: Mesher,
-	x: number,
-	z: number,
-	s: number,
-	liquid?: string,
-	y = 0,
-) {
-	const profile = [
-		[0.2, 0],
-		[0.4, 0.3],
-		[0.22, 0.6],
-		[0.29, 0.72],
-	] as const
-	const at = (i: number, r: number, h: number): P => {
-		const a = (i / 6) * Math.PI * 2
-		return [x + Math.cos(a) * r * s, y + h * s, z + Math.sin(a) * r * s]
-	}
-	m.made('earth', () => {
-		for (let j = 1; j < profile.length; j++) {
-			const [r0, h0] = profile[j - 1]!
-			const [r1, h1] = profile[j]!
-			for (let i = 0; i < 6; i++)
-				m.face(
-					[at(i + 1, r0, h0), at(i, r0, h0), at(i, r1, h1), at(i + 1, r1, h1)],
-					C.clay,
-				)
-		}
-		patch(m, x, y + 0.68 * s, z, 0.26 * s, liquid ?? PAINT.dark)
-	})
-}
-
 /** A dye bath on three hearth stones, its spill and a stirring stick. */
 function dyeBath(m: Mesher, x: number, z: number, color: string) {
+	m.fire([x, 0.04, z], 0.32, 'oven')
 	patch(m, x + 0.2, 0.035, z + 0.35, 0.75, color, 7)
 	m.made('stone', () => {
 		for (let i = 0; i < 3; i++) {
@@ -188,7 +158,7 @@ function dyeBath(m: Mesher, x: number, z: number, color: string) {
 			)
 		}
 	})
-	pot(m, x, z, 1.15, color, 0.14)
+	ware(m, 'olla', [x, 0.14, z], { h: 0.55, fill: color })
 	beam(m, [x, 0.6, z], [x + 0.45, 1.5, z - 0.15], 0.028, PAINT.timber)
 }
 
@@ -200,22 +170,6 @@ function basket(m: Mesher, x: number, z: number, color = C.cotton) {
 	m.made('plant', () =>
 		m.round([x, 0.3, z], 0.3, 0.1, 0.2, color, { sides: 5 }),
 	)
-}
-
-/** A kneeling woman facing -z: skirt, huipil, head with the two-horned hair. */
-function woman(m: Mesher, x: number, z: number, dress: string) {
-	m.at(x, 0.04, z, 0, () => {
-		m.frustum([0, 0, 0.05], [0.62, 0.66], [0.42, 0.36], 0.34, dress)
-		m.frustum([0, 0.34, 0.08], [0.42, 0.28], [0.34, 0.2], 0.5, C.cotton, {
-			top: C.red,
-		})
-		m.box([0, 0.86, 0.06], [0.2, 0.22, 0.2], C.skin, { top: C.hair })
-		m.box([0, 0.86, 0.19], [0.25, 0.22, 0.08], C.hair)
-		for (const s of [-1, 1]) {
-			beam(m, [s * 0.2, 0.76, 0.08], [s * 0.18, 0.55, -0.34], 0.045, C.skin)
-			m.box([s * 0.08, 1.06, 0.05], [0.06, 0.09, 0.06], C.hair)
-		}
-	})
 }
 
 /** Backstrap loom: warp from a post down to the strap round the weaver. */
@@ -250,7 +204,6 @@ function loom(
 		for (const t of [0, 0.3, 0.45, 1])
 			beam(m, at(t, -0.4, 0.03), at(t, 0.4, 0.03), 0.022, PAINT.timber)
 		for (const s of [-0.3, 0.3]) beam(m, [0, 1.5, 0], at(0, s), 0.01, C.cotton)
-		woman(m, 0, 1.65, colors[0])
 	})
 }
 
@@ -258,8 +211,7 @@ function loom(
 function spinner(m: Mesher, x: number, z: number, angle: number) {
 	m.at(x, 0, z, angle, () => {
 		m.made('thatch', () => m.box([0, 0, -0.1], [0.95, 0.04, 1.1], C.mat))
-		woman(m, 0, 0.1, C.indigo)
-		m.round([0.2, 0.04, -0.4], 0.08, 0.14, 0.09, C.clay, { sides: 6 })
+		ware(m, 'bowl', [0.2, 0.04, -0.4])
 		beam(m, [0.2, 0.08, -0.4], [0.2, 0.55, -0.32], 0.014, PAINT.timber)
 		m.round([0.2, 0.18, -0.38], 0.02, 0.1, 0.12, C.cotton, { sides: 5 })
 		basket(m, -0.62, -0.25)
@@ -426,7 +378,7 @@ export const weaver: HouseModel = {
 			dyeBath(m, -6.4, -1.6, C.red)
 			dyeBath(m, -5, -0.2, C.indigo)
 			dyeBath(m, -6.4, 1.3, C.ochre)
-			pot(m, -3.6, -2.7, 1.1)
+			ware(m, 'tinaja', [-3.6, 0, -2.7], { h: 0.79 })
 			loom(m, 3, 0, Math.PI / 2, [C.red, C.cotton])
 			loom(m, 3, 2.1, Math.PI / 2, [C.blue, C.ochre])
 			spinner(m, 6.3, -1.1, Math.PI / 2)
@@ -456,7 +408,7 @@ export const weaver: HouseModel = {
 				nopal(m, x, z)
 			dyeBath(m, -5.8, 0.2, C.red)
 			dyeBath(m, -3.9, 1.6, C.purple)
-			pot(m, -7, 1.7, 1.2)
+			ware(m, 'tinaja', [-7, 0, 1.7], { h: 0.86 })
 			line(m, -4.9, 3, 4.6, 0, 'hanks', 4)
 			line(m, 2.8, 5.2, 7.6, 0, 'cloaks', 2)
 		},
@@ -474,8 +426,8 @@ export const weaver: HouseModel = {
 			loom(m, 3.2, 0.9, Math.PI / 2, [C.blue, C.cotton])
 			dyeBath(m, 6.3, -1.8, C.indigo)
 			dyeBath(m, 6.4, 0.2, C.red)
-			pot(m, 5, -2.7, 1.2)
-			pot(m, 7, -2.8, 0.9)
+			ware(m, 'tinaja', [5, 0, -2.7], { h: 0.86 })
+			ware(m, 'tinaja', [7, 0, -2.8], { h: 0.65 })
 			line(m, 6.6, 3.8, 4.6, Math.PI / 2, 'hanks', 2)
 			line(m, 0.9, 4.2, 6.4, 0, 'cloaks', 5)
 			line(m, -3.6, 5.8, 6, 0, 'cloaks', 1)

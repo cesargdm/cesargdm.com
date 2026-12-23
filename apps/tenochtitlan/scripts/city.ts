@@ -5,7 +5,10 @@ const app = path.join(import.meta.dir, '..')
 const files = path.join(app, '../../public/tenochtitlan')
 
 const { outputs } = await Bun.build({
-	entrypoints: [path.join(app, 'src/city/page.ts')],
+	entrypoints: [
+		path.join(app, 'src/city/page.ts'),
+		path.join(app, '../../packages/tenochtitlan/scene/carver.worker.ts'),
+	],
 	target: 'browser',
 	minify: true,
 	define: { SIMULATOR: String(process.env['SIMULATOR'] === '1') },
@@ -30,7 +33,15 @@ const { outputs } = await Bun.build({
 
 const data = Object.fromEntries(
 	await Promise.all(
-		(['near.bin', 'far.bin', 'surfaces.webp'] as const).map(async (name) => {
+		(
+			[
+				'near.bin',
+				'far.bin',
+				'surfaces.webp',
+				'leaves.webp',
+				'clouds.webp',
+			] as const
+		).map(async (name) => {
 			const bytes = await Bun.file(path.join(files, name)).bytes()
 			const type = name.endsWith('webp')
 				? 'image/webp'
@@ -39,7 +50,8 @@ const data = Object.fromEntries(
 		}),
 	),
 )
-const script = `const FILES = ${JSON.stringify(data)};\n${await outputs[0]!.text()}`
+const [main, carver] = await Promise.all(outputs.map((file) => file.text()))
+const script = `const FILES = ${JSON.stringify(data)}, CARVER = ${JSON.stringify(carver)};\n${main}`
 const page = await Bun.file(path.join(app, 'src/city/page.html')).text()
 await Bun.write(
 	path.join(app, 'assets/city.html'),

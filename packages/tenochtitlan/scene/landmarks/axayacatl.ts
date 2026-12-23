@@ -1,15 +1,14 @@
 import {
 	CatmullRomCurve3,
 	IcosahedronGeometry,
-	LatheGeometry,
 	TubeGeometry,
-	Vector2,
 	Vector3,
 } from 'three'
 
 import { random } from '../../city'
 import type { LandmarkModel } from '../kit'
 import type { Mesher } from '../mesher'
+import { brazier, pot } from '../pottery'
 
 // Díaz del Castillo, ch. 88: "muy lucidos y encalados y barridos y enramados".
 const LIME = '#ece5d5'
@@ -90,33 +89,6 @@ function garland(m: Mesher, from: number, to: number, y: number, z: number) {
 	})
 }
 
-function jar(m: Mesher, x: number, y: number, z: number, size = 1) {
-	const profile = [
-		[0.16, 0],
-		[0.36, 0.28],
-		[0.34, 0.55],
-		[0.15, 0.72],
-		[0.21, 0.82],
-	].map(([r, h]) => new Vector2(r, h))
-	m.made('earth', () =>
-		m.add(new LatheGeometry(profile, 8), [x, y, z], '#9a5b3c', {
-			scale: [size, size, size],
-		}),
-	)
-}
-
-function brazier(m: Mesher, x: number, y: number, z: number) {
-	const profile = [
-		[0.45, 0],
-		[0.28, 0.5],
-		[0.55, 1.05],
-		[0.62, 1.15],
-		[0.4, 1.1],
-	].map(([r, h]) => new Vector2(r, h))
-	m.add(new LatheGeometry(profile, 10), [x, y, z], SHADE)
-	m.box([x, y + 1.02, z], [0.55, 0.14, 0.55], BLACK)
-}
-
 type Hall = {
 	length: number
 	depth: number
@@ -187,7 +159,7 @@ function hall(m: Mesher, { length, depth, h, sealed, beds, crown }: Hall) {
 			m.made('thatch', () =>
 				m.box([x - bay * 0.2, 0.05, line + 1.7], [1.6, 0.04, 2], MAT),
 			)
-			if (i % 2) jar(m, x + bay * 0.42, 0, line + 0.9)
+			if (i % 2) pot(m, 'tinaja', [x + bay * 0.42, 0, line + 0.9], { sides: 8 })
 		})
 	}
 
@@ -348,7 +320,8 @@ function gate(m: Mesher) {
 			),
 		)
 	m.detail(() => {
-		for (const z of [-10.2, 10.2]) brazier(m, 67.2, 0, z)
+		for (const z of [-10.2, 10.2])
+			brazier(m, [67.2, 0, z], 1.15, { angle: Math.PI, sides: 10 })
 		for (const z of [-4.9, 0, 4.9])
 			m.at(66.15, 0, z, Math.PI / 2, () => garland(m, -1.8, 1.8, BASE + 4.3, 0))
 	})
@@ -415,7 +388,8 @@ function oratory(m: Mesher) {
 	for (let i = -2; i <= 2; i++)
 		m.box([-2.9, y + 6.35, i * 1.1], [0.4, 0.75, 0.5], i % 2 ? LIME : RED)
 	m.detail(() => {
-		for (const z of [-3.6, 3.6]) brazier(m, 0.9, y, z)
+		for (const z of [-3.6, 3.6])
+			brazier(m, [0.9, y, z], 1.15, { angle: Math.PI, sides: 10 })
 		for (const side of [0, Math.PI])
 			m.at(-2.9, 0, 0, side, () => {
 				for (let i = -2; i <= 2; i++) disc(m, i, y + 3.22, 3.75)
@@ -439,22 +413,7 @@ function garden(m: Mesher) {
 	for (const x of [-10, 10])
 		for (const z of [-12, 12]) {
 			m.made('earth', () => m.box([x, 0, z], [8, 0.25, 10], '#5c4630'))
-			m.made('timber', () =>
-				m.round([x, 0, z], 0.35, 0.2, 3.2, TIMBER, { sides: 6 }),
-			)
-			m.made('plant', () => {
-				for (let i = 0; i < 6; i++)
-					m.add(
-						new IcosahedronGeometry(1.1 + next() * 0.7, 1),
-						[
-							x + (next() - 0.5) * 2.6,
-							3.4 + next() * 2,
-							z + (next() - 0.5) * 2.6,
-						],
-						i % 2 ? LEAF : '#5f7a3a',
-						{ scale: [1, 0.75, 1] },
-					)
-			})
+			m.tree('broad', [x, 0, z], 5.4 + next())
 			m.detail(() => {
 				m.made('plant', () => {
 					for (let i = 0; i < 20; i++)
@@ -574,7 +533,8 @@ export const axayacatl: LandmarkModel = {
 		for (const z of [-12.5, 12.5]) tower(m, 64.4, z)
 
 		m.detail(() => {
-			for (const z of [-17, 17]) brazier(m, -3, BASE, z)
+			for (const z of [-17, 17])
+				brazier(m, [-3, BASE, z], 1.15, { angle: Math.PI, sides: 10 })
 			// Firewood, rolled mats and water jars: the house is being made ready.
 			m.made('timber', () => {
 				for (let i = 0; i < 24; i++)
@@ -595,7 +555,13 @@ export const axayacatl: LandmarkModel = {
 						{ sides: 8 },
 					)
 			})
-			for (let i = 0; i < 6; i++) jar(m, 46 + i * 0.9, BASE, 38, 1.2)
+			for (let i = 0; i < 6; i++)
+				pot(
+					m,
+					i % 3 ? 'tinaja' : 'cantaro',
+					[46 + i * 0.9, BASE, 38 + (i % 2) * 0.3],
+					{ sides: 8 },
+				)
 			// Feather standards on the door towers.
 			for (const z of [-12.5, 12.5]) {
 				m.box([64.4, 8, z], [0.14, 4.6, 0.14], TIMBER)

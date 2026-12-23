@@ -3,12 +3,14 @@ import { PAINT } from '../kit'
 import type { HouseModel } from '../kit'
 import type { Mesher } from '../mesher'
 
+import { SOOTY, ware } from './wares'
+
 type P = [number, number, number]
 
 const C = {
 	yard: '#a8967a',
 	lime: '#e9e1d0',
-	adobe: '#b09272',
+	adobe: PAINT.adobe,
 	red: '#96382a',
 	// Soil sorted by colour: raw salty earth, wet charge, grey spent waste.
 	soil: '#8a7256',
@@ -53,28 +55,6 @@ function turned(
 	m.face([...rings.at(-1)!].reverse(), fill)
 }
 
-/** A big open-mouthed jar of brine or water, `s` times a metre across. */
-function jar(m: Mesher, x: number, z: number, s: number, y = 0) {
-	m.made('earth', () =>
-		turned(
-			m,
-			x,
-			z,
-			[
-				[0.24 * s, y],
-				[0.5 * s, y + 0.42 * s],
-				[0.3 * s, y + 0.8 * s],
-				[0.36 * s, y + 0.9 * s],
-				[0.26 * s, y + 0.9 * s],
-				[0.24 * s, y + 0.76 * s],
-			],
-			C.clay,
-			C.brine,
-			6,
-		),
-	)
-}
-
 /**
  * A leaching filter: an earthen drum with a hollow top holding salty soil, and a
  * cane spout dripping brine into a jar (Parsons, Nexquipayac).
@@ -97,7 +77,7 @@ function filter(m: Mesher, x: number, z: number, side: 1 | -1) {
 		),
 	)
 	m.box([x, 0.2, z + side * 1.1], [0.07, 0.07, 0.5], PAINT.thatch)
-	jar(m, x, z + side * 1.5, 0.75)
+	brine(m, [x, 0, z + side * 1.5], 0.68)
 }
 
 /** A tlatel: the mound of spent earth that marks a salt yard from far off. */
@@ -182,6 +162,12 @@ function loaves(
 			)
 }
 
+/** A jar of brine, with the rough pots the salt is moulded in beside it. */
+function brine(m: Mesher, [x, y, z]: P, h: number) {
+	ware(m, 'tinaja', [x, y, z], { h, fill: C.brine })
+	ware(m, 'saltpot', [x + 0.42 * h + 0.16, y, z])
+}
+
 /**
  * A boiling hearth along x: clay walls, a stoke hole to the street with embers,
  * and wide pots of brine set into the top.
@@ -196,20 +182,14 @@ function hearth(m: Mesher, x: number, z: number, pots: number) {
 			const px = x + (i - (pots - 1) / 2) * 1.15
 			m.box([px, 0.04, z - 0.73], [0.46, 0.38, 0.08], C.soot)
 			m.box([px, 0.05, z - 0.775], [0.3, 0.14, 0.04], C.ember)
-			turned(
-				m,
-				px,
-				z,
-				[
-					[0.36, 0.58],
-					[0.54, 0.86],
-					[0.46, 0.86],
-					[0.42, 0.78],
-				],
-				C.soot,
-				i % 2 ? C.crust : C.brine,
-				8,
-			)
+			m.fire([px, 0.05, z - 0.85], 0.4, 'oven')
+			ware(m, 'basin', [px, 0.58, z], {
+				h: 0.32,
+				color: SOOTY,
+				bare: true,
+				fill: i % 2 ? C.crust : C.brine,
+				sides: 8,
+			})
 		}
 	})
 }
@@ -364,8 +344,8 @@ export const saltworks: HouseModel = {
 			hut(m, -5.6, -4.8, C.lime, 'flat')
 			shed(m, 5.2, -4.2, 5.8, 3.8)
 			hearth(m, 5.2, -4.3, 3)
-			jar(m, 2.6, -1.8, 1.1)
-			jar(m, 8.2, -1.6, 0.9)
+			brine(m, [2.6, 0, -1.8], 0.99)
+			brine(m, [8.2, 0, -1.6], 0.81)
 			wood(m, 6.4, -1.4, 2.2)
 			for (const x of [-7, -4.4, -1.8]) filter(m, x, -0.5, 1)
 			loaves(m, -6.6, 2.9, 5, 3)
@@ -383,11 +363,11 @@ export const saltworks: HouseModel = {
 			hut(m, 5.6, -4.6, C.adobe, 'thatch')
 			shed(m, -5.2, -4.1, 6, 3.6)
 			hearth(m, -6.2, -4.2, 2)
-			jar(m, -3.2, -4.3, 1.2)
+			brine(m, [-3.2, 0, -4.3], 1.08)
 			wood(m, -6, -1.4, 2.6)
 			filter(m, 3.4, -0.8, 1)
 			filter(m, 6.2, -0.8, 1)
-			jar(m, 8.2, 0.9, 1)
+			brine(m, [8.2, 0, 0.9], 0.9)
 			for (const x of [-6.8, -3.4, 0]) pan(m, x, 1.8, 3, 3, (x + 8) / 11)
 			loaves(m, 3, 2.9, 4, 4)
 			heap(m, 6.3, 4.9, 1.9, 1.9)
@@ -405,7 +385,7 @@ export const saltworks: HouseModel = {
 			shed(m, 3.2, 0.4, 5.6, 3.6)
 			hearth(m, 3.2, 0.3, 3)
 			wood(m, 7.4, 1.4, 1.6)
-			jar(m, -0.6, 0.2, 1.2)
+			brine(m, [-0.6, 0, 0.2], 1.08)
 			loaves(m, 7.2, -1.6, 3, 3)
 			pan(m, 0, 4.4, 4, 3, 0.5)
 			heap(m, -6.4, 5.2, 1.7, 1.4)

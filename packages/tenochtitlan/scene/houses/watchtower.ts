@@ -1,8 +1,9 @@
-import { CylinderGeometry, SphereGeometry } from 'three'
+import { CylinderGeometry } from 'three'
 
 import { PAINT } from '../kit'
 import type { HouseModel } from '../kit'
 import type { Mesher } from '../mesher'
+import { brazier as tlecuil } from '../pottery'
 
 const RED = '#96382a'
 const BLUE = '#3f7f93'
@@ -11,7 +12,6 @@ const WHITE = '#e9e1d0'
 const SHADE = '#d6cbb3'
 const BLACK = '#2a2522'
 const DARK = '#2e241c'
-const SKIN = '#8d5a3b'
 const BONE = '#d9cfb4'
 const FIRE = '#d9762c'
 const SOOT = '#8f8778'
@@ -58,13 +58,9 @@ function platform(m: Mesher, band: string) {
 	}
 }
 
-/** Tripod-waisted brazier heaped with burning pine. */
-export function brazier(m: Mesher, x: number, y: number, z: number, s = 1) {
-	m.round([x, y, z], 0.3 * s, 0.18 * s, 0.4 * s, SHADE, { sides: 8 })
-	m.round([x, y + 0.4 * s, z], 0.18 * s, 0.4 * s, 0.4 * s, RED, { sides: 8 })
-	m.round([x, y + 0.8 * s, z], 0.43 * s, 0.43 * s, 0.08 * s, BLACK, {
-		sides: 8,
-	})
+/** A brazier heaped with burning pine, for signals. */
+export function beacon(m: Mesher, x: number, y: number, z: number, s = 1) {
+	tlecuil(m, [x, y, z], 0.88 * s, { sides: 8 })
 	for (const [dx, dz, r, h] of [
 		[0, 0, 0.22, 0.6],
 		[0.18, 0.08, 0.12, 0.35],
@@ -152,26 +148,6 @@ export function banner(
 		})
 }
 
-/** Watchman sounding a conch, facing north. */
-function trumpeter(m: Mesher, x: number, y: number, z: number) {
-	for (const dx of [-0.11, 0.11])
-		m.box([x + dx, y, z], [0.14, 0.75, 0.16], SKIN)
-	m.box([x, y + 0.7, z], [0.42, 0.22, 0.27], WHITE)
-	m.box([x, y + 0.92, z], [0.4, 0.52, 0.22], SKIN)
-	// Cloak knotted at the shoulder, hanging behind.
-	m.frustum([x, y + 0.55, z + 0.17], [0.62, 0.08], [0.46, 0.08], 0.9, RED)
-	m.box([x, y + 1.48, z], [0.25, 0.27, 0.25], SKIN)
-	m.box([x, y + 1.68, z + 0.02], [0.28, 0.12, 0.29], BLACK)
-	for (const dx of [-0.24, 0.24]) {
-		m.box([x + dx, y + 1.05, z - 0.03], [0.1, 0.36, 0.11], SKIN)
-		m.box([x + dx * 0.7, y + 1.32, z - 0.23], [0.09, 0.09, 0.36], SKIN)
-	}
-	m.add(new SphereGeometry(0.14, 7, 5), [x, y + 1.52, z - 0.44], '#d99a85', {
-		scale: [0.85, 0.85, 1.6],
-	})
-	m.round([x, y + 1.52, z - 0.68], 0.07, 0.11, 0.1, BONE, { sides: 6 })
-}
-
 export function firewood(m: Mesher, x: number, y: number, z: number) {
 	m.made('timber', () => {
 		for (const [dx, dy] of [
@@ -220,10 +196,9 @@ function room(m: Mesher) {
 			m.box([x, y + 0.25, z], [0.55, 0.28, 0.18], WHITE)
 			m.box([x, y + 0.53, z], [0.25, 0.25, 0.18], WHITE)
 		}
-	brazier(m, 1, y + 0.25, 2, 0.9)
+	beacon(m, 1, y + 0.25, 2, 0.9)
 	firewood(m, -1, y + 0.25, 2)
-	brazier(m, 2.15, TOP, -0.45)
-	trumpeter(m, -2.1, TOP, -0.45)
+	beacon(m, 2.15, TOP, -0.45)
 	banner(m, -3.45, FLOOR, -2.3, 5.6, RED)
 	spears(m, -2.4, -1.6)
 }
@@ -275,10 +250,9 @@ function lookout(m: Mesher) {
 		m.frustum([0, TOP + 3.75, 1.95], [4.4, 2.9], [3.9, 2.4], 0.3, '#96794a')
 		m.frustum([0, TOP + 4.05, 1.95], [3.9, 2.4], [1.7, 0.2], 1.25, PAINT.thatch)
 	})
-	trumpeter(m, -0.6, deck + 0.09, 1.65)
 	shield(m, -1.5, TOP + 1.2, 1.13, RED)
 	shield(m, 1.5, TOP + 3, 1.13, BLUE)
-	brazier(m, -2.15, TOP, -0.4, 1.15)
+	beacon(m, -2.15, TOP, -0.4, 1.15)
 	firewood(m, 2.2, TOP, 0)
 	banner(m, 3.45, FLOOR, -2.3, 5.4, OCHRE)
 	spears(m, -2.4, -2.4)
@@ -317,10 +291,9 @@ function canal(m: Mesher) {
 		)
 	})
 	m.made('stone', () => m.box([1.65, TOP, 1.9], [0.9, 0.55, 0.9], PAINT.stone))
-	brazier(m, 1.65, TOP + 0.55, 1.9, 1.25)
+	beacon(m, 1.65, TOP + 0.55, 1.9, 1.25)
 	m.round([1.65, TOP + 0.56, 1.9], 0.6, 0.6, 0.03, SOOT, { sides: 8 })
 	firewood(m, 2.05, TOP, 0.8)
-	trumpeter(m, -2.05, TOP, -0.45)
 	shield(m, -2.81, 1.75, 0.2, BLUE, 1)
 	shield(m, -2.81, 1.75, 1.4, RED, 1)
 	// Dugout with its paddles along the east side.

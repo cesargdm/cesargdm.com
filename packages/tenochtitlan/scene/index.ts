@@ -1,5 +1,5 @@
 import {
-	ACESFilmicToneMapping,
+	AgXToneMapping,
 	BasicShadowMap,
 	BoxGeometry,
 	ConeGeometry,
@@ -19,6 +19,7 @@ import {
 	Vector3,
 	WebGLRenderer,
 } from 'three'
+import type { FogExp2 } from 'three'
 import { MapControls } from 'three/addons/controls/MapControls.js'
 
 import type { City } from '../city'
@@ -33,12 +34,18 @@ import type { Building } from '../world'
 
 import { createCityView } from './city'
 import { createCrowd, createPeople } from './crowd'
+import { SMALL } from './device'
 import { createEnvironment, createWater } from './environment'
+import { createFilm } from './film'
+import { createFires } from './fires'
 import { heightSampler, terrainMesh } from './ground'
 import { HOUSE_MODELS } from './houses'
 import { LANDMARK_MODELS } from './landmarks'
-import { createMatte, createSurfaces } from './materials'
+import { createLeaves, createMatte, createSurfaces } from './materials'
+import { createRain } from './rain'
 import { createResolution } from './resolution'
+import { AIR, weatherAt } from './weather'
+import type { Spell, Weather } from './weather'
 
 export type Label = {
 	element: {
@@ -57,6 +64,8 @@ export type Assets = {
 	far: Float32Array
 	/** RGBA pixels of the layers of `surfaces.webp`, one after another. */
 	surfaces: Uint8Array
+	leaves: ImageBitmap
+	clouds: ImageBitmap
 }
 
 export type TenochtitlanScene = Awaited<ReturnType<typeof createScene>>
@@ -68,17 +77,25 @@ export type Pick = {
 	person: Portrait | undefined
 }
 
-const RANGE = 14_000
+/** Farthest the view may stray from the city, so that it is never lost. */
+const RANGE = 5000
 /** Seconds between redraws of the people of a growing city. */
 const CROWD_REST = 12
 /** Seconds between redraws of the shadows while the camera moves. */
-const SHADOW_REST = 0.08
+const SHADOW_REST = SMALL ? 0.2 : 0.08
+/** The most pixels worth drawing. */
+const PIXELS = SMALL ? 1_300_000 : 5_000_000
 /** Metres round the view within which citizens are followed one by one. */
 const LIVING = 170
 /** Height of the camera above which they are too small to tell apart. */
 const LOFTY = 330
 /** Hours the light stays as it is. */
 const LIGHT_REST = 0.08
+
+/** Seconds at least between two changes of the light. */
+const LIGHT_PAUSE = 0.4
+/** 8 November 1519. */
+const ENTRY = 2_276_184
 
 /** Share of people out of doors. */
 const awakeAt = (hour: number) =>
@@ -92,6 +109,8 @@ export async function createScene(
 	{ world }: City,
 	options: {
 		hour: number
+		/** Julian day the city wakes to; the day Cortés came in when left out. */
+		date?: number
 		/** What the city offers its people. */
 		life: Omit<LifeOptions, 'zones'>
 		onHour?: (hour: number) => void
@@ -109,6 +128,8 @@ export async function createScene(
 		hardShadows?: boolean
 		debug?: boolean
 		assets: Assets
+		/** Runs `carver.worker.ts`; without it sculptures are carved between frames. */
+		carver?: Worker
 	},
 ) {
 	const { near: nearHeights, far: farHeights } = options.assets
@@ -117,32 +138,47 @@ export async function createScene(
 
 	const renderer = new WebGLRenderer({
 		canvas,
-		antialias: true,
 		powerPreference: 'high-performance',
 	})
-	const sharpest = Math.min(devicePixelRatio, 2)
+	const sharpest = Math.min(
+		devicePixelRatio,
+		2,
+		Math.sqrt(PIXELS / (canvas.clientWidth * canvas.clientHeight || 1)),
+	)
 	renderer.setPixelRatio(sharpest)
 	const resolution = createResolution(sharpest)
 	// Asking whether a shader failed makes the page wait for the graphics card.
 	renderer.debug.checkShaderErrors = options.debug ?? false
-	renderer.toneMapping = ACESFilmicToneMapping
-	renderer.toneMappingExposure = 0.85
+	renderer.toneMapping = AgXToneMapping
+	renderer.toneMappingExposure = 1.15
 	renderer.shadowMap.enabled = true
 	if (options.hardShadows) renderer.shadowMap.type = BasicShadowMap
 	renderer.shadowMap.autoUpdate = false
 
+	const film = createFilm(renderer)
 	const scene = new Scene()
 	let shadowStale = true
 	const camera = new PerspectiveCamera(42, 1, 1, 180_000)
-	const environment = createEnvironment(renderer, scene)
-	environment.setHour(options.hour)
+	const environment = createEnvironment(renderer, scene, options.assets.clouds)
+	let date = options.date ?? ENTRY
+	/** Midnights gone by, and the date the sun keeps to until the next. */
+	let days = 0
+	let sunDate = date
+	let spell: Spell | undefined
+	let air = weatherAt(date, date, options.hour, spell)
 
 	const time = environment.sky.uniforms['uTime'] as { value: number }
-	const water = createWater(time, matchMedia('(pointer: fine)').matches)
+	const water = createWater(time, film.memory)
+	const fires = createFires(time)
+	const rain = createRain(time, film.picture.depthTexture!)
+	scene.add(fires.root)
 	const materials = {
 		building: createMatte(surfaces, 0.3),
 		ground: createMatte(surfaces, 0.45),
-		foliage: createMatte(surfaces, 0.5, 'plant'),
+		foliage: createMatte(surfaces, 0.5, undefined, {
+			leaves: createLeaves(options.assets.leaves),
+			time,
+		}),
 		terrain: createMatte(surfaces, 0.45, 'plant'),
 	}
 	scene.add(
@@ -150,7 +186,13 @@ export async function createScene(
 		terrainMesh(TERRAIN.near, nearHeights, materials.terrain),
 		terrainMesh(TERRAIN.far, farHeights, materials.terrain, TERRAIN.near),
 	)
-	const city = await createCityView(world, materials, heightAt)
+	const city = await createCityView(
+		world,
+		materials,
+		heightAt,
+		fires,
+		options.carver,
+	)
 	scene.add(city.root)
 	const sun = environment.sky.uniforms['uSun'] as { value: Vector3 }
 	const zones = Object.fromEntries(
@@ -169,12 +211,41 @@ export async function createScene(
 	const people = createPeople(crowding)
 	scene.add(people.root)
 	let lit = options.hour
+	let litCloud = 0
+	let litRest = 0
+	let dark = 0
 	const light = (hour: number) => {
 		lit = hour
-		environment.setHour(hour)
-		crowding.awake.value = awakeAt(hour)
+		litCloud = air.cloud + air.eclipse
+		litRest = LIGHT_PAUSE
+		dark = environment.setHour(hour, sunDate, air)
+		fires.uniforms.uHour.value = hour
+		const mist = scene.fog as FogExp2
+		fires.uniforms.uFog.value = mist.density
+		fires.uniforms.uLit.value.copy(mist.color).multiplyScalar(1.15)
+		rain.light.copy(mist.color)
+		// Rain keeps people in.
+		crowding.awake.value = awakeAt(hour) * (1 - 0.55 * air.rain)
 		shadowStale = true
 	}
+	/** Brings the air `share` of the way to what the hour asks for. */
+	const breathe = (hour: number, share: number) => {
+		const next = weatherAt(date + days, date + days, hour, spell)
+		for (const key of Object.keys(next) as (keyof Weather)[])
+			next[key] = MathUtils.lerp(air[key], next[key], share)
+		air = next
+		AIR.uWet.value = air.wet
+		AIR.uRain.value = air.rain
+		AIR.uGreen.value = air.green
+		AIR.uFrost.value = air.frost
+		AIR.uWind.value = air.wind
+		fires.uniforms.uFires.value = air.fires
+		rain.scene.visible = air.rain > 0.01
+	}
+	breathe(options.hour, 1)
+	light(options.hour)
+	let flash = 0
+	const lightning = environment.sky.uniforms['uFlash'] as { value: number }
 	const gather = async () =>
 		createCrowd(await buildCrowd(world, zones), crowding)
 	let crowd = await gather()
@@ -195,8 +266,8 @@ export async function createScene(
 	const controls = new MapControls(camera, canvas)
 	controls.enableDamping = !options.still
 	controls.dampingFactor = 0.08
-	controls.minDistance = 25
-	controls.maxDistance = 18_000
+	controls.minDistance = 12
+	controls.maxDistance = 11_000
 	controls.maxPolarAngle = MathUtils.degToRad(87.5)
 	controls.zoomToCursor = true
 
@@ -303,7 +374,7 @@ export async function createScene(
 			chest.set(person.x, person.y + 0.9, person.z)
 			const away = chest.distanceTo(eye)
 			if (away > farthest) continue
-			const gap = ray.distanceToPoint(chest) / Math.max(0.9, away * 0.018)
+			const gap = ray.distanceToPoint(chest) / Math.max(0.9, away * 0.03)
 			if (gap < least) {
 				least = gap
 				best = person
@@ -438,7 +509,8 @@ export async function createScene(
 				sx < width - w / 2 &&
 				Math.abs(point.y) < 1 &&
 				sy > options.headroom + 28 &&
-				distance < (major ? Math.max(1_600, camera.position.y * 40) : 1_600) &&
+				distance < (major ? Math.max(1_600, camera.position.y * 40) : 450) &&
+				taken.length < 6 &&
 				taken.every(
 					(other) =>
 						Math.abs(other.x - sx) > (other.w + w) / 2 + 6 ||
@@ -470,7 +542,10 @@ export async function createScene(
 	const looking = new Matrix4()
 	const looked = new Matrix4()
 	environment.aimSun(controls.target, 1.5 ** 18)
+	// What is drawn to the screen itself needs other shaders.
+	renderer.setRenderTarget(film.picture)
 	await renderer.compileAsync(scene, camera)
+	let hourBefore = life.hour
 	let last = performance.now()
 	renderer.setAnimationLoop((now) => {
 		const elapsed = now - last
@@ -497,9 +572,16 @@ export async function createScene(
 		const floor =
 			Math.max(1.5, heightAt(camera.position.x, camera.position.z)) + 3
 		if (camera.position.y < floor) camera.position.y = floor
+		// Over the roofs, never through the walls.
+		const roof =
+			city.roofAt(camera.position.x, camera.position.z) + 2 - camera.position.y
+		if (roof > 0)
+			camera.position.y += options.still
+				? roof
+				: roof * (1 - Math.exp(-seconds * 8))
 
 		const altitude = camera.position.y - floor + 3
-		const near = MathUtils.clamp(altitude * 0.1, 0.5, 50)
+		const near = MathUtils.clamp(altitude * 0.1, 0.8, 50)
 		if (Math.abs(near - camera.near) > camera.near * 0.05) {
 			camera.near = near
 			camera.updateProjectionMatrix()
@@ -525,10 +607,24 @@ export async function createScene(
 			life.reach,
 		)
 		people.update(life, camera)
-		if (Math.abs(life.hour - lit) > LIGHT_REST) {
-			light(life.hour)
-			options.onHour?.(life.hour)
+		if (life.hour < hourBefore - 12) {
+			days += 1
+			sunDate = date + days
 		}
+		hourBefore = life.hour
+		breathe(life.hour, options.still ? 1 : 1 - Math.exp(-seconds / 3))
+		litRest -= seconds
+		const turned = Math.abs(life.hour - lit) > LIGHT_REST
+		const clouded = Math.abs(air.cloud + air.eclipse - litCloud) > 0.03
+		if (turned || (clouded && litRest < 0)) {
+			light(life.hour)
+			if (turned) options.onHour?.(life.hour)
+		}
+		// One soft flash now and then; never a flicker.
+		if (!options.still && air.rain > 0.7 && Math.random() < seconds / 14)
+			flash = 1
+		flash *= Math.exp(-seconds * 5)
+		lightning.value = flash > 0.01 ? flash : 0
 		const shown = followed === undefined ? undefined : life.find(followed)
 		mark.visible = Boolean(shown?.seen)
 		if (shown)
@@ -556,7 +652,7 @@ export async function createScene(
 		environment.dome.position.copy(camera.position)
 		camera.updateMatrixWorld()
 
-		if (city.refresh()) shadowStale = true
+		if (city.refresh(camera.position, flight?.eye[1])) shadowStale = true
 		const distance = camera.position.distanceTo(controls.target)
 		shadowRest -= seconds
 		let lamp: Frustum | undefined
@@ -581,7 +677,17 @@ export async function createScene(
 			crowd.update(camera, view)
 			city.update(camera, view, lamp)
 		}
-		renderer.render(scene, camera)
+		water.reflect(renderer, scene, camera, [
+			crowd.root,
+			people.root,
+			...city.foliage,
+			fires.root,
+		])
+		fires.uniforms.uView.value.x =
+			(2 * Math.tan(MathUtils.degToRad(camera.fov / 2))) /
+			(height * renderer.getPixelRatio())
+		fires.update(renderer, controls.target, distance, dark)
+		film.render(scene, camera, sun.value, rain.scene)
 		placeLabels(width, height)
 	})
 
@@ -599,6 +705,14 @@ export async function createScene(
 		setHour(hour: number) {
 			life.setHour(hour)
 			light(hour)
+		},
+		/** Julian day that tells the season, and what weather is forced on it. */
+		setDate(next = date + days, forced?: Spell) {
+			date = next - days
+			spell = forced
+		},
+		setYear(year: number) {
+			life.setYear(year)
 		},
 		/** How fast people live; at nought everyone stands still. */
 		setPace(next: number) {
@@ -620,6 +734,9 @@ export async function createScene(
 			controls.dispose()
 			stopCrowd()
 			city.dispose()
+			fires.dispose()
+			rain.dispose()
+			film.dispose()
 			environment.dispose()
 			scene.traverse((object) => {
 				if (object instanceof Mesh) object.geometry.dispose()

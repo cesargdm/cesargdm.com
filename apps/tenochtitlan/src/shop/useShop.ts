@@ -3,27 +3,44 @@ import {
 	createPurchaseFlow,
 	describePurchaseFlowStatus,
 	ErrorCode,
+	getAvailablePurchases,
 	useIAP,
 } from 'expo-iap'
+import type { Purchase } from 'expo-iap'
 import { useEffect, useState } from 'react'
+import { Platform } from 'react-native'
 
 import { changeWallet } from '../store'
 
 import { credit, PACK_IDS, packOf, skuOf } from './packs'
 import type { PackId } from './packs'
 
+async function grant(purchase: Purchase) {
+	const id = packOf(purchase.productId)
+	if (!id) throw new Error(`Unknown product ${purchase.productId}`)
+	await changeWallet((wallet) =>
+		credit(wallet, purchase.id, id, purchase.quantity ?? 1),
+	)
+}
+
 /** A sale closes only after its pack is saved; unfinished ones come back at the next start. */
 const flow = createPurchaseFlow({
 	isConsumable: () => true,
-	confirmWithBackend: confirmOnDeviceIOS({
-		async grant(purchase) {
-			const id = packOf(purchase.productId)
-			if (!id) throw new Error(`Unknown product ${purchase.productId}`)
-			await changeWallet((wallet) =>
-				credit(wallet, purchase.id, id, purchase.quantity ?? 1),
-			)
-		},
-	}),
+	confirmWithBackend:
+		Platform.OS === 'ios'
+			? confirmOnDeviceIOS({ grant })
+			: async (purchase) => {
+					// Google Play lists a sale as its own until it is used up.
+					const listed = (await getAvailablePurchases()).some(
+						({ purchaseToken, purchaseState }) =>
+							purchaseToken === purchase.purchaseToken &&
+							purchaseState === 'purchased',
+					)
+					if (!listed)
+						throw new Error(`Google Play lists no ${purchase.productId}`)
+					await grant(purchase)
+					return { status: 'entitled', alreadyGranted: false }
+				},
 })
 
 export type Shop = ReturnType<typeof useShop>
@@ -77,7 +94,10 @@ export function useShop() {
 			setNote(undefined)
 			requestPurchase({
 				type: 'in-app',
-				request: { apple: { sku: skuOf(id) } },
+				request: {
+					apple: { sku: skuOf(id) },
+					google: { skus: [skuOf(id)] },
+				},
 			}).catch(() => {
 				// `onPurchaseError` has told the player.
 				setBuying(undefined)

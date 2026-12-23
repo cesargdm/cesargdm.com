@@ -7,6 +7,7 @@ import { useKeepAwake } from 'expo-keep-awake'
 import { useEffect, useEffectEvent, useReducer, useRef, useState } from 'react'
 import {
 	AppState,
+	BackHandler,
 	Pressable,
 	ScrollView,
 	StyleSheet,
@@ -16,13 +17,16 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import type { Drawing, Rank, Report, Tile } from './city/protocol'
+import { omenAt } from './game/chronicle'
 import { GAME_COPY } from './game/copy'
-import type { Menu, Step } from './game/copy'
+import type { Menu } from './game/copy'
+import { FIELD_LOT } from './game/land'
 import { provinceRule } from './game/provinces'
-import { BUILDINGS, GOODS, rule, unitRule } from './game/rules'
+import { BUILDINGS, CHAPTERS, GOODS, rule, unitRule } from './game/rules'
 import type { GameBuilding } from './game/rules'
 import { Game } from './game/sim'
 import type { News, Refusal, State } from './game/sim'
+import { lessonOf } from './game/tutorial'
 import { mustered, order, spendSkill } from './game/war'
 import { PACKS } from './shop/packs'
 import type { PackId } from './shop/packs'
@@ -61,19 +65,25 @@ import {
 	TradePanel,
 } from './ui/Panels'
 import type { Tint } from './ui/Panels'
-import { PersonNotes } from './ui/PersonNotes'
+import { Profile } from './ui/PersonNotes'
 import {
 	amount,
 	besideText,
 	fill,
+	goalText,
 	kindName,
 	newsText,
 	signed,
 } from './ui/words'
 
 const SPEEDS = [1, 3, 8]
-const LEVELS = ['#d64533', '#e5a93a', '#4caf6a'] as const
+// Told apart by those who confuse red and green.
+const LEVELS = ['#d64533', '#e5a93a', '#3b82c4'] as const
 const TOAST_SECONDS = 7
+/** Julian day of the first day of 1325. */
+const FOUNDED = 2_205_047
+/** Width of the column of notes on the left. */
+const SIDE = 250
 
 const CITY_TABS = [
 	'city',
@@ -97,13 +107,15 @@ type Open =
 	| { type: 'sheet' }
 	| { type: 'panel'; panel: Panel }
 	| { type: 'building'; building: Building }
-	| { type: 'person'; person: Portrait }
+	/** `next` is the relative asked for, until the page tells of them. */
+	| { type: 'person'; person: Portrait; next?: string }
 	| { type: 'tool'; tool: Tool }
 
 /** Steps out from the point aimed at, nearest first. */
-const NUDGES = [-6, -4, -2, 0, 2, 4, 6]
-	.flatMap((dx) => [-6, -4, -2, 0, 2, 4, 6].map((dz) => [dx, dz] as const))
-	.toSorted((a, b) => Math.hypot(...a) - Math.hypot(...b))
+const STRIDES = [-12, -9, -6, -4, -2, 0, 2, 4, 6, 9, 12]
+const NUDGES = STRIDES.flatMap((dx) =>
+	STRIDES.map((dz) => [dx, dz] as const),
+).toSorted((a, b) => Math.hypot(...a) - Math.hypot(...b))
 
 /** The free site nearest to a point, or why there is none. */
 function siteAt(
@@ -124,31 +136,34 @@ function siteAt(
 	return { rect: at, refusal: game.check(kind, at) }
 }
 
-const count = (game: Game, ...kinds: GameBuilding[]) =>
-	game.state.buildings.filter((b) => kinds.includes(b.kind)).length
-const STEPS: [Step, Menu, (game: Game) => boolean][] = [
-	['homes', 'homes', (game) => count(game, 'hut', 'house') >= 5],
-	[
-		'food',
-		'food',
-		(game) => count(game, 'fishery') > 0 && count(game, 'farm') > 0,
-	],
-	[
-		'wood',
-		'crafts',
-		(game) => count(game, 'woodyard') > 0 && count(game, 'stoneyard') > 0,
-	],
-	['water', 'life', (game) => count(game, 'fountain') > 0],
-	['faith', 'life', (game) => count(game, 'temple') > 0],
-	['market', 'crafts', (game) => count(game, 'tianquiztli') > 0],
-	['land', 'land', ({ state }) => state.blocks.length > 2],
-	['temple', 'works', ({ state }) => Boolean(state.works['templo-mayor'])],
-]
-
-/** How far a building is felt. */
-function reachOf(kind: GameBuilding) {
-	const { serves, charm, near } = rule(kind)
-	return serves?.radius ?? charm?.radius ?? near?.radius
+/** The nearest site a building may take on the land held, searched coarsely. */
+function nearestSite(
+	game: Game,
+	kind: GameBuilding,
+	x: number,
+	z: number,
+	angle: number,
+): [x: number, z: number] | undefined {
+	const { w, d } = BUILDINGS[kind]
+	const far = (a: number, b: number) => Math.hypot(a - x, b - z)
+	const blocks = [...game.land.claimed.keys()]
+		.map((index) => game.plan.blocks[index]!)
+		.map((b) => ({ b, gap: far((b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2) }))
+		.toSorted((a, b) => a.gap - b.gap)
+	// ponytail: only the nearest blocks, or a full city would hold up the frame.
+	for (const { b } of blocks.slice(0, 30)) {
+		const spots: [x: number, z: number][] = []
+		for (let i = Math.ceil(b.x0) + 5; i < b.x1; i += 5)
+			for (let j = Math.ceil(b.z0) + 5; j < b.z1; j += 5) spots.push([i, j])
+		const found = spots
+			.toSorted((p, q) => far(...p) - far(...q))
+			.find(([i, j]) => {
+				const no = game.check(kind, { x: i, z: j, w, d, angle })
+				return !no || no === 'cost'
+			})
+		if (found) return found
+	}
+	return undefined
 }
 
 function tilesOf(
@@ -171,8 +186,17 @@ function tilesOf(
 				color: index === over ? '#fff0b8' : '#d99a1c',
 			}
 		})
-	const { serves, near } =
+	const { serves, near, makes } =
 		tool?.type === 'build' ? rule(tool.kind) : { serves: undefined }
+	if (makes?.site === 'fields')
+		return [...game.land.claimed].flatMap(([index, use]) => {
+			if (use !== 'fields') return []
+			const { x0, x1, z0, z1 } = game.plan.blocks[index]!
+			const x = (x0 + x1) / 2
+			const z = (z0 + z1) / 2
+			const ground = { x, z, w: FIELD_LOT, d: z1 - z0, angle: 0 }
+			return { ...ground, y: 1.8, color: '#d99a1c' }
+		})
 	if (near && !serves)
 		return game.state.buildings
 			.filter(({ kind, built }) => built === 1 && near.kinds.includes(kind))
@@ -238,6 +262,8 @@ export default function Play({
 		ranks: 0,
 		seen: state.news.at(-1),
 	})
+	/** A tool just opened, and its first site is still to be found. */
+	const seeking = useRef(false)
 	/** What the page draws now, so that only changes cross over. */
 	const drawn = useRef<Partial<Record<keyof Drawing, string>>>({})
 
@@ -245,7 +271,9 @@ export default function Play({
 	const waits =
 		paused ||
 		Boolean(letter) ||
-		(open?.type === 'panel' && ['shop', 'menu'].includes(open.panel))
+		(open?.type === 'panel' && ['shop', 'menu'].includes(open.panel)) ||
+		// A first reign leaves time to read.
+		(state.chapter === 0 && Boolean(open) && !tool)
 
 	const act: Desk['act'] = (deed) => {
 		const no = deed() ?? undefined
@@ -263,7 +291,9 @@ export default function Play({
 		setOpen(next)
 		setRefusal(undefined)
 		setDetails(false)
+		seeking.current = next?.type === 'tool'
 		if (next?.type === 'tool') setChosen([])
+		if (next?.type === 'person' && !state.tutor?.met) game?.teach('met')
 		send({
 			type: 'select',
 			id: next?.type === 'building' ? next.building.id : null,
@@ -320,6 +350,7 @@ export default function Play({
 
 	const confirm = () => {
 		if (!game || !tool) return
+		const taught = lessonOf(game)
 		act(() => {
 			const no =
 				tool.type === 'claim'
@@ -331,6 +362,10 @@ export default function Play({
 			}
 			return no
 		})
+		const next = lessonOf(game)
+		if (next?.aim === taught?.aim) return
+		if (next?.menu) showMenu(next.menu)
+		else show(undefined)
 	}
 
 	const drawPlan = () => {
@@ -339,7 +374,7 @@ export default function Play({
 			open?.type === 'building' ? game.byWorld(open.building.id) : undefined
 		const kind = tool?.type === 'build' ? tool.kind : placed?.kind
 		const spot = site?.rect ?? placed
-		const radius = kind && reachOf(kind)
+		const radius = kind && game.reach(kind)
 		draw({
 			tiles: tilesOf(game, tool, tint, block),
 			ghost:
@@ -360,6 +395,21 @@ export default function Play({
 	useEffect(() => {
 		if (status === 'shown') send({ type: 'pace', pace: waits ? 0 : 1 })
 	}, [status, waits])
+	const year = game?.year
+	useEffect(() => {
+		if (status === 'shown' && year) send({ type: 'year', year })
+	}, [status, year])
+	/** Ten days pass as one, so that the page is not told of every day. */
+	const tenth = game && Math.floor(state.day / 10)
+	useEffect(() => {
+		if (status !== 'shown' || !game || tenth === undefined) return
+		const spell = omenAt(game.year, game.dayOfYear)
+		send({
+			type: 'date',
+			date: FOUNDED + Math.floor((state.day * 365.25) / 365),
+			...(spell && { spell }),
+		})
+	}, [status, tenth])
 	// The plan follows every redraw, which comes four times a second at least.
 	useEffect(drawPlan)
 
@@ -371,7 +421,15 @@ export default function Play({
 				break
 			}
 			case 'aim': {
-				setAim({ x: report.x, z: report.z })
+				const { x, z } = report
+				setAim({ x, z })
+				if (!seeking.current || !game || !tool) return
+				seeking.current = false
+				if (tool.type !== 'build') return
+				const no = siteAt(game, tool.kind, x, z, angle).refusal
+				if (!no || no === 'cost' || no === 'chapter') return
+				const found = nearestSite(game, tool.kind, x, z, angle)
+				if (found) flyTo(found, 120)
 				break
 			}
 			case 'rank': {
@@ -408,7 +466,10 @@ export default function Play({
 				break
 			}
 			case 'person': {
-				if (open?.type === 'person' && open.person.id === report.person.id)
+				if (
+					open?.type === 'person' &&
+					(open.next ?? open.person.id) === report.person.id
+				)
 					setOpen({ type: 'person', person: report.person })
 			}
 		}
@@ -444,6 +505,7 @@ export default function Play({
 		}
 		if (now.seconds < now.ui) return
 		now.ui = now.seconds + 0.25
+		if (!state.tutor?.off && !lessonOf(game)) game.teach('off')
 		const { news } = state
 		const fresh = news.slice(now.seen ? news.lastIndexOf(now.seen) + 1 : 0)
 		now.seen = news.at(-1)
@@ -472,6 +534,19 @@ export default function Play({
 		redraw()
 	})
 
+	// Android's own way back: out of what is open, then out of the game.
+	const onBack = useEffectEvent(() => {
+		if (open) show(undefined)
+		else onLeave()
+		return true
+	})
+	useEffect(() => {
+		const back = BackHandler.addEventListener('hardwareBackPress', onBack)
+		return () => {
+			back.remove()
+		}
+	}, [])
+
 	useEffect(() => {
 		listen.current = (report) => {
 			onReport(report)
@@ -482,7 +557,14 @@ export default function Play({
 		const start = setTimeout(() => {
 			// Before the rules touch it, so that the page raises the same city.
 			const snapshot = JSON.parse(JSON.stringify(state)) as State
-			const made = new Game(buildCity(), state)
+			let made: Game
+			try {
+				made = new Game(buildCity(), state)
+			} catch (error) {
+				console.error('Tenochtitlan save failed', error)
+				setStatus('failed')
+				return
+			}
 			send({ type: 'show', locale, state: snapshot })
 			made.world.onChange((change) => {
 				send({ type: 'world', change })
@@ -523,8 +605,11 @@ export default function Play({
 		bottom: Math.max(insets.bottom, 10),
 	}
 	const desk: Desk = { game, locale, act, flyTo }
-	const step =
-		state.chapter === 0 ? STEPS.find(([, , done]) => !done(game)) : undefined
+	const lesson = lessonOf(game)
+	const goal = CHAPTERS[state.chapter]!.goals.map((item) => ({
+		name: goalText(item, locale),
+		...game.progress(item),
+	})).find(({ now, of }) => now < of)
 	const calls: { icon: IconId; text: string; onPress: () => void }[] = []
 	const verdict = state.verdicts?.[0]
 	if (verdict)
@@ -538,7 +623,7 @@ export default function Play({
 	if (state.petition)
 		calls.push({
 			icon: 'letter',
-			text: `${copy.petitions[state.petition.id].title} · ${Math.max(1, Math.ceil(state.petition.until - state.day))}`,
+			text: `${copy.petitions[state.petition.id].title} · ${fill(copy.ui.days, { n: Math.max(1, Math.ceil(state.petition.until - state.day)) })}`,
 			onPress() {
 				setLetter('petition')
 			},
@@ -551,14 +636,6 @@ export default function Play({
 				show({ type: 'panel', panel: 'gods' })
 			},
 		})
-	if (step)
-		calls.push({
-			icon: 'goals',
-			text: copy.steps[step[0]],
-			onPress() {
-				showMenu(step[1])
-			},
-		})
 	for (const { id, at, count: n = 0 } of game.alerts())
 		calls.push({
 			icon: id === 'enemy' ? 'war' : 'unrest',
@@ -567,6 +644,8 @@ export default function Play({
 				if (at) flyTo(at)
 				if (id in copy.needs) setTint(id as Tint)
 				if (id === 'favour') show({ type: 'panel', panel: 'gods' })
+				if (id === 'cacao') show({ type: 'panel', panel: 'goods' })
+				if (id === 'timber') show({ type: 'panel', panel: 'trade' })
 			},
 		})
 	const panel = open?.type === 'panel' ? open.panel : undefined
@@ -574,6 +653,39 @@ export default function Play({
 	const company =
 		site && tool?.type === 'build' && game.hasCompany(tool.kind, site.rect)
 	const reignOver = game.ready
+	const panelWidth =
+		panel || open?.type === 'building' || open?.type === 'person'
+			? Math.min(
+					(panel === 'empire' ? 460 : 390) + insets.right,
+					screen.width * 0.75,
+				)
+			: 0
+	const armed =
+		state.squads.length > 0 || state.chapter > 0 || game.armySlots > 0
+	const notes = (
+		<>
+			{toasts.slice(panelWidth ? -1 : 0).map(({ item, until }) => (
+				<Pressable
+					key={`${item.id}-${item.about}-${until}`}
+					accessibilityLiveRegion="polite"
+					disabled={!item.at}
+					onPress={() => {
+						flyTo(item.at!)
+					}}
+					style={s.toast}
+				>
+					<Say as="strong">{newsText(item, locale)}</Say>
+				</Pressable>
+			))}
+			{refusal && !tool ? (
+				<View style={s.toast}>
+					<Say as="strong" color={COLOR.red}>
+						{copy.refusals[refusal]}
+					</Say>
+				</View>
+			) : null}
+		</>
+	)
 
 	return (
 		<View style={StyleSheet.absoluteFill} pointerEvents="box-none">
@@ -587,7 +699,15 @@ export default function Play({
 						showsHorizontalScrollIndicator={false}
 						contentContainerStyle={s.stockRow}
 					>
-						{(['cacao', ...GOODS] as const).map((id) => {
+						{(
+							[
+								'cacao',
+								...GOODS.filter(
+									(id) =>
+										state.stocks[id] >= 0.5 || Math.abs(game.rates[id]) >= 0.05,
+								),
+							] as const
+						).map((id) => {
 							const low = game.rates[id] < -0.5 && state.stocks[id] < 40
 							return (
 								<Pressable
@@ -611,6 +731,7 @@ export default function Play({
 											style={s.stockCount}
 										>
 											{amount(state.stocks[id])}
+											{low ? ' !' : ''}
 										</Say>
 										<Say as="small" color={COLOR.faint} style={s.stockRate}>
 											{signed(game.rates[id])}
@@ -623,7 +744,7 @@ export default function Play({
 				</View>
 				<Pressable
 					accessibilityRole="button"
-					accessibilityLabel={`${copy.ui.people} ${amount(game.people)}/${amount(game.room)}, ${copy.ui.mood} ${amount(game.mood)}`}
+					accessibilityLabel={`${copy.ui.people} ${amount(game.people)}/${amount(game.room)}, ${copy.ui.mood} ${game.people ? amount(game.mood) : '–'}`}
 					onPress={() => {
 						show({ type: 'panel', panel: 'city' })
 					}}
@@ -639,7 +760,7 @@ export default function Play({
 						color={game.mood < 34 ? COLOR.red : COLOR.gold}
 					/>
 					<Say as="small" style={s.stockCount}>
-						{amount(game.mood)}
+						{game.people ? amount(game.mood) : '–'}
 					</Say>
 				</Pressable>
 				<Round
@@ -668,8 +789,8 @@ export default function Play({
 				/>
 			</View>
 
-			{open?.type === 'tool' ? null : (
-				<View style={[s.side, { left: edge.left }]} pointerEvents="box-none">
+			<View style={[s.side, { left: edge.left }]} pointerEvents="box-none">
+				{tool ? null : (
 					<Pressable
 						accessibilityRole="button"
 						accessibilityLabel={`${copy.ui.goals}: ${copy.chapters[state.chapter]!.title}`}
@@ -683,20 +804,75 @@ export default function Play({
 							size={17}
 							color={reignOver ? COLOR.ink : COLOR.gold}
 						/>
-						<Say
-							as="strong"
-							lines={1}
-							color={reignOver ? COLOR.ink : COLOR.paper}
-							style={s.chipText}
-						>
-							{reignOver
-								? copy.ui.nextReign
-								: `${game.year} · ${copy.chapters[state.chapter]!.title}`}
-						</Say>
+						<View style={s.chipText}>
+							<Say
+								as="strong"
+								lines={1}
+								color={reignOver ? COLOR.ink : COLOR.paper}
+							>
+								{reignOver
+									? copy.ui[
+											CHAPTERS[state.chapter + 1] ? 'nextReign' : 'finish'
+										]
+									: `${game.year} · ${copy.chapters[state.chapter]!.title}`}
+							</Say>
+							{goal && !lesson ? (
+								<Say as="small" color={COLOR.faint} lines={1}>
+									{goal.name} {amount(goal.now)}/{amount(goal.of)}
+								</Say>
+							) : null}
+						</View>
 					</Pressable>
-					{open?.type === 'sheet'
-						? null
-						: calls.slice(0, 4).map(({ icon, text, onPress }) => (
+				)}
+				{lesson ? (
+					<View style={[s.chip, s.lesson]}>
+						<Pressable
+							accessibilityRole="button"
+							disabled={Boolean(tool)}
+							onPress={() => {
+								if (lesson.menu) showMenu(lesson.menu)
+								else show(undefined)
+							}}
+							style={s.lessonText}
+						>
+							<Say as="small">{copy.steps[lesson.id]}</Say>
+						</Pressable>
+						<Pressable
+							accessibilityRole="button"
+							accessibilityLabel={`${app.skip}: ${app.tutorial}`}
+							hitSlop={{ top: 14, bottom: 14, right: 12 }}
+							onPress={() => {
+								act(() => {
+									game.teach('off')
+								})
+							}}
+						>
+							<Say as="small" color={COLOR.gold}>
+								{app.skip}
+							</Say>
+						</Pressable>
+					</View>
+				) : null}
+				{tint && !tool ? (
+					<Pressable
+						accessibilityRole="button"
+						accessibilityLabel={`${copy.ui.close}: ${tint === 'staff' ? copy.ui.viewStaff : copy.needs[tint]}`}
+						onPress={() => {
+							setTint('')
+						}}
+						style={s.chip}
+					>
+						<Say as="small" style={s.chipText}>
+							{tint === 'staff' ? copy.ui.viewStaff : copy.needs[tint]}
+						</Say>
+						<Icon id="close" size={16} color={COLOR.gold} />
+					</Pressable>
+				) : null}
+				{tool || open?.type === 'sheet'
+					? null
+					: calls
+							.slice(0, 4 - (lesson ? 1 : 0) - (tint ? 1 : 0))
+							.map(({ icon, text, onPress }) => (
 								<Pressable
 									key={text}
 									accessibilityRole="button"
@@ -709,50 +885,33 @@ export default function Play({
 									</Say>
 								</Pressable>
 							))}
+				{panelWidth ? notes : null}
+			</View>
+
+			{panelWidth ? null : (
+				<View
+					style={[
+						s.toasts,
+						{ top: 60, left: edge.left + SIDE + 12, right: edge.right },
+					]}
+					pointerEvents="box-none"
+				>
+					{notes}
 				</View>
 			)}
 
-			<View style={s.toasts} pointerEvents="box-none">
-				{toasts.map(({ item, until }) => (
-					<Pressable
-						key={`${item.id}-${item.about}-${until}`}
-						accessibilityLiveRegion="polite"
-						disabled={!item.at}
-						onPress={() => {
-							flyTo(item.at!)
-						}}
-						style={s.toast}
-					>
-						<Say as="strong">{newsText(item, locale)}</Say>
-					</Pressable>
-				))}
-				{refusal && !tool ? (
-					<View style={s.toast}>
-						<Say as="strong" color={COLOR.red}>
-							{copy.refusals[refusal]}
-						</Say>
-					</View>
-				) : null}
-			</View>
-
 			{open || chosen.length ? null : (
 				<View style={[s.dock, { right: edge.right, bottom: edge.bottom }]}>
-					<Round
-						icon="shop"
-						label={app.shop}
-						size={48}
-						onPress={() => {
-							show({ type: 'panel', panel: 'shop' })
-						}}
-					/>
-					<Round
-						icon="war"
-						label={copy.menus.army}
-						size={52}
-						onPress={() => {
-							show({ type: 'panel', panel: 'army' })
-						}}
-					/>
+					{armed ? (
+						<Round
+							icon="war"
+							label={copy.menus.army}
+							size={52}
+							onPress={() => {
+								show({ type: 'panel', panel: 'army' })
+							}}
+						/>
+					) : null}
 					<Round
 						icon="city"
 						label={copy.menus.city}
@@ -770,6 +929,7 @@ export default function Play({
 						icon="build"
 						label={copy.ui.build}
 						size={64}
+						hint={Boolean(lesson?.menu)}
 						onPress={() => {
 							show({ type: 'sheet' })
 						}}
@@ -790,6 +950,7 @@ export default function Play({
 				>
 					<BuildSheet
 						{...desk}
+						lesson={lesson}
 						tab={tab}
 						onTab={setTab}
 						onClose={() => {
@@ -820,7 +981,7 @@ export default function Play({
 					<View style={s.plan}>
 						{details && tool.type === 'build' ? (
 							<ScrollView style={s.details}>
-								<Facts kind={tool.kind} locale={locale} />
+								<Facts game={game} kind={tool.kind} locale={locale} />
 							</ScrollView>
 						) : null}
 						<Row style={s.planRow}>
@@ -857,17 +1018,29 @@ export default function Play({
 									? copy.ui.claimHint
 									: copy.refusals[blocked]}
 							</Say>
-						) : near ? (
-							<Say as="small" color={company ? COLOR.jade : COLOR.faint}>
-								{company ? '✓ ' : ''}
-								{besideText((tool as { kind: GameBuilding }).kind, locale)} +
-								{near.gain}
-								{rule((tool as { kind: GameBuilding }).kind).home ? '' : '%'}
-							</Say>
 						) : (
-							<Say as="small" color={COLOR.faint}>
-								{tool.type === 'build' ? copy.ui.placeTouch : copy.ui.claimHint}
-							</Say>
+							<>
+								{near && state.buildings.length ? null : (
+									<Say as="small" color={COLOR.faint}>
+										{tool.type === 'build'
+											? copy.ui.placeTouch
+											: copy.ui.claimHint}
+									</Say>
+								)}
+								{near ? (
+									<Say as="small" color={company ? COLOR.jade : COLOR.faint}>
+										{company ? '✓ ' : ''}
+										{besideText(
+											(tool as { kind: GameBuilding }).kind,
+											locale,
+										)}{' '}
+										+{near.gain}
+										{rule((tool as { kind: GameBuilding }).kind).home
+											? ''
+											: '%'}
+									</Say>
+								) : null}
+							</>
 						)}
 					</View>
 					{tool.type === 'build' ? (
@@ -885,6 +1058,9 @@ export default function Play({
 						icon="check"
 						label={tool.type === 'build' ? copy.ui.build : copy.ui.claim}
 						size={64}
+						hint={
+							lesson?.aim === (tool.type === 'build' ? tool.kind : tool.use)
+						}
 						disabled={Boolean(blocked) || !aim}
 						onPress={confirm}
 					/>
@@ -949,17 +1125,18 @@ export default function Play({
 				</View>
 			) : null}
 
-			{panel || open?.type === 'building' || open?.type === 'person' ? (
+			{panelWidth ? (
 				<View
 					style={[
 						s.panel,
 						{
-							width: (panel === 'empire' ? 460 : 390) + insets.right,
+							width: panelWidth,
 							paddingRight: edge.right,
 						},
 					]}
 				>
 					<Tabs
+						compact
 						tabs={(CITY_TABS.some((id) => id === panel)
 							? CITY_TABS
 							: WAR_TABS.some((id) => id === panel)
@@ -991,7 +1168,9 @@ export default function Play({
 						/>
 					</Tabs>
 					<ScrollView
-						key={panel ?? 'building'}
+						key={
+							open?.type === 'person' ? open.person.id : (panel ?? 'building')
+						}
 						contentContainerStyle={[s.body, { paddingBottom: edge.bottom + 8 }]}
 					>
 						{open?.type === 'building' ? (
@@ -1005,10 +1184,15 @@ export default function Play({
 							/>
 						) : null}
 						{open?.type === 'person' ? (
-							<>
-								<Say as="title">{open.person.name}</Say>
-								<PersonNotes person={open.person} locale={locale} wants />
-							</>
+							<Profile
+								key={open.person.id}
+								{...desk}
+								person={open.person}
+								onFollow={(id) => {
+									setOpen({ ...open, next: id })
+									send({ type: 'follow', id })
+								}}
+							/>
 						) : null}
 						{panel === 'goals' ? (
 							<GoalsPanel
@@ -1022,14 +1206,7 @@ export default function Play({
 									play('reign')
 								}}
 							>
-								{step ? (
-									<Button
-										label={copy.menus[step[1]]}
-										onPress={() => {
-											showMenu(step[1])
-										}}
-									/>
-								) : null}
+								{lesson ? <Say>{copy.steps[lesson.id]}</Say> : null}
 							</GoalsPanel>
 						) : null}
 						{panel === 'city' ? (
@@ -1074,6 +1251,13 @@ export default function Play({
 									label={app.shop}
 									onPress={() => {
 										show({ type: 'panel', panel: 'shop' })
+									}}
+								/>
+								<Button
+									label={app.tutorial}
+									onPress={() => {
+										game.teach('again')
+										show(undefined)
 									}}
 								/>
 								<Button main label={copy.leave} onPress={onLeave} />
@@ -1166,13 +1350,13 @@ const s = StyleSheet.create({
 	side: {
 		position: 'absolute',
 		top: 60,
-		width: 250,
+		width: SIDE,
 		gap: 6,
 		alignItems: 'flex-start',
 	},
 	chip: {
 		minHeight: 44,
-		maxWidth: 250,
+		maxWidth: SIDE,
 		paddingHorizontal: 12,
 		paddingVertical: 6,
 		borderRadius: 22,
@@ -1184,11 +1368,10 @@ const s = StyleSheet.create({
 	},
 	chipMain: { backgroundColor: COLOR.gold },
 	chipText: { flexShrink: 1 },
+	lesson: { borderWidth: 1.5, borderColor: COLOR.gold },
+	lessonText: { flexShrink: 1, minHeight: 32, justifyContent: 'center' },
 	toasts: {
 		position: 'absolute',
-		top: 60,
-		alignSelf: 'center',
-		width: 300,
 		gap: 6,
 		alignItems: 'center',
 	},
@@ -1242,7 +1425,6 @@ const s = StyleSheet.create({
 		top: 0,
 		right: 0,
 		bottom: 0,
-		maxWidth: '75%',
 		paddingLeft: 16,
 		paddingTop: 8,
 		backgroundColor: COLOR.ink,

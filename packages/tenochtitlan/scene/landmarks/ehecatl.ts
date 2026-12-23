@@ -1,14 +1,9 @@
-import {
-	ConeGeometry,
-	LatheGeometry,
-	SphereGeometry,
-	TorusGeometry,
-	Vector2,
-} from 'three'
+import { ConeGeometry, SphereGeometry, TorusGeometry } from 'three'
 
 import { random } from '../../city'
 import type { LandmarkModel } from '../kit'
 import type { Mesher } from '../mesher'
+import { brazier } from '../pottery'
 
 const C = {
 	stucco: '#e9e1d0',
@@ -25,7 +20,6 @@ const C = {
 	wood: '#6b4a2f',
 	thatch: '#a3854e',
 	thatchDark: '#977a46',
-	ember: '#e0762a',
 }
 
 type P = [number, number, number]
@@ -336,42 +330,6 @@ function stair(m: Mesher) {
 		alfarda(m, side * (STAIR / 2 + 0.55), 0.55, BASE, DECK, FOOT, HEAD)
 }
 
-/** Flared clay or stone brazier with its fire. */
-function brazier(m: Mesher, x: number, y: number, z: number, s = 1) {
-	const profile = [
-		[0.42, 0],
-		[0.26, 0.45],
-		[0.24, 0.6],
-		[0.52, 1.05],
-		[0.45, 1.05],
-		[0.05, 0.85],
-	].map(([r, h]) => new Vector2(r! * s, h! * s))
-	m.made('earth', () =>
-		m.add(new LatheGeometry(profile, 10), [x, y, z], '#9a5f42'),
-	)
-	m.add(
-		new TorusGeometry(0.29 * s, 0.07 * s, 4, 10),
-		[x, y + 0.55 * s, z],
-		C.blue,
-		{ turn: [Math.PI / 2, 0, 0] },
-	)
-	m.detail(() => {
-		m.round([x, y + 0.86 * s, z], 0.42 * s, 0.36 * s, 0.1, C.black, {
-			sides: 10,
-		})
-		for (let i = 0; i < 5; i++)
-			m.add(
-				new ConeGeometry(0.09 * s, (0.3 + (i % 3) * 0.12) * s, 5),
-				[
-					x + Math.cos(i * 1.26) * 0.18 * s,
-					y + 1.08 * s,
-					z + Math.sin(i * 1.26) * 0.18 * s,
-				],
-				C.ember,
-			)
-	})
-}
-
 /** Pole with a paper banner spattered with rubber. */
 function standard(m: Mesher, x: number, y: number, z: number) {
 	m.made('stone', () => m.box([x, y, z], [0.5, 0.45, 0.5], C.basalt))
@@ -633,10 +591,16 @@ function roof(m: Mesher) {
 }
 
 function furnishings(m: Mesher) {
+	const blue = { band: C.blue, angle: Math.PI, sides: 10 }
 	for (const side of [-1, 1]) {
-		brazier(m, 3.6, DECK, side * 7.7, 1.25)
-		brazier(m, HEAD + 0.55, DECK + 0.65, side * (STAIR / 2 + 0.55), 0.8)
-		brazier(m, 16.9, BASE, side * 8.3, 1.2)
+		brazier(m, [3.6, DECK, side * 7.7], 1.3, blue)
+		brazier(
+			m,
+			[HEAD + 0.55, DECK + 0.65, side * (STAIR / 2 + 0.55)],
+			0.84,
+			blue,
+		)
+		brazier(m, [16.9, BASE, side * 8.3], 1.26, blue)
 		standard(m, 1.4, DECK, side * 7.9)
 		standard(m, 17, BASE, side * 15.8)
 		// Serpent heads at the foot of the stair.

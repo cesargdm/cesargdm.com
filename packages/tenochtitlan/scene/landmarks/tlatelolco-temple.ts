@@ -3,6 +3,7 @@ import { CylinderGeometry, LatheGeometry, SphereGeometry, Vector2 } from 'three'
 import { random } from '../../city'
 import type { LandmarkModel } from '../kit'
 import type { Mesher } from '../mesher'
+import { brazier } from '../pottery'
 
 const C = {
 	stucco: '#e9e1d0',
@@ -19,12 +20,10 @@ const C = {
 	gore: '#4a211a',
 	white: '#efe9da',
 	stone: '#9d9282',
-	clay: '#9a5f42',
 	timber: '#6b4a2f',
 	green: '#4f7a54',
 	gold: '#c9a23f',
 	hide: '#a8905c',
-	fire: '#f08a2e',
 }
 
 /** Díaz counted 114 steps at Tlatelolco; 0.28 m each puts the platform at 31.9 m. */
@@ -249,46 +248,14 @@ function stairs(m: Mesher) {
 				TOP + 1.45,
 				C.stucco,
 			)
-			serpent(m, FOOT - 0.9, (r0 + r1) / 2, s < 0 ? C.blue : C.ochre)
+			m.piece(
+				s < 0 ? 'serpent-blue-tongue' : 'serpent-ochre-tongue',
+				[FOOT - 1.2, BASE, (r0 + r1) / 2],
+				0,
+				1.5,
+			)
 		}
 	}
-}
-
-/** A tenoned serpent head at the foot of a balustrade, mouth to the west. */
-function serpent(m: Mesher, x: number, z: number, color: string) {
-	m.made('stone', () => {
-		m.at(x, BASE, z, 0, () => {
-			slab(m, [-1.55, 0.6, -0.7, 0.7], 0, 0.28, color)
-			slab(m, [-1.3, 0.6, -0.5, 0.5], 0.28, 0.62, C.red)
-			block(
-				m,
-				[-1.75, 0.6, -0.72, 0.72],
-				[-1.45, 0.6, -0.55, 0.55],
-				0.62,
-				1.25,
-				color,
-			)
-			slab(m, [-2.3, -1.3, -0.12, 0.12], 0.3, 0.36, C.red)
-			for (const s of [-1, 1]) {
-				slab(
-					m,
-					[-1.65, -1.5, s * 0.4 - 0.08, s * 0.4 + 0.08],
-					0.28,
-					0.66,
-					C.white,
-				)
-				m.add(new SphereGeometry(0.17, 6, 4), [-1.2, 1.15, s * 0.58], C.white)
-				m.add(new SphereGeometry(0.08, 5, 3), [-1.33, 1.16, s * 0.68], C.black)
-				slab(
-					m,
-					[-1.4, -0.8, s * 0.45 - 0.2, s * 0.45 + 0.2],
-					1.25,
-					1.45,
-					C.green,
-				)
-			}
-		})
-	})
 }
 
 function lathe(
@@ -306,53 +273,6 @@ function lathe(
 		at,
 		color,
 	)
-}
-
-/** Hourglass copal brazier. */
-function brazier(m: Mesher, x: number, y: number, z: number, size = 1) {
-	m.made('earth', () => {
-		lathe(
-			m,
-			[x, y, z],
-			(
-				[
-					[0.55, 0],
-					[0.3, 0.55],
-					[0.34, 0.75],
-					[0.66, 1.25],
-					[0.54, 1.25],
-					[0.3, 1.1],
-					[0, 1.1],
-				] as const
-			).map(([r, h]) => [r * size, h * size]),
-			C.clay,
-		)
-	})
-	m.round(
-		[x, y + 1.11 * size, z],
-		0.44 * size,
-		0.4 * size,
-		0.08 * size,
-		C.black,
-		{
-			sides: 8,
-		},
-	)
-	m.detail(() => {
-		for (const [dx, dz, h] of [
-			[0, 0, 0.5],
-			[0.18, 0.1, 0.32],
-			[-0.15, -0.12, 0.36],
-		] as const)
-			m.round(
-				[x + dx * size, y + 1.18 * size, z + dz * size],
-				0.13 * size,
-				0,
-				h * size,
-				C.fire,
-				{ sides: 5 },
-			)
-	})
 }
 
 /** The great upright drum, headed with serpent skin. */
@@ -536,8 +456,8 @@ function sanctuary(m: Mesher, z: number, south: boolean) {
 			)
 		})
 		idol(m, x1 - 2.4, SILL, south ? 0.2 : -0.2, south ? C.ochre : C.blue)
-		brazier(m, x0 + 3.4, SILL, -1.4, 0.8)
-		brazier(m, x0 + 3.4, SILL, 1.4, 0.8)
+		for (const z of [-1.4, 1.4])
+			brazier(m, [x0 + 3.4, SILL, z], 1, { sides: 10 })
 		m.detail(() => {
 			for (let i = 0; i < 12; i++) {
 				const a = -door - 0.8 + i * 0.52
@@ -713,8 +633,8 @@ function summit(m: Mesher) {
 			TOP + 0.03,
 			'#7a5545',
 		)
-		brazier(m, 3.6, TOP, s * 3.4, 1.3)
-		brazier(m, -3.6, TOP, s * 19.6, 1.1)
+		brazier(m, [3.6, TOP, s * 3.4], 1.6, { sides: 10 })
+		brazier(m, [-3.6, TOP, s * 19.6], 1.4, { sides: 10 })
 		standard(m, 4.6, TOP, s * 19.6, s > 0 ? C.red : C.blue)
 		standard(m, 21, TOP, s * 19.6, C.ochre)
 	}
@@ -774,7 +694,7 @@ export const tlatelolcoTemple: LandmarkModel = {
 		drains(m)
 		summit(m)
 		for (const s of [-1, 1]) {
-			brazier(m, -34.4, BASE, s * 23.5, 1.4)
+			brazier(m, [-34.4, BASE, s * 23.5], 1.75, { sides: 10 })
 			standard(m, -34.4, BASE, s * 27, s > 0 ? C.red : C.blue)
 		}
 		m.detail(() => {

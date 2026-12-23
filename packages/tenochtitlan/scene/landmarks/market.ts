@@ -1,8 +1,11 @@
+import { IcosahedronGeometry } from 'three'
+
 import { random } from '../../city'
 import type { Mix, Zone } from '../../crowd'
-import { PAINT, pyramid } from '../kit'
+import { heap as mound, PAINT, pyramid } from '../kit'
 import type { LandmarkModel } from '../kit'
 import type { Mesher } from '../mesher'
+import { pot } from '../pottery'
 
 type Rand = () => number
 type Goods = {
@@ -18,6 +21,7 @@ type Goods = {
 	wares: (m: Mesher, r: Rand) => void
 }
 
+const lump = new IcosahedronGeometry(1, 1)
 const C = {
 	reed: '#b59a62',
 	reedDark: '#94794a',
@@ -50,6 +54,19 @@ const C = {
 const pick = <T>(r: Rand, list: readonly T[]) =>
 	list[Math.floor(r() * list.length)]!
 
+/** Everything not sold by the piece. */
+const PLAIN = new Set<string>([
+	C.lime,
+	C.white,
+	C.dark,
+	C.cotton,
+	'#d8cfbb',
+	C.copper,
+	C.clayDark,
+	'#3d8a70',
+	PAINT.timber,
+])
+
 /** A heap: a low cone with no floor. */
 function heap(
 	m: Mesher,
@@ -58,15 +75,18 @@ function heap(
 	radius: number,
 	h: number,
 	color: string,
-	sides = 5,
+	sides = 6,
 	y = 0.05,
 ) {
-	const at = (i: number): [number, number, number] => {
-		const a = (i / sides) * Math.PI * 2
-		return [x + Math.cos(a) * radius, y, z + Math.sin(a) * radius]
-	}
-	for (let i = 0; i < sides; i++)
-		m.face([at(i + 1), at(i), [x, y + h, z]], color)
+	mound(
+		m,
+		[x, y, z],
+		radius,
+		h,
+		color,
+		sides,
+		PLAIN.has(color) ? 'earth' : 'goods',
+	)
 }
 
 function mat(
@@ -89,44 +109,45 @@ function mat(
 	)
 }
 
-/** A round vessel: belly, shoulder and open mouth. */
-function pot(
-	m: Mesher,
-	x: number,
-	z: number,
-	s: number,
-	color: string,
-	sides = 5,
-) {
-	m.round([x, 0.05, z], s * 0.55, s, s * 0.8, color, { sides })
-	m.round([x, 0.05 + s * 0.8, z], s, s * 0.45, s * 0.7, color, {
-		sides,
-		top: C.dark,
-	})
-}
-
-/** A turkey or duck: a pointed body, a red head and a fan of tail. */
+/** A turkey: a round body, a bare red head and a fan of tail. */
 function bird(m: Mesher, x: number, z: number, color: string) {
-	heap(m, x, z, 0.24, 0.42, color, 4, 0.15)
-	heap(m, x + 0.2, z, 0.07, 0.28, C.red, 3, 0.43)
-	m.face(
-		[
-			[x - 0.15, 0.25, z],
-			[x - 0.42, 0.6, z - 0.22],
-			[x - 0.42, 0.6, z + 0.22],
-		],
-		C.dark,
-	)
+	m.at(x, 0, z, x * 7 + z * 3, () => {
+		m.add(lump, [0, 0.36, 0], color, { scale: [0.24, 0.17, 0.16] })
+		m.add(lump, [0.2, 0.52, 0], color, {
+			turn: [0, 0, -0.5],
+			scale: [0.06, 0.17, 0.06],
+		})
+		m.add(lump, [0.29, 0.68, 0], C.red, { scale: [0.07, 0.05, 0.045] })
+		m.face(
+			[
+				[-0.16, 0.36, 0],
+				[-0.3, 0.52, -0.2],
+				[-0.36, 0.68, 0],
+				[-0.3, 0.52, 0.2],
+			],
+			C.dark,
+		)
+		m.detail(() => {
+			for (const side of [-0.07, 0.07])
+				m.box([0, 0, side], [0.03, 0.24, 0.03], C.red)
+		})
+	})
 }
 
 /** A small hairless dog. */
 function dog(m: Mesher, x: number, z: number, color: string) {
-	m.box([x, 0.2, z], [0.5, 0.22, 0.2], color)
-	m.box([x + 0.3, 0.34, z], [0.2, 0.2, 0.16], color)
-	m.detail(() => {
-		for (const dx of [-0.18, 0.18])
-			for (const dz of [-0.07, 0.07])
-				m.box([x + dx, 0, z + dz], [0.06, 0.2, 0.06], color)
+	m.at(x, 0, z, x * 7 + z * 3, () => {
+		m.add(lump, [0, 0.32, 0], color, { scale: [0.29, 0.12, 0.11] })
+		m.add(lump, [0.3, 0.47, 0], color, { scale: [0.11, 0.09, 0.08] })
+		m.add(lump, [0.42, 0.44, 0], color, { scale: [0.08, 0.045, 0.045] })
+		m.detail(() => {
+			for (const side of [-0.06, 0.06]) {
+				m.add(lump, [0.26, 0.58, side], color, { scale: [0.03, 0.08, 0.03] })
+				for (const end of [-0.18, 0.2])
+					m.box([end, 0, side], [0.05, 0.28, 0.05], color)
+			}
+			m.box([-0.34, 0.36, 0], [0.2, 0.03, 0.03], color, { angle: 0.3 })
+		})
 	})
 }
 
@@ -189,6 +210,45 @@ function cloth(
 			}
 		},
 	}
+}
+
+/** What stands in front of a potter, and what is piled behind it. */
+const POTTERS = [
+	[['olla', 'olla', 'saltpot'], ['comal']],
+	[
+		['goblet', 'bowl', 'goblet'],
+		['plate', 'bowl'],
+	],
+	[
+		['cantaro', 'olla', 'tlaloc'],
+		['bowl', 'comal'],
+	],
+	[
+		['molcajete', 'basin', 'olla'],
+		['plate', 'bowl'],
+	],
+] as const
+
+/** Dishes nested for sale: only the top one needs its inside drawn. */
+function pile(
+	m: Mesher,
+	r: () => number,
+	kind: 'comal' | 'bowl' | 'plate',
+	x: number,
+	z: number,
+) {
+	const wide = { comal: 0.23, bowl: 0.13, plate: 0.125 }[kind]
+	const under = 2 + Math.floor(r() * 3)
+	for (let i = 0; i < under; i++)
+		m.round(
+			[x, 0.07 + i * 0.05, z],
+			wide * 0.75,
+			wide,
+			0.04,
+			pick(r, [C.clay, C.clayDark, C.clayPale]),
+			{ sides: 6 },
+		)
+	pot(m, kind, [x, 0.07 + under * 0.05, z], { sides: 6 })
 }
 
 /** `[z block][x block]`, north to south and west to east. */
@@ -338,25 +398,30 @@ const QUARTERS: Goods[][] = [
 			sellers: 2,
 			shade: 0.2,
 			stock: (m, r) => {
-				for (let i = 0; i < 2; i++)
-					pot(
-						m,
-						0.9 + r() * 0.6,
-						(i - 0.5) * 2.4 + r() * 0.6,
-						0.35 + r() * 0.2,
-						pick(r, [C.clay, C.clayDark, C.clayPale]),
-						4,
-					)
+				for (const z of [-1.5, 0.9])
+					pot(m, 'tinaja', [0.6 + r() * 0.3, 0.05, z + r() * 0.6], {
+						h: 0.6 + r() * 0.3,
+						sides: 8,
+					})
 			},
 			wares: (m, r) => {
-				for (let i = 0; i < 4; i++)
+				// Each potter laid out a specialty: cooking, serving, carrying or grinding.
+				mat(m, 1.75, 0, 0.9, 4.6, C.reed)
+				const [front, piled] = pick(r, POTTERS)
+				for (const z of [-0.6, 2])
+					pot(m, pick(r, ['cantaro', 'olla']), [1, 0.05, z + r() * 0.3], {
+						h: 0.45,
+						angle: r() * 6,
+						sides: 5,
+					})
+				for (let i = 0; i < 3; i++)
+					pile(m, r, pick(r, piled), 1.52, (i - 1) * 1.5 + r() * 0.3)
+				for (let i = 0; i < 6; i++)
 					pot(
 						m,
-						1.6 + (i % 2) * 0.5,
-						(i - 1.5) * 1.05 + r() * 0.3,
-						0.13 + r() * 0.11,
-						pick(r, [C.clay, C.clayDark, C.clayPale, C.red]),
-						6,
+						pick(r, front),
+						[1.85 + (i % 2) * 0.17, 0.07, (i - 3) * 0.62 + r() * 0.12],
+						{ angle: r() * 6, sides: 6 },
 					)
 			},
 		},
@@ -546,18 +611,19 @@ const QUARTERS: Goods[][] = [
 			stock: (m, r) => {
 				// Comal over its hearth.
 				m.round([1, 0.05, -1.3], 0.35, 0.3, 0.2, C.stone, { sides: 3 })
-				m.round([1, 0.27, -1.3], 0.6, 0.6, 0.07, C.clayDark, {
-					sides: 7,
-					top: C.clay,
-				})
-				pot(m, 1, 0.3, 0.42, C.clayDark, 4)
+				pot(m, 'comal', [1, 0.24, -1.3], { h: 0.085, sides: 5 })
+				pot(m, 'olla', [1, 0.05, 0.3], { h: 0.55, sides: 5 })
 				heap(m, 1, 1.8, 0.55, 0.45, pick(r, [C.brown, C.cotton, C.maize]))
 			},
 			wares: (m, r) => {
 				heap(m, 1.45, -1.3, 0.2, 0.12, '#d9651f')
+				m.fire([1.45, 0.1, -1.3], 0.3, 'oven')
 				for (let i = 0; i < 9; i++)
 					heap(m, 1.75 + (i % 3) * 0.2, (i - 4) * 0.3, 0.12, 0.13, C.cotton, 5)
-				for (const z of [-2.2, 2.2]) pot(m, 1.7, z, 0.2 + r() * 0.05, C.red, 6)
+				pot(m, 'cantaro', [1.7, 0.05, -2.2], { fill: C.brown, sides: 5 })
+				for (const z of [2, 2.25])
+					pot(m, 'goblet', [1.7, 0.05, z], { fill: C.brown, sides: 5 })
+				pile(m, r, 'bowl', 1.4, 2.3)
 			},
 		},
 		{

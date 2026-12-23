@@ -381,9 +381,10 @@ export const WANTS: Record<
 export const APPETITE = 0.11
 /** Cacao one contented person pays in a veintena. */
 export const TAX: Record<SocialClass, number> = {
-	macehualtin: 0.16,
-	tolteca: 0.34,
-	pipiltin: 1.1,
+	macehualtin: 0.2,
+	tolteca: 0.5,
+	// Nobles paid no tribute.
+	pipiltin: 0,
 }
 /** Share of a building's price in cacao its keep takes each veintena. */
 export const UPKEEP = 0.025
@@ -661,32 +662,117 @@ export type Work = keyof typeof WORKS
 export const WORK_IDS = Object.keys(WORKS) as Work[]
 export const workRule = (id: Work) => WORKS[id] as WorkRule
 
+type RawTech = {
+	/** Points of learning. */
+	cost: number
+	chapter: number
+	after?: readonly string[]
+	/** Goods it takes to try out. */
+	pays?: Amounts
+	/** A kind of building with people at work in it. */
+	staffed?: GameBuilding
+	work?: Work
+	/** The province it was learned from. */
+	held?: Province
+}
+export type TechRule = Omit<RawTech, 'after'> & { after?: readonly Tech[] }
+
 export const TECHS = {
-	seedbeds: { cost: 30, chapter: 0 },
+	seedbeds: { cost: 30, chapter: 0, staffed: 'farm', pays: { timber: 4 } },
 	nets: { cost: 30, chapter: 0 },
-	piles: { cost: 40, chapter: 0 },
+	piles: { cost: 40, chapter: 0, staffed: 'woodyard', pays: { timber: 10 } },
 	kilns: { cost: 50, chapter: 1, after: ['piles'] },
 	calendar: { cost: 60, chapter: 1 },
 	slings: { cost: 60, chapter: 1 },
 	stewards: { cost: 90, chapter: 1, after: ['calendar'] },
-	porters: { cost: 100, chapter: 2, after: ['kilns'] },
-	hydraulics: { cost: 120, chapter: 2, after: ['piles'] },
+	porters: {
+		cost: 100,
+		chapter: 2,
+		after: ['kilns'],
+		staffed: 'tianquiztli',
+		pays: { maguey: 20 },
+	},
+	hydraulics: {
+		cost: 120,
+		chapter: 2,
+		after: ['piles'],
+		pays: { timber: 30, stone: 30 },
+	},
+	chinampas: {
+		cost: 120,
+		chapter: 2,
+		after: ['seedbeds'],
+		held: 'xochimilco',
+		pays: { timber: 40 },
+	},
+	lists: {
+		cost: 130,
+		chapter: 2,
+		after: ['calendar'],
+		work: 'calmecac',
+		pays: { cacao: 120 },
+	},
 	armour: { cost: 120, chapter: 2, after: ['slings'] },
 	atlatl: { cost: 130, chapter: 2, after: ['slings'] },
-	masonry: { cost: 140, chapter: 3, after: ['hydraulics'] },
-	healers: { cost: 150, chapter: 3, after: ['calendar'] },
+	masonry: {
+		cost: 140,
+		chapter: 3,
+		after: ['hydraulics'],
+		staffed: 'stoneyard',
+		pays: { stone: 60, lime: 20 },
+	},
+	healers: {
+		cost: 150,
+		chapter: 3,
+		after: ['calendar'],
+		held: 'huaxtepec',
+		pays: { cacao: 200 },
+	},
+	schools: {
+		cost: 150,
+		chapter: 3,
+		staffed: 'telpochcalli',
+		pays: { timber: 30, stone: 30 },
+	},
+	axes: {
+		cost: 160,
+		chapter: 3,
+		held: 'tepequacuilco',
+		pays: { cacao: 200 },
+	},
+	goldwork: {
+		cost: 180,
+		chapter: 3,
+		held: 'coaixtlahuacan',
+		pays: { cacao: 250, copal: 10 },
+	},
 	law: { cost: 160, chapter: 3, after: ['stewards'] },
+	channels: {
+		cost: 200,
+		chapter: 4,
+		after: ['hydraulics'],
+		work: 'aqueduct',
+		pays: { stone: 80, lime: 30 },
+	},
 	shorn: { cost: 220, chapter: 4, after: ['armour'] },
 	garrisons: { cost: 220, chapter: 4, after: ['law'] },
-	featherwork: { cost: 240, chapter: 4, after: ['porters'] },
-} as const satisfies Record<
-	string,
-	{ cost: number; chapter: number; after?: readonly string[] }
->
+	featherwork: {
+		cost: 240,
+		chapter: 4,
+		after: ['porters'],
+		staffed: 'amantla',
+		pays: { feathers: 20 },
+	},
+	sweeping: {
+		cost: 240,
+		chapter: 5,
+		staffed: 'temazcal',
+		pays: { timber: 40 },
+	},
+} as const satisfies Record<string, RawTech>
 export type Tech = keyof typeof TECHS
 export const TECH_IDS = Object.keys(TECHS) as Tech[]
-export const techRule = (id: Tech) =>
-	TECHS[id] as { cost: number; chapter: number; after?: readonly Tech[] }
+export const techRule = (id: Tech) => TECHS[id] as TechRule
 
 export type UnitRule = {
 	from: 'telpochcalli' | 'eagles' | 'shipyard'
@@ -815,6 +901,48 @@ export const unitRule = (id: Unit): UnitRule => UNITS[id]
 
 /** Captives a squad has taken, and what its veterans become. */
 export const RANKS = [0, 6, 16, 32, 60]
+
+/** Warriors with this many captives earned the eagle suit, whatever their birth. */
+export const RISE = RANKS[3]!
+
+/** What the city can do for a citizen's home. Deeds of one turn share their wait. */
+export type DeedRule = {
+	turn: 'gift' | 'heal' | 'hear' | 'offer'
+	/** Days until the city can do another of the same turn. */
+	wait: number
+	cost: (people: number) => Amounts
+	/** Mood of the home for `CARE_DAYS`. */
+	care?: number
+}
+export const CARE_DAYS = 120
+export const DEEDS = {
+	maize: {
+		turn: 'gift',
+		wait: 20,
+		cost: (people) => ({ maize: Math.ceil(people / 4) }),
+		care: 6,
+	},
+	pottery: {
+		turn: 'gift',
+		wait: 20,
+		cost: (people) => ({ pottery: Math.ceil(people / 8) }),
+		care: 8,
+	},
+	cloth: {
+		turn: 'gift',
+		wait: 20,
+		cost: (people) => ({ cloth: Math.ceil(people / 8) }),
+		care: 10,
+	},
+	heal: { turn: 'heal', wait: 60, cost: () => ({ cacao: 30, maguey: 2 }) },
+	hear: { turn: 'hear', wait: 180, cost: () => ({ cacao: 40 }) },
+	offer: { turn: 'offer', wait: 365, cost: () => ({ cacao: 20 }) },
+} as const satisfies Record<string, DeedRule>
+export type Deed = keyof typeof DEEDS
+export const DEED_IDS = Object.keys(DEEDS) as Deed[]
+export const deedRule = (id: Deed): DeedRule => DEEDS[id]
+/** Unrest below which there is nothing to hear. */
+export const CALM = 5
 
 /** Cacao for ten: `buy` what the shore and the merchants bring, `sell` ours. */
 export const PRICES: Record<Good, { buy: number; sell: number }> = {

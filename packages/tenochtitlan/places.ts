@@ -14,13 +14,13 @@ export type View = {
 }
 
 export const CITY: View = {
-	x: -120,
-	z: -120,
-	distance: 1250,
-	heading: 62,
-	pitch: 24,
+	x: -40,
+	z: -10,
+	distance: 560,
+	heading: 118,
+	pitch: 13,
 }
-export const START_HOUR = 15.6
+export const START_HOUR = 16.5
 
 export const PLACES = [
 	...LANDMARKS,

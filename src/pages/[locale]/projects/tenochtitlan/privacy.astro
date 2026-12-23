@@ -1,0 +1,67 @@
+---
+import { text } from '@/modules/Tenochtitlan/styles.css'
+
+import type { Locale } from '@/lib/i18n'
+import { LOCALES } from '@/lib/i18n'
+import { getMetadata } from '@/lib/metadata'
+import { TOOL_PATHS } from '@/lib/tools'
+
+import Layout from '@/layouts/Layout.astro'
+
+export const prerender = true
+
+export function getStaticPaths() {
+	return LOCALES.map((locale) => ({ params: { locale } }))
+}
+
+const COPY = {
+	en: {
+		title: 'Privacy: Tenochtitlan, City Builder',
+		description: 'What the Tenochtitlan game does with your data: nothing.',
+		updated: '22 December 2026',
+		body: [
+			'This policy covers the Tenochtitlan game for iPhone, iPad and Android.',
+			'The game collects no personal data. It has no account, no ads, no analytics and no tracking, and it plays without a connection.',
+			'Your city, your settings and the packs you have bought are kept on your device. Your own device backup may include them. Deleting the game deletes them.',
+			'Apple or Google handles purchases under its own privacy policy. The game only learns which pack was bought, never your name or your payment details.',
+			'This holds for every player, children included.',
+		],
+		contact: 'Questions or help',
+	},
+	es: {
+		title: 'Privacidad: Tenochtitlan, construye la ciudad',
+		description: 'Qué hace el juego Tenochtitlan con tus datos: nada.',
+		updated: '22 de diciembre de 2026',
+		body: [
+			'Esta política cubre el juego Tenochtitlan para iPhone, iPad y Android.',
+			'El juego no recopila datos personales. No tiene cuentas, anuncios, analítica ni rastreo, y se juega sin conexión.',
+			'Tu ciudad, tus ajustes y los paquetes que compraste se guardan en tu dispositivo. La copia de seguridad de tu dispositivo puede incluirlos. Al borrar el juego se borran.',
+			'Apple o Google gestiona las compras con su propia política de privacidad. El juego solo sabe qué paquete se compró, nunca tu nombre ni tus datos de pago.',
+			'Esto vale para quien juegue, también para menores.',
+		],
+		contact: 'Preguntas o ayuda',
+	},
+}
+
+const locale = Astro.params.locale as Locale
+const copy = COPY[locale]
+const meta = getMetadata({
+	locale,
+	title: copy.title,
+	description: copy.description,
+	canonicalPath: `/projects/${TOOL_PATHS.tenochtitlan[locale]}/privacy`,
+})
+---
+
+<Layout locale={locale} meta={meta}>
+	<div class={text}>
+		<h1>{copy.title}</h1>
+		<p>{copy.updated}</p>
+		{copy.body.map((paragraph) => (
+			<p>{paragraph}</p>
+		))}
+		<p>
+			<a href={`/${locale}/contact`}>{copy.contact}</a>
+		</p>
+	</div>
+</Layout>

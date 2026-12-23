@@ -4,11 +4,14 @@ import { GAME_COPY } from '@/modules/Tenochtitlan/game'
 import {
 	catalog,
 	evidence,
+	frame,
 	shots,
 	sourceList,
+	status,
 	text,
 } from '@/modules/Tenochtitlan/styles.css'
 
+import { BASE_URL } from '@/lib/constants'
 import type { Locale } from '@/lib/i18n'
 import { LOCALES } from '@/lib/i18n'
 import { buildWebAppJsonLd } from '@/lib/json-ld'
@@ -37,6 +40,7 @@ const meta = getMetadata({
 	title: `${copy.title} — ${t('projects.title')}`,
 	description: copy.description,
 	canonicalPath: path,
+	images: [`${BASE_URL}/images/tenochtitlan/share.jpg`],
 })
 
 const jsonLd = buildWebAppJsonLd({
@@ -54,7 +58,11 @@ const jsonLd = buildWebAppJsonLd({
 ---
 
 <Layout locale={locale} meta={meta} jsonLd={jsonLd} wide>
-	<Tenochtitlan client:only="react" locale={locale} />
+	<Tenochtitlan client:only="react" locale={locale}>
+		<div slot="fallback" class={frame}>
+			<p class={status}>{copy.loading}</p>
+		</div>
+	</Tenochtitlan>
 
 	<div class={text}>
 		<h1>{copy.title}</h1>

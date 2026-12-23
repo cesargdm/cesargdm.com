@@ -37,7 +37,8 @@ function Effects({
 	locale,
 }: { effect: Effect } & Pick<Desk, 'game' | 'locale'>) {
 	const { ui } = GAME_COPY[locale]
-	const { goods, raid, takes } = effect
+	const { goods, raid, takes, people = 0 } = effect
+	const moved = Math.round(game.moved(people))
 	const counts = (
 		[
 			['people', ui.people],
@@ -61,9 +62,14 @@ function Effects({
 			) : null}
 			{counts.map(([key, name]) => (
 				<Say key={key} as="small">
-					{name} {signed(effect[key]!)}
+					{name} {signed(key === 'people' ? moved : effect[key]!)}
 				</Say>
 			))}
+			{people > moved ? (
+				<Say as="small" color={COLOR.gold}>
+					{fill(ui.homeless, { n: people - moved })}
+				</Say>
+			) : null}
 			{takes ? (
 				<Say as="small" color={COLOR.jade}>
 					{fill(ui.joins, { x: provinceRule(takes).name })}

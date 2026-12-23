@@ -1,5 +1,5 @@
 /* oxlint-disable no-bitwise -- poses and what is carried are bit flags */
-import { KIND } from './crowd'
+import { KIND, yardOf } from './crowd'
 import type { Zone } from './crowd'
 import type { Vec2 } from './geo'
 import { createPaths, STROLL, WALK } from './paths'
@@ -22,6 +22,7 @@ export const TRADES = [
 	'infant',
 	'child',
 	'pupil',
+	'novice',
 	'elder',
 	'homemaker',
 	'farmer',
@@ -49,11 +50,15 @@ export const TRADES = [
 	'teacher',
 	'boatwright',
 	'warrior',
+	'healer',
+	'goldsmith',
+	'scribe',
 ] as const
 export type Trade = (typeof TRADES)[number]
 
 export const TASKS = [
 	'sleep',
+	'atole',
 	'eat',
 	'drink',
 	'work',
@@ -66,6 +71,8 @@ export const TASKS = [
 	'grind',
 	'spin',
 	'mend',
+	'sweep',
+	'firewood',
 	'play',
 	'rest',
 ] as const
@@ -99,13 +106,25 @@ export type Drives = Record<Drive, number>
 
 /** Share by which each grows in an hour awake; at 1 it cannot wait. */
 const GROWTH: Drives = {
-	hunger: 1 / 7,
+	hunger: 1 / 11,
 	thirst: 1 / 6,
 	tiredness: 1 / 17,
 	devotion: 1 / 40,
 	dirt: 1 / 60,
 	company: 1 / 14,
 }
+
+/** Most people ate twice a day; those at heavy work, three times. */
+const LABOURERS = new Set<Trade>([
+	'farmer',
+	'builder',
+	'porter',
+	'woodworker',
+	'mason',
+	'boatwright',
+])
+const growthOf = (drive: Drive, trade: Trade) =>
+	GROWTH[drive] * (drive === 'hunger' && LABOURERS.has(trade) ? 1.5 : 1)
 
 export type Need =
 	| 'water'
@@ -142,8 +161,14 @@ const WORK: Partial<
 	telpochcalli: { trade: 'teacher', hands: 6, who: 'man' },
 	shipyard: { trade: 'boatwright', hands: 8, who: 'man' },
 }
-/** Trades of the houses of lords; commoners do not take them. */
-const LORDLY = new Set<Trade>(['judge', 'priest', 'teacher'])
+/** Trades lords take. Of these, only the judge's is closed to commoners. */
+const LORDLY = new Set<Trade>(['judge', 'priest'])
+/** Other callings found under the same roof. */
+const BESIDE: Partial<Record<Trade, Trade>> = {
+	bathkeeper: 'healer',
+	featherworker: 'goldsmith',
+	judge: 'scribe',
+}
 
 /** Hours between which each trade is at work. */
 const SHIFTS: Partial<Record<Trade, readonly [number, number]>> = {
@@ -153,6 +178,8 @@ const SHIFTS: Partial<Record<Trade, readonly [number, number]>> = {
 	watchman: [6, 19.5],
 	seller: [6.6, 16.5],
 	pupil: [7, 15],
+	novice: [6, 16],
+	scribe: [7, 14],
 	singer: [12, 19.5],
 	judge: [7, 14],
 	lord: [8, 13],
@@ -171,10 +198,128 @@ const MEN =
 	'Cuauhtli Tototl Yaotl Matlal Nochhuetl Tochtli Coatl Itzcuin Quiauh Tecolotl Zolin Huitzil Cipac Ollin Acol Mazatl Xiuhcozcatl Tepetl Chimal Ocelotl Tlacotl Ehecatl Cozcacuauh Citlal'.split(
 		' ',
 	)
-const WOMEN =
-	'Teyacapan Tlaco Teicuh Xoco Necahual Papan Xilotl Centehua Teyacapan Tlaco Teicuh Xoco'.split(
-		' ',
+const BIRTHS = ['Teyacapan', 'Tlaco', 'Teicuh', 'Xoco'] as const
+const WOMEN = [...BIRTHS, 'Necahual', 'Papan', 'Xilotl', 'Centehua', ...BIRTHS]
+
+/** Place in the household, seen from the couple who keep it. */
+type Role = 'couple' | 'child' | 'parent' | 'sibling'
+type Member = {
+	role: Role
+	woman: boolean
+	age: number
+	name: string
+	/** Sets their own dice apart. */
+	key: number
+}
+/** Years a couple keeps the house before the next one does. */
+const TERM = 34
+
+/** Who lives in a home: a couple, their children, and older kin while there is room. */
+function membersOf(id: number, size: number, year: number): Member[] {
+	const lived = year + chance(id, 1) * TERM
+	const term = Math.floor(lived / TERM)
+	const into = lived % TERM
+	const roll = (key: number, n: number) => chance(id, term, key, n)
+	const member = (
+		key: number,
+		role: Role,
+		woman: boolean,
+		age: number,
+	): Member => ({
+		key,
+		role,
+		woman,
+		age: Math.floor(age),
+		name: woman
+			? WOMEN[Math.floor(roll(key, 1) * WOMEN.length)]!
+			: MEN[
+					(Math.floor(chance(id, term, 9) * MEN.length) + key * 5) % MEN.length
+				]!,
+	})
+	const man = 20 + roll(0, 2) * 6 + into
+	const wife = 16 + roll(1, 2) * 6 + into
+	const children = Array.from({ length: 6 }, (_, i) =>
+		member(
+			i + 6,
+			'child',
+			roll(i + 6, 3) < 0.5,
+			into - 1 - i * 3 - roll(i + 6, 2) * 2,
+		),
 	)
+	// Daughters bore the order of their birth.
+	for (const [i, girl] of children.filter(({ woman }) => woman).entries())
+		girl.name = BIRTHS[Math.min(i, 3)]!
+	// The grown leave to marry, about twenty years old.
+	const young = children.filter(({ age }) => age >= 0 && age < 21)
+	const elders = [
+		member(2, 'parent', true, man + 20 + roll(2, 2) * 4),
+		member(3, 'parent', false, man + 22 + roll(3, 2) * 6),
+	].filter(({ age }) => age < 74)
+	const early = roll(2, 4) < 0.35 ? 1 : 2
+	return [
+		member(0, 'couple', false, man),
+		member(1, 'couple', true, wife),
+		...young.slice(0, early),
+		...elders.slice(0, 1),
+		...young.slice(early),
+		...elders.slice(1),
+		member(4, 'sibling', false, Math.max(18, man - 2 - roll(4, 2) * 3)),
+		member(5, 'sibling', true, Math.max(17, wife - 1 - roll(5, 2) * 3)),
+	].slice(0, size)
+}
+
+export const KIN = [
+	'spouse',
+	'parent',
+	'child',
+	'sibling',
+	'grandparent',
+	'grandchild',
+	'uncle',
+	'nephew',
+	'inlaw',
+] as const
+export type Kin = (typeof KIN)[number]
+const TIES: Record<Role, Record<Role, Kin>> = {
+	couple: {
+		couple: 'spouse',
+		child: 'child',
+		parent: 'parent',
+		sibling: 'sibling',
+	},
+	child: {
+		couple: 'parent',
+		child: 'sibling',
+		parent: 'grandparent',
+		sibling: 'uncle',
+	},
+	parent: {
+		couple: 'child',
+		child: 'grandchild',
+		parent: 'spouse',
+		sibling: 'child',
+	},
+	sibling: {
+		couple: 'sibling',
+		child: 'nephew',
+		parent: 'parent',
+		sibling: 'spouse',
+	},
+}
+type Placing = Pick<Member, 'role' | 'woman'>
+const marriedIn = ({ role, woman }: Placing) =>
+	woman && (role === 'couple' || role === 'sibling')
+
+/** What `other` is to `person`; both live in the same home. */
+function kinOf(person: Placing, other: Placing): Kin {
+	const tie = TIES[person.role][other.role]
+	return tie !== 'spouse' &&
+		person.role !== 'child' &&
+		other.role !== 'child' &&
+		(marriedIn(person) || marriedIn(other))
+		? 'inlaw'
+		: tie
+}
 
 type Area = Rect & { y: number; facing?: number | undefined; still?: boolean }
 export type Spot = {
@@ -203,6 +348,11 @@ export type Citizen = {
 	trade: Trade
 	noble: boolean
 	home: Building
+	role: Role
+	/** Count from 1 to 13 and which of the twenty signs, from 0. */
+	sign: readonly [number, number]
+	/** Where they work or learn. */
+	post: Building | undefined
 	/** Needs that nothing within reach meets. */
 	lacks: Need[]
 	day: Leg[]
@@ -252,16 +402,24 @@ const gapTo = ([x, z]: Vec2, [u, v]: Vec2) => Math.hypot(x - u, z - v)
 /** What a card about someone says, plain enough to send as JSON. */
 export type Portrait = Pick<
 	Citizen,
-	'id' | 'name' | 'woman' | 'age' | 'trade' | 'noble' | 'lacks'
+	'id' | 'name' | 'woman' | 'age' | 'trade' | 'noble' | 'lacks' | 'sign'
 > & {
 	home: BuildingKind
+	district: Building['district']
+	/** The kind of building or, in 1519, the landmark where they work or learn. */
+	post: PlaceName | undefined
+	/** The rest of the household. */
+	family: (Pick<Citizen, 'id' | 'name' | 'woman' | 'age'> & { kin: Kin })[]
 	task: Task
 	reason: Reason
 	walking: boolean
 	drives: Drives
-	/** The kind of building or, in 1519, the landmark they are at or going to. */
-	place: { kind: BuildingKind; landmark?: string | undefined } | undefined
+	/** Where they are or are going. */
+	place: PlaceName | undefined
 }
+type PlaceName = { kind: BuildingKind; landmark?: string | undefined }
+const nameOf = (building: Building | undefined): PlaceName | undefined =>
+	building && { kind: building.kind, landmark: building.landmark }
 
 export type LifeOptions = {
 	/** Where people gather in each landmark, by id, and each kind of house. */
@@ -310,7 +468,7 @@ function placeIn(
 
 /** Plans one person's day from what they need and the rules they live by. */
 export function planDay(
-	person: Omit<Citizen, 'day' | 'lacks'>,
+	person: Pick<Citizen, 'age' | 'trade' | 'woman'>,
 	day: number,
 	places: {
 		home: Spot
@@ -322,7 +480,7 @@ export function planDay(
 	const { age, trade, woman } = person
 	const legs: Leg[] = []
 	const drives: Drives = {
-		hunger: 0.35 + roll(1) * 0.2,
+		hunger: 0.1 + roll(1) * 0.15,
 		thirst: 0.4 + roll(2) * 0.2,
 		tiredness: 0.05,
 		devotion: roll(day * 7 + 3),
@@ -334,12 +492,18 @@ export function planDay(
 	const rises = DAWN + 0.6 + roll(6) * 0.8 + (grown ? 0 : 0.9)
 	const retires = NIGHT[0] - (grown ? 0.2 : 1.4) - roll(7) * 0.9
 	const shift = SHIFTS[trade] ?? SHIFT
-	const duty = trade === 'pupil' ? places.school : places.work
+	const learns = trade === 'pupil' || trade === 'novice'
+	const duty = learns
+		? places.school
+		: trade === 'child'
+			? undefined
+			: places.work
 	const shifted = roll(8) * 0.6
 	// A market fell every fifth day, and each household went.
 	const shops = grown && (day + Math.floor(roll(9) * 5)) % 5 === 0
 	let shopped = !shops || !places.market
 	let sung = false
+	let fasting = true
 	let now = DAWN
 	let from = places.home
 
@@ -366,7 +530,10 @@ export function planDay(
 			drives: { ...drives },
 		})
 		for (const drive of DRIVES)
-			drives[drive] = Math.min(1, drives[drive] + GROWTH[drive] * (until - now))
+			drives[drive] = Math.min(
+				1,
+				drives[drive] + growthOf(drive, trade) * (until - now),
+			)
 		if (meets) drives[meets] = meets === 'hunger' ? 0.05 : 0
 		// They drink with every meal, and seldom eat alone.
 		if (meets === 'hunger') {
@@ -390,17 +557,24 @@ export function planDay(
 		const onDuty = duty && now >= shift[0] + shifted && now < shift[1] - 0.4
 		if (drives.hunger > 0.62) {
 			// Those at work eat the tortillas they brought.
-			go('eat', 'hunger', onDuty && from === duty ? from : home, 0.4, 'hunger')
+			go(
+				fasting ? 'atole' : 'eat',
+				'hunger',
+				onDuty && from === duty ? from : home,
+				0.4,
+				'hunger',
+			)
+			fasting = false
 		} else if (drives.thirst > 0.7) {
 			const water = small || !places.water ? home : places.water
 			go('drink', 'thirst', water, 0.12, 'thirst')
 		} else if (onDuty) {
 			const wait = Math.min(
 				(0.72 - drives.thirst) / GROWTH.thirst,
-				(0.64 - drives.hunger) / GROWTH.hunger,
+				(0.64 - drives.hunger) / growthOf('hunger', trade),
 				shift[1] - now,
 			)
-			const task = trade === 'pupil' ? 'study' : 'work'
+			const task = learns ? 'study' : 'work'
 			go(task, 'duty', duty, Math.max(0.3, wait))
 		} else if (drives.devotion > 0.8 && places.faith && !small)
 			go('pray', 'devotion', places.faith, 0.35, 'devotion')
@@ -427,7 +601,15 @@ export function planDay(
 				0.5 + roll(n) * 0.6,
 				'company',
 			)
-		else if (!grown) go('play', 'age', home, 0.6 + roll(n) * 0.8, 'company')
+		else if (!grown && (small || now > 15 || roll(n) < 0.3))
+			go('play', 'age', home, 0.6 + roll(n) * 0.8, 'company')
+		else if (!grown && !woman) {
+			// Boys fetched firewood, and from about eleven went with their father.
+			if (age > 10 && places.work && roll(n + 1) < 0.6)
+				go('work', 'household', places.work, 1.5)
+			else go('firewood', 'household', home, 0.7 + roll(n) * 0.5)
+		} else if (!grown && (age < 12 || roll(n + 1) < 0.4))
+			go('sweep', 'household', home, 0.4 + roll(n) * 0.4)
 		else if (trade === 'elder' && roll(n) < 0.7)
 			go('rest', 'age', home, 0.8 + roll(n + 1))
 		else
@@ -443,6 +625,7 @@ export function planDay(
 
 const POSES: Record<Task, number> = {
 	sleep: 0,
+	atole: POSE.kneel,
 	eat: POSE.kneel,
 	drink: POSE.bend,
 	work: POSE.work,
@@ -455,10 +638,12 @@ const POSES: Record<Task, number> = {
 	grind: POSE.kneel | POSE.bend | POSE.work,
 	spin: POSE.kneel | POSE.work,
 	mend: POSE.kneel | POSE.work,
+	sweep: POSE.bend | POSE.work,
+	firewood: POSE.bend | POSE.work,
 	play: 0,
 	rest: POSE.kneel,
 }
-const BENT = new Set<Trade>(['farmer', 'gardener', 'salter'])
+const BENT = new Set<Trade>(['farmer', 'gardener', 'salter', 'builder'])
 const SEATED = new Set<Trade>([
 	'weaver',
 	'potter',
@@ -467,6 +652,8 @@ const SEATED = new Set<Trade>([
 	'matmaker',
 	'seller',
 	'judge',
+	'goldsmith',
+	'scribe',
 ])
 
 /** Someone on their way: the corners of it and the metres to each. */
@@ -475,6 +662,10 @@ type Resident = Figure & {
 	track?: Track | undefined
 	/** Seconds since the ground under them was looked up. */
 	lift: number
+	/** Place among those of the house. */
+	nth: number
+	/** Where they stood when `leg` brought them to its place. */
+	came?: { leg: Leg; spot: Vec2 }
 }
 type Household = {
 	building: Building
@@ -512,6 +703,7 @@ export function createLife(world: World, options: LifeOptions) {
 					households.delete(id)
 	})
 
+	let { year } = options
 	const zonesOf = ({ landmark, kind }: Building) =>
 		options.zones[landmark ?? kind]
 	const nearest = <T extends { x: number; z: number }>(
@@ -573,16 +765,11 @@ export function createLife(world: World, options: LifeOptions) {
 		})
 		const square = nearest(building, squares)
 		const noble = building.kind === 'noble'
-		const people = Array.from(
-			{ length: HOMES[building.kind] ?? 0 },
-			(_, index): Resident => {
-				const seed = building.id * 16 + index
-				const span = 44 + chance(seed, 1) * 30
-				const lived = options.year + chance(seed, 2) * span
-				const age = Math.floor(lived % span)
-				// Whoever dies leaves their place to the next generation.
-				const roll = (n: number) => chance(seed, n, lived / span)
-				const woman = roll(10) < 0.51
+		const calling: { trade?: Trade; work?: Spot | undefined } = {}
+		const people = membersOf(building.id, HOMES[building.kind] ?? 0, year).map(
+			({ role, woman, age, name, key }, index): Resident => {
+				const seed = building.id * 16 + key
+				const roll = (n: number) => chance(seed, n)
 				const home = placeIn(building, zonesOf(building), roll(11))
 				const who = woman ? 'woman' : 'man'
 
@@ -613,9 +800,17 @@ export function createLife(world: World, options: LifeOptions) {
 				let trade: Trade = woman ? 'homemaker' : 'porter'
 				let work: Spot | undefined
 				if (age < 5) trade = 'infant'
-				else if (age < 15)
-					trade = places.learning && age >= 7 ? 'pupil' : 'child'
+				else if (noble && !woman && places.learning && age >= 10 && age < 21)
+					trade = 'novice'
+				else if (age < 15) {
+					// Before the youths' house they learn at home, by helping.
+					trade = 'child'
+					if (!woman && age >= 7) ({ work } = calling)
+				} else if (role === 'child' && !woman && places.learning && !noble)
+					trade = 'pupil'
 				else if (age > 58) trade = 'elder'
+				else if (role === 'child' && !woman && calling.trade)
+					({ trade, work } = calling as { trade: Trade; work?: Spot })
 				else {
 					const open = jobs.filter(({ kind, built }) => {
 						if (built !== undefined) return !noble && !woman
@@ -640,11 +835,7 @@ export function createLife(world: World, options: LifeOptions) {
 						work =
 							place.built === undefined
 								? placeIn(place, zonesOf(place), roll(13), trade === 'seller')
-								: {
-										building: place,
-										door: doorOf(place),
-										area: { ...place, y: place.base },
-									}
+								: placeIn(place, [yardOf(place)], roll(13))
 					}
 					if (!work && noble && !woman) trade = 'lord'
 					else if (!work && !noble) {
@@ -661,11 +852,19 @@ export function createLife(world: World, options: LifeOptions) {
 							work = home
 						} else if (!woman) work = places.market
 					}
+					if (roll(18) < 0.4) trade = BESIDE[trade] ?? trade
+					if (!index) Object.assign(calling, { trade, work })
 				}
-				const names = woman ? WOMEN : MEN
+				const learns = trade === 'pupil' || trade === 'novice'
 				const person = {
 					id: `${building.id}-${index}`,
-					name: names[Math.floor(roll(17) * names.length)]!,
+					name,
+					role,
+					sign: [
+						1 + Math.floor(roll(19) * 13),
+						Math.floor(roll(20) * 20),
+					] as const,
+					post: (learns ? places.learning : work)?.building,
 					woman,
 					age,
 					trade,
@@ -697,6 +896,7 @@ export function createLife(world: World, options: LifeOptions) {
 					seen: false,
 					seed,
 					lift: 0,
+					nth: index,
 				}
 			},
 		)
@@ -723,10 +923,13 @@ export function createLife(world: World, options: LifeOptions) {
 					(Math.floor(ring / 2) - 0.5) * area.d * 0.5 + Math.sin(angle) * 0.75,
 				)
 			}
+			// Evenly scattered (Roberts, R2), so no two of a house stand in one spot.
+			const k = person.nth + n * 13
+			const start = person.citizen.home.id
 			return at(
 				area,
-				(chance(seed, 45, n) - 0.5) * area.w * 0.86,
-				(chance(seed, 46, n) - 0.5) * area.d * 0.86,
+				(((chance(start, 45) + k * 0.754_877_7) % 1) - 0.5) * area.w * 0.86,
+				(((chance(start, 46) + k * 0.569_840_3) % 1) - 0.5) * area.d * 0.86,
 			)
 		}
 		const to = spot(turn)
@@ -735,7 +938,7 @@ export function createLife(world: World, options: LifeOptions) {
 				chance(seed, 42) -
 				Math.floor(seconds / lively + chance(seed, 42))) *
 			lively
-		return { from: spot(turn - 1), to, since, turn }
+		return { from: turn ? spot(turn - 1) : undefined, to, since, turn }
 	}
 
 	const secondsAt = (time: number) => time / DAY_RATE
@@ -786,8 +989,13 @@ export function createLife(world: World, options: LifeOptions) {
 			person.seen = false
 			return
 		}
-		const { from, to, since, turn } = place
-		const length = turn > 0 ? gapTo(from, to) : 0
+		if (person.came?.leg !== leg) {
+			const near = person.seen && gapTo([person.x, person.z], place.to) < 40
+			person.came = { leg, spot: near ? [person.x, person.z] : place.to }
+		}
+		const { to, since, turn } = place
+		const from = place.from ?? person.came.spot
+		const length = gapTo(from, to)
 		const pace = leg.task === 'play' ? 2 : 0.7
 		const share = Math.min(1, length ? (since * pace) / length : 1)
 		person.walking = share < 1
@@ -919,6 +1127,10 @@ export function createLife(world: World, options: LifeOptions) {
 		setHour(next: number) {
 			hour = next
 		},
+		/** Everyone is a year older from the next dawn. */
+		setYear(next: number) {
+			year = next
+		},
 		/** Brings the homes round a point to life and moves everyone on. */
 		update(seconds: number, centre: Vec2, radius: number) {
 			const night = hour >= NIGHT[0] || hour < NIGHT[1]
@@ -980,14 +1192,14 @@ export function createLife(world: World, options: LifeOptions) {
 				?.people.find(({ citizen }) => citizen.id === id)
 		},
 		describe({ citizen, leg, walking }: Figure): Portrait {
-			const { id, name, woman, age, trade, noble, lacks, home } = citizen
-			const { building } = leg.to
+			const { id, name, woman, age, trade, noble, lacks, home, sign, post } =
+				citizen
 			const spent = (hour < DAWN ? hour + 24 : hour) - leg.leaves
 			const now = (drive: Drive) => {
 				const grown =
 					leg.task === 'sleep' && drive === 'tiredness'
 						? leg.drives.tiredness - spent / 7
-						: leg.drives[drive] + GROWTH[drive] * spent
+						: leg.drives[drive] + growthOf(drive, trade) * spent
 				return Math.max(0, Math.min(1, grown))
 			}
 			return {
@@ -998,7 +1210,24 @@ export function createLife(world: World, options: LifeOptions) {
 				trade,
 				noble,
 				lacks,
+				sign,
 				home: home.kind,
+				district: home.district,
+				post: nameOf(post),
+				family: (households.get(home.id)?.people ?? []).flatMap(
+					({ citizen: other }) =>
+						other.id === id
+							? []
+							: [
+									{
+										id: other.id,
+										name: other.name,
+										woman: other.woman,
+										age: other.age,
+										kin: kinOf(citizen, other),
+									},
+								],
+				),
 				task: leg.task,
 				reason: leg.reason,
 				walking,
@@ -1010,10 +1239,7 @@ export function createLife(world: World, options: LifeOptions) {
 					dirt: now('dirt'),
 					company: now('company'),
 				},
-				place: building && {
-					kind: building.kind,
-					landmark: building.landmark,
-				},
+				place: nameOf(leg.to.building),
 			}
 		},
 		dispose() {

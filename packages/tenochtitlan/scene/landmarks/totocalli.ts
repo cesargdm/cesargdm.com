@@ -1,13 +1,9 @@
-import {
-	IcosahedronGeometry,
-	LatheGeometry,
-	OctahedronGeometry,
-	Vector2,
-} from 'three'
+import { IcosahedronGeometry, OctahedronGeometry } from 'three'
 
 import { random } from '../../city'
 import type { LandmarkModel } from '../kit'
 import type { Mesher } from '../mesher'
+import { pot } from '../pottery'
 
 const C = {
 	lime: '#e9e1d0',
@@ -36,17 +32,6 @@ const pick = <T>(rand: Rand, list: readonly T[]) =>
 
 const blob = new IcosahedronGeometry(1, 0)
 const gem = new OctahedronGeometry(1, 0)
-const jar = new LatheGeometry(
-	[
-		[0.01, 0],
-		[0.32, 0.05],
-		[0.45, 0.4],
-		[0.3, 0.75],
-		[0.2, 0.82],
-		[0.27, 0.95],
-	].map(([x, y]) => new Vector2(x, y)),
-	8,
-)
 
 /** Paving level of the courts and walks. */
 const FLOOR = 0.8
@@ -61,29 +46,12 @@ const HIGH = 2.6
 
 function tree(m: Mesher, rand: Rand, x: number, z: number, y = FLOOR) {
 	const willow = rand() < 0.4
-	const h = willow ? 3.6 + rand() * 2 : 2.2 + rand() * 1.4
-	const leaf = pick(rand, C.leaf)
 	m.made('earth', () => m.box([x, y, z], [2, 0.12, 2], C.soil))
-	m.made('timber', () =>
-		m.round([x, y, z], 0.26, 0.14, h, C.timber, { sides: 5 }),
+	m.tree(
+		willow ? 'willow' : 'broad',
+		[x, y, z],
+		(willow ? 6 : 4) + rand() * 1.6,
 	)
-	m.made('plant', () => {
-		if (willow)
-			// Ahuejote: the tall narrow willow of the chinampas.
-			for (const [dy, r] of [
-				[0, 1.1],
-				[1.6, 0.8],
-			])
-				m.add(blob, [x, y + h + dy!, z], leaf, { scale: [r!, r! * 2, r!] })
-		else
-			for (let i = 0; i < 3; i++)
-				m.add(
-					blob,
-					[x + (rand() - 0.5) * 2, y + h + rand(), z + (rand() - 0.5) * 2],
-					i ? pick(rand, C.leaf) : leaf,
-					{ turn: [rand(), rand(), 0], scale: [1.6, 1.2, 1.6] },
-				)
-	})
 }
 
 /** A low flower bed. */
@@ -470,9 +438,7 @@ function hall(
 			for (let i = 0; i < 18; i++) {
 				const px = -w / 2 + 2 + (i % 9) * ((w - 4) / 8)
 				const pz = -d / 2 + 1.8 + Math.floor(i / 9) * 1.6
-				m.made('earth', () =>
-					m.add(jar, [px, 0.3, pz], '#a2603e', { scale: [1.1, 1.1, 1.1] }),
-				)
+				pot(m, 'tinaja', [px, 0.3, pz], { h: 1.05, sides: 9 })
 				m.detail(() => {
 					m.made('plant', () => {
 						for (let k = 0; k < 4; k++)
@@ -853,7 +819,7 @@ export const totocalli: LandmarkModel = {
 							},
 						)
 				})
-				m.made('earth', () => m.add(jar, [x + 0.4, FLOOR, 33.4], '#a2603e'))
+				pot(m, 'tinaja', [x + 0.4, FLOOR, 33.4])
 			}
 		})
 

@@ -12,6 +12,8 @@ import { PAINT } from '../kit'
 import type { HouseModel } from '../kit'
 import type { Mesher } from '../mesher'
 
+import { ware } from './wares'
+
 type P = [number, number, number]
 
 const C = {
@@ -30,7 +32,7 @@ const C = {
 	log: '#94704a',
 	rope: '#c2a469',
 	paint: '#96382a',
-	adobe: '#b09272',
+	adobe: PAINT.adobe,
 }
 
 const ROCK = new OctahedronGeometry(1, 0)
@@ -313,14 +315,6 @@ function shade(m: Mesher, seed: number) {
 	})
 }
 
-/** A long-handled water jar. */
-function jar(m: Mesher, x: number, z: number) {
-	m.made('earth', () => {
-		m.round([x, 0, z], 0.22, 0.4, 0.35, C.paint, { sides: 8 })
-		m.round([x, 0.35, z], 0.4, 0.18, 0.3, C.paint, { sides: 8, top: C.water })
-	})
-}
-
 /** Burnt lime from the shore towns, heaped dry and slaked in a lined pit. */
 function limeWorks(m: Mesher) {
 	m.made('earth', () => m.box([6.4, 0, 2.6], [4.2, 0.05, 5.4], C.dust))
@@ -340,7 +334,7 @@ function limeWorks(m: Mesher) {
 	})
 	m.round([7.4, 0, 0], 1.05, 0.05, 1.05, C.lime, { sides: 10 })
 	m.round([6, 0, -0.2], 0.65, 0.04, 0.6, C.lime, { sides: 9 })
-	jar(m, 4.7, 4.9)
+	ware(m, 'cantaro', [4.7, 0, 4.9], { h: 0.65, fill: C.water })
 	m.made('timber', () =>
 		beam(m, [4.6, 0.35, 2.2], [6.4, 0.25, 3.1], 0.05, C.log),
 	)

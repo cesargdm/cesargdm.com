@@ -134,6 +134,7 @@ export function Round({
 	on = false,
 	main = false,
 	badge = false,
+	hint = false,
 	disabled = false,
 }: {
 	icon: IconId
@@ -145,6 +146,8 @@ export function Round({
 	on?: boolean
 	main?: boolean
 	badge?: boolean
+	/** Ringed as the next thing to press in the tutorial. */
+	hint?: boolean
 	disabled?: boolean
 }) {
 	const color = on || main ? COLOR.ink : COLOR.paper
@@ -159,6 +162,7 @@ export function Round({
 				s.round,
 				{ width: size, height: size },
 				(on || main) && s.main,
+				hint && s.hint,
 				disabled && s.off,
 				pressed && s.pressed,
 			]}
@@ -179,44 +183,65 @@ export function Tabs<T extends string>({
 	tabs,
 	at,
 	onChange,
+	compact = false,
+	hint,
 	children,
 }: {
 	tabs: readonly { id: T; label: string; icon: IconId }[]
 	at: T
 	onChange: (id: T) => void
+	/** Names only the open tab. */
+	compact?: boolean
+	/** Ringed as the next one to press in the tutorial. */
+	hint?: T | undefined
 	/** Stands at the end, such as the button that closes. */
 	children?: ReactNode
 }) {
+	const row = tabs.map(({ id, label, icon }) => (
+		<Pressable
+			key={id}
+			accessibilityRole="tab"
+			accessibilityLabel={label}
+			accessibilityState={{ selected: id === at }}
+			onPress={() => {
+				onChange(id)
+			}}
+			style={[
+				s.tab,
+				id === at && s.tabOn,
+				id === at && compact && s.shrink,
+				id === hint && id !== at && s.hint,
+			]}
+		>
+			<Icon id={icon} size={18} color={id === at ? COLOR.gold : COLOR.faint} />
+			{compact && id !== at ? null : (
+				<Say
+					as="small"
+					lines={1}
+					style={compact && s.shrink}
+					color={id === at ? COLOR.gold : COLOR.faint}
+				>
+					{label}
+				</Say>
+			)}
+		</Pressable>
+	))
 	return (
 		<View style={s.tabs}>
-			<ScrollView
-				horizontal
-				showsHorizontalScrollIndicator={false}
-				contentContainerStyle={s.tabRow}
-				accessibilityRole="tablist"
-			>
-				{tabs.map(({ id, label, icon }) => (
-					<Pressable
-						key={id}
-						accessibilityRole="tab"
-						accessibilityLabel={label}
-						accessibilityState={{ selected: id === at }}
-						onPress={() => {
-							onChange(id)
-						}}
-						style={[s.tab, id === at && s.tabOn]}
-					>
-						<Icon
-							id={icon}
-							size={18}
-							color={id === at ? COLOR.gold : COLOR.faint}
-						/>
-						<Say as="small" color={id === at ? COLOR.gold : COLOR.faint}>
-							{label}
-						</Say>
-					</Pressable>
-				))}
-			</ScrollView>
+			{compact ? (
+				<View style={[s.tabRow, s.fixed]} accessibilityRole="tablist">
+					{row}
+				</View>
+			) : (
+				<ScrollView
+					horizontal
+					showsHorizontalScrollIndicator={false}
+					contentContainerStyle={s.tabRow}
+					accessibilityRole="tablist"
+				>
+					{row}
+				</ScrollView>
+			)}
 			{children}
 		</View>
 	)
@@ -339,9 +364,11 @@ export const Heading = ({ children }: { children: string }) => (
 
 /** The numbers behind one kind of building. */
 export function Facts({
+	game,
 	kind,
 	locale,
 }: {
+	game: Game
 	kind: GameBuilding
 	locale: Locale
 }) {
@@ -360,7 +387,7 @@ export function Facts({
 	if (serves)
 		rows.push([
 			copy.ui.serves,
-			`${copy.needs[serves.need]} · ${serves.radius} m`,
+			`${copy.needs[serves.need]} · ${Math.round(game.reach(kind)!)} m`,
 		])
 	if (stores) rows.push([copy.ui.stores, `+${stores}`])
 	if (routes) rows.push([copy.ui.routes, `+${routes}`])
@@ -401,6 +428,7 @@ export const s = StyleSheet.create({
 		gap: 8,
 	},
 	main: { backgroundColor: COLOR.gold },
+	hint: { borderWidth: 3, borderColor: COLOR.paper, borderRadius: 999 },
 	off: { opacity: 0.4 },
 	pressed: { opacity: 0.7 },
 	round: {
@@ -420,12 +448,14 @@ export const s = StyleSheet.create({
 	},
 	tabs: { flexDirection: 'row', alignItems: 'center', gap: 6 },
 	tabRow: { gap: 2, flexGrow: 1 },
+	fixed: { flex: 1, flexDirection: 'row' },
+	shrink: { flexShrink: 1 },
 	tab: {
 		minHeight: 44,
-		paddingHorizontal: 12,
+		paddingHorizontal: 8,
 		flexDirection: 'row',
 		alignItems: 'center',
-		gap: 6,
+		gap: 5,
 		borderBottomWidth: 2,
 		borderColor: 'transparent',
 	},

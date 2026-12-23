@@ -8,7 +8,8 @@ import {
 import { random } from '../../city'
 import { PAINT } from '../kit'
 import type { LandmarkModel } from '../kit'
-import type { Mesher } from '../mesher'
+import type { Mesher, Point } from '../mesher'
+import { brazier, pot } from '../pottery'
 
 const WHITE = '#e9e1d0'
 const SHADE = '#d6cab2'
@@ -194,21 +195,6 @@ function stair(m: Mesher, width: number, rise: number, tread: number) {
 	}
 }
 
-function brazier(m: Mesher, x: number, y: number, z: number) {
-	const profile = [
-		[0, 0],
-		[0.55, 0],
-		[0.32, 0.55],
-		[0.75, 1.25],
-		[0.62, 1.3],
-		[0, 1.15],
-	].map(([r, h]) => new Vector2(r, h))
-	m.add(new LatheGeometry(profile, 8), [x, y, z], '#a4633f')
-	m.detail(() =>
-		m.add(new IcosahedronGeometry(0.4, 0), [x, y + 1.25, z], '#3b332e'),
-	)
-}
-
 /** Cloth banner on a pole, with a feather tuft. */
 function standard(m: Mesher, x: number, y: number, z: number, color: string) {
 	m.detail(() => {
@@ -227,36 +213,8 @@ const GREENS = ['#4f6b33', '#5d7a3a', '#44602f', '#6c8440']
 const blob = new IcosahedronGeometry(1, 0)
 
 /** A willow of the chinampas (tall, narrow) or a broad shade tree. */
-function tree(
-	m: Mesher,
-	x: number,
-	z: number,
-	s: number,
-	tall: boolean,
-	seed: number,
-) {
-	const rand = random(seed)
-	m.made('timber', () =>
-		m.round([x, P, z], 0.3 * s, 0.18 * s, (tall ? 3 : 2.8) * s, '#5a4330', {
-			sides: 5,
-		}),
-	)
-	m.made('plant', () => {
-		const blobs = tall ? 3 : 4
-		for (let i = 0; i < blobs; i++) {
-			const spread = tall ? 0.4 : 1.7
-			const at: [number, number, number] = [
-				x + (rand() - 0.5) * spread * 2 * s,
-				P + (tall ? 3 + i * 1.5 : 3.3 + rand() * 1.4) * s,
-				z + (rand() - 0.5) * spread * 2 * s,
-			]
-			const r = (tall ? 1.35 - i * 0.22 : 1.4 + rand() * 0.6) * s
-			m.add(blob, at, GREENS[Math.floor(rand() * GREENS.length)]!, {
-				scale: [r, r * (tall ? 1.6 : 0.8), r],
-				turn: [0, rand() * 3, 0],
-			})
-		}
-	})
+function tree(m: Mesher, x: number, z: number, s: number, tall: boolean) {
+	m.tree(tall ? 'willow' : 'broad', [x, P, z], (tall ? 7.5 : 5.2) * s)
 }
 
 /** A raised garden bed with its stone kerb and flowers. */
@@ -395,18 +353,19 @@ function tribute(m: Mesher, x: number, z: number, seed: number) {
 			)
 	}
 	m.detail(() => {
-		for (let i = 0; i < 6; i++)
-			m.round(
-				[x + rand() * 4 - 2, P, z + 2.3 + rand()],
-				0.35,
-				0.25,
-				0.5 + rand() * 0.3,
-				i % 2 ? '#a4633f' : PAINT.thatch,
-				{
+		for (let i = 0; i < 6; i++) {
+			const at: Point = [x + i * 0.8 - 2, P, z + 2.3 + rand()]
+			if (i % 2)
+				pot(m, i === 3 ? 'cantaro' : 'tinaja', at, {
+					h: 0.5 + rand() * 0.3,
+					sides: 8,
+				})
+			else
+				m.round(at, 0.35, 0.25, 0.5 + rand() * 0.3, PAINT.thatch, {
 					sides: 7,
 					top: DARK,
-				},
-			)
+				})
+		}
 	})
 }
 
@@ -458,7 +417,7 @@ function draw(m: Mesher) {
 			P + 4.8,
 		)
 		standard(m, -92, P, s * 13.5, s < 0 ? RED : OCHRE)
-		brazier(m, -94.5, P, s * 10)
+		brazier(m, [-94.5, P, s * 10], 1.3, { sides: 10 })
 	}
 	// Painted base of the west range's two end walls.
 	for (const s of [-1, 1]) m.box([-81, P, s * 94], [18.1, 0.95, 0.1], RED)
@@ -554,9 +513,9 @@ function draw(m: Mesher) {
 			P + LOW,
 		)
 		place(m, 18, s * 42, EAST, () => trim(m, 48, 4.2), P + LOW)
-		brazier(m, -10, P, s * 11.5)
+		brazier(m, [-10, P, s * 11.5], 1.3, { sides: 10 })
 		standard(m, -2.5, P + LOW, s * 17.5, s < 0 ? BLUE : RED)
-		brazier(m, -1.5, P + LOW, s * 8.6)
+		brazier(m, [-1.5, P + LOW, s * 8.6], 1.3, { sides: 10 })
 	}
 	m.box([10, P, 0], [28, LOW, 18], WHITE, { top: FLOOR })
 	place(m, -4, 0, 0, () => stair(m, 15.6, LOW, 0.3))
@@ -611,10 +570,10 @@ function draw(m: Mesher) {
 		for (let i = 0; i < 5; i++) {
 			const x = -62 + i * 12
 			bed(m, x, s * 67, 6, 6, 11 + i + s)
-			tree(m, x, s * 67, 1.15 + (i % 2) * 0.25, false, 40 + i + s * 7)
+			tree(m, x, s * 67, 1.15 + (i % 2) * 0.25, false)
 		}
 		bed(m, -64, s * 24, 6, 18, 70 + s)
-		for (const z of [18, 30]) tree(m, -64, s * z, 1.1, true, 80 + z + s)
+		for (const z of [18, 30]) tree(m, -64, s * z, 1.1, true)
 		pool(m, -22, s * 27, 9, 12)
 	}
 	// A paved way from the entrance to the stair, edged in red stone.
@@ -628,7 +587,7 @@ function draw(m: Mesher) {
 		[-22, 46],
 	] as const) {
 		bed(m, x, z, 5, 5, x - z)
-		tree(m, x, z, 1.2, false, x * 5 + z)
+		tree(m, x, z, 1.2, false)
 	}
 	tribute(m, -58, 50, 3)
 	tribute(m, -46, 52, 4)
@@ -648,12 +607,11 @@ function draw(m: Mesher) {
 					z + (i - 1) * 5.5,
 					1 + (i % 2) * 0.3,
 					i === 1,
-					120 + sx * 9 + sz * 3 + i,
 				)
 		}
 	for (const sz of [-1, 1]) {
 		bed(m, 53, -43 + sz * 24, 16, 5, 140 + sz)
-		for (const x of [48, 58]) tree(m, x, -43 + sz * 24, 0.9, true, x + sz)
+		for (const x of [48, 58]) tree(m, x, -43 + sz * 24, 0.9, true)
 	}
 
 	// South-east: sweat baths, washing pool, kitchen yard.
@@ -667,7 +625,7 @@ function draw(m: Mesher) {
 		[75, 54],
 	] as const) {
 		bed(m, x, z, 5, 5, x + z)
-		tree(m, x, z, 1, false, x * 3 + z)
+		tree(m, x, z, 1, false)
 	}
 	tribute(m, 35, 23, 6)
 	m.detail(() => {

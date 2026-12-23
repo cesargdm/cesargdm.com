@@ -225,11 +225,7 @@ export default function Start({
 							/>
 						</Row>
 						{'person' in sight ? (
-							<PersonNotes
-								person={sight.person}
-								locale={locale}
-								wants={false}
-							/>
+							<PersonNotes person={sight.person} locale={locale} />
 						) : (
 							<Say>{sight.about}</Say>
 						)}

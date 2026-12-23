@@ -21,6 +21,7 @@ export const frame = style({
 	marginBottom: vars.space.xxlarge,
 	backgroundColor: '#8fb0c4',
 	color: INK,
+	selectors: { '&[data-failed]': { height: 260, minHeight: 0 } },
 	'@media': {
 		[SHORT]: { height: 'calc(100svh - 48px)', minHeight: 260 },
 	},
@@ -47,6 +48,8 @@ export const labels = style({
 	selectors: { '&[hidden]': { display: 'none' } },
 })
 
+const SHADOW = '0 1px 2px rgba(0, 0, 0, 0.9), 0 0 10px rgba(0, 0, 0, 0.75)'
+
 const tag = style({
 	position: 'absolute',
 	top: 0,
@@ -64,10 +67,11 @@ export const label = style([
 		minHeight: 24,
 		padding: '4px 10px',
 		borderRadius: vars.borderRadius.full,
-		backgroundColor: GLASS,
+		fontWeight: vars.fontWeight.bold,
+		textShadow: SHADOW,
 		pointerEvents: 'auto',
 		cursor: 'pointer',
-		':hover': { backgroundColor: 'rgba(24, 20, 15, 0.92)' },
+		':hover': { backgroundColor: GLASS },
 		':focus-visible': { outline: `2px solid ${INK}` },
 	},
 ])
@@ -126,6 +130,22 @@ export const help = style({
 	},
 })
 
+export const rain = style({
+	display: 'flex',
+	alignItems: 'center',
+	gap: vars.space.small,
+	minHeight: 24,
+	fontSize: vars.fontSize.small,
+	cursor: 'pointer',
+})
+
+export const touch = style({
+	display: 'none',
+	fontSize: vars.fontSize.xsmall,
+	opacity: 0.85,
+	'@media': { '(pointer: coarse)': { display: 'block' } },
+})
+
 export const status = style({
 	position: 'absolute',
 	inset: 0,
@@ -147,6 +167,7 @@ export const panel = style({
 	padding: vars.space.large,
 	borderRadius: vars.borderRadius.large,
 	backgroundColor: 'rgba(24, 20, 15, 0.86)',
+	outline: 'none',
 	fontSize: vars.fontSize.small,
 	lineHeight: 1.5,
 	'@media': {

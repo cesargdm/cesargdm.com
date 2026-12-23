@@ -4,47 +4,30 @@ import { random } from '../../city'
 import { PAINT } from '../kit'
 import type { HouseModel } from '../kit'
 import type { Mesher } from '../mesher'
+import { stack } from '../pottery'
+
+import { cooking, ware } from './wares'
 
 type P = [number, number, number]
-type Profile = readonly (readonly [r: number, y: number])[]
 
 const C = {
 	yard: '#9c8565',
 	lime: '#e9e1d0',
-	adobe: '#b09272',
+	adobe: PAINT.adobe,
 	red: '#96382a',
 	clay: '#7d6a55',
 	wet: '#5d4c3d',
-	green: '#a38a70',
 	terra: '#ae5a37',
-	orange: '#c8703a',
-	brown: '#8a4a30',
-	soot: '#3a302a',
 	ash: '#8d877d',
-	kiln: '#76553f',
+	soot: '#3a302a',
 	ember: '#c4561f',
-	black: '#2a2522',
 	mat: '#c8b483',
 }
 
-// Olla, long-necked cántaro, and the wide-mouthed tinaja, at unit size.
-const OLLA: Profile = [
-	[0.6, 0],
-	[1, 0.55],
-	[0.65, 1.15],
-]
-const JAR: Profile = [
-	[0.55, 0],
-	[1, 0.7],
-	[0.38, 1.35],
-	[0.55, 1.75],
-]
-const TUB: Profile = [
-	[0.7, 0],
-	[1, 0.7],
-	[0.85, 1.4],
-	[0.95, 1.55],
-]
+/** Unfired clay, leather hard and then pale as it dries; and fire-clouded. */
+const GREEN = '#9b846c'
+const DRY = '#b39c82'
+const SCORCHED = '#8a4f38'
 
 /** A pole, stick or coil of clay between two points. */
 function beam(
@@ -69,58 +52,6 @@ function beam(
 	const g = new CylinderGeometry(tip, r, length, sides, 1, true)
 	m.add(g, [mid.x, mid.y, mid.z], color, { turn: [e.x, e.y, e.z] })
 	g.dispose()
-}
-
-const ring = (x: number, y: number, z: number, r: number, n: number): P[] =>
-	Array.from({ length: n }, (_, i) => {
-		const a = (i / n) * Math.PI * 2
-		return [x + Math.cos(a) * r, y, z + Math.sin(a) * r]
-	})
-
-/** An open-mouthed vessel; `rim` paints its last course (black-on-orange). */
-function vessel(
-	m: Mesher,
-	[x, y, z]: P,
-	profile: Profile,
-	s: number,
-	color: string,
-	rim = color,
-	n = 5,
-) {
-	const rings = profile.map(([r, h]) => ring(x, y + h * s, z, r * s, n))
-	for (let k = 1; k < rings.length; k++)
-		for (let i = 0; i < n; i++) {
-			const j = (i + 1) % n
-			const low = rings[k - 1]!
-			const high = rings[k]!
-			m.face(
-				[low[j]!, low[i]!, high[i]!, high[j]!],
-				k === rings.length - 1 ? rim : color,
-			)
-		}
-	const [r, h] = profile.at(-1)!
-	m.face(ring(x, y + h * s - 0.04, z, r * s, n).reverse(), C.soot)
-}
-
-/** A flat clay griddle with its low rim. */
-function comal(m: Mesher, x: number, y: number, z: number, color: string) {
-	m.round([x, y, z], 0.36, 0.42, 0.08, color, { sides: 6 })
-}
-
-/** A black-on-orange bowl: Aztec III, the everyday serving ware of the city. */
-function bowl(m: Mesher, x: number, y: number, z: number, r = 0.22) {
-	vessel(
-		m,
-		[x, y, z],
-		[
-			[0.55, 0],
-			[0.9, 0.3],
-			[1, 0.45],
-		],
-		r,
-		C.orange,
-		C.black,
-	)
 }
 
 /** A level rectangle seen only from above. */
@@ -236,33 +167,48 @@ function shed(m: Mesher, x: number, z: number, w: number, d: number) {
 		m.made('earth', () => {
 			// A vessel base pressed over a fired mould, the Mexica way without a wheel.
 			const mx = -w / 4
-			m.round([mx, 0.08, 0.1], 0.3, 0.26, 0.18, C.terra, { sides: 6 })
-			m.round([mx, 0.26, 0.1], 0.29, 0.1, 0.18, C.wet, { sides: 6 })
+			m.round([mx, 0.08, 0.1], 0.3, 0.26, 0.18, C.terra, { sides: 8 })
+			m.round([mx, 0.26, 0.1], 0.29, 0.1, 0.18, C.wet, { sides: 8 })
 			// A pot rising coil on coil, with rolls waiting beside it.
-			vessel(
-				m,
-				[w / 4, 0.08, 0],
+			const cx = w / 4
+			m.lathe(
+				[cx, 0.08, 0],
 				[
-					[0.6, 0],
-					[1, 0.45],
-					[0.95, 0.65],
+					[0.1, 0],
+					[0.18, 0.05],
+					[0.19, 0.09, C.clay],
+					[0.2, 0.13],
+					[0.195, 0.17, C.clay],
+					[0.175, 0.17],
+					[0.17, 0.08],
+					[0, 0.06],
 				],
-				0.42,
 				C.wet,
-				C.clay,
+				8,
 			)
 			for (let i = 0; i < 3; i++)
 				beam(
 					m,
-					[w / 4 + 0.6, 0.13, -0.4 + i * 0.22],
-					[w / 4 + 1.15, 0.13, -0.32 + i * 0.22],
-					0.06,
+					[cx + 0.4, 0.11, -0.4 + i * 0.16],
+					[cx + 0.95, 0.11, -0.33 + i * 0.16],
+					0.035,
 					C.clay,
 				)
-			bowl(m, w / 4 - 0.7, 0.08, 0.4, 0.2)
 			m.round([0.1, 0.04, -0.3], 0.35, 0.15, 0.28, C.wet, { sides: 5 })
-			vessel(m, [-w / 4 + 0.8, 0.08, -0.35], OLLA, 0.3, C.green)
 		})
+		// Fired moulds nested by the post, slip in a basin and fresh work.
+		stack(m, 'bowl', [-w / 2 + 0.5, 0.08, 0.7], 4, 6)
+		ware(m, 'basin', [w / 4 - 0.65, 0.08, 0.45], {
+			fill: '#8c3a28',
+			h: 0.14,
+		})
+		ware(m, 'olla', [-w / 4 + 0.65, 0.08, -0.45], { color: C.wet, bare: true })
+		ware(m, 'olla', [-w / 4 + 1.15, 0.08, -0.35], {
+			color: GREEN,
+			bare: true,
+			h: 0.3,
+		})
+		ware(m, 'bowl', [w / 4 + 0.5, 0.08, 0.35], { color: GREEN, bare: true })
 	})
 }
 
@@ -287,139 +233,119 @@ function slipPit(m: Mesher, x: number, z: number) {
 			m.box([x, 0, z + s * 0.75], [2.1, 0.24, 0.22], C.clay)
 			m.box([x + s * 0.94, 0, z], [0.22, 0.22, 1.28], C.clay)
 		}
-		flat(m, [x, 0.13, z], 1.66, 1.28, C.wet)
+		flat(m, [x, 0.17, z], 1.66, 1.28, C.wet)
 	})
-	vessel(m, [x + 1.4, 0.04, z - 0.3], TUB, 0.3, C.terra, C.red)
-}
-
-/** A small round updraft kiln: firebox mouth below, wares under sherds above. */
-function kiln(m: Mesher, x: number, z: number, angle: number) {
-	m.at(x, 0, z, angle, () => {
-		m.made('earth', () => {
-			m.made('stone', () =>
-				m.round([0, 0, 0], 1.12, 1.06, 0.3, PAINT.stone, { sides: 8 }),
-			)
-			m.round([0, 0.3, 0], 1.04, 0.98, 0.45, C.adobe, { sides: 8 })
-			m.round([0, 0.75, 0], 0.98, 0.78, 0.45, C.kiln, {
-				sides: 8,
-				top: C.soot,
-			})
-			// The stoke hole with its cheeks and lintel, toward -z.
-			for (const s of [-1, 1])
-				m.box([s * 0.4, 0, -1.15], [0.24, 0.6, 0.5], C.adobe)
-		})
-		m.box([0, 0.04, -1.13], [0.56, 0.48, 0.1], PAINT.dark)
-		m.box([0, 0.6, -1.16], [1.14, 0.18, 0.52], PAINT.stone)
-		flat(m, [0, 0.06, -1.55], 0.8, 0.7, C.ash)
-		flat(m, [0, 0.08, -1.3], 0.4, 0.35, C.ember)
-		for (let i = 0; i < 5; i++) {
-			const a = (i / 4) * Math.PI * 2
-			const r = i < 4 ? 0.45 : 0
-			vessel(
-				m,
-				[Math.cos(a) * r, 1.18, Math.sin(a) * r],
-				OLLA,
-				0.24,
-				i % 3 ? C.terra : C.brown,
-				undefined,
-				5,
-			)
-		}
+	ware(m, 'basin', [x + 1.45, 0.04, z - 0.4], { fill: C.wet })
+	ware(m, 'olla', [x + 1.45, 0.04, z + 0.35], {
+		color: C.terra,
+		fill: '#8c3a28',
 	})
 }
 
-/** An open firing: pots nested on ash, roofed with sherds and burning wood. */
-function bonfire(m: Mesher, x: number, z: number, seed: number) {
+/** The open firing, no kiln: ware nested on ash, sherds and fuel heaped over. */
+function firing(m: Mesher, x: number, z: number, seed: number) {
 	const rnd = random(seed)
 	m.at(x, 0, z, 0, () => {
 		m.made('earth', () => {
-			m.face(ring(0, 0.07, 0, 1.55, 7).reverse(), C.ash)
-			m.round([0, 0.07, 0], 0.95, 0.35, 0.42, C.soot, { sides: 6 })
+			m.round([0, 0, 0], 1.5, 1.35, 0.06, C.ash, { sides: 9 })
+			m.round([0, 0.06, 0], 0.95, 0.5, 0.12, C.soot, { sides: 7 })
 		})
-		for (let i = 0; i < 5; i++) {
-			const a = (i / 5) * Math.PI * 2
-			vessel(
-				m,
-				[Math.cos(a) * 0.85, 0.07, Math.sin(a) * 0.85],
-				OLLA,
-				0.26,
-				i % 3 ? C.terra : C.soot,
-				undefined,
-				5,
-			)
-		}
 		for (let i = 0; i < 6; i++) {
-			const a = (i / 6) * Math.PI * 2 + rnd() * 0.3
+			const low = i < 4
+			const a = i * (low ? 1.57 : 3) + 0.3
+			const r = low ? 0.55 : 0.2
+			ware(m, 'olla', [Math.cos(a) * r, low ? 0.1 : 0.36, Math.sin(a) * r], {
+				color: i % 3 ? SCORCHED : C.soot,
+				bare: true,
+				angle: a,
+			})
+		}
+		m.fire([0, 0.3, 0], 0.9, 'oven')
+		// Sherds shingled over the top, and fuel leaning in from the windward side.
+		m.made('clay', () => {
+			for (let i = 0; i < 6; i++) {
+				const a = i * 1.1
+				m.at(Math.cos(a) * 0.3, 0.68, Math.sin(a) * 0.3, -a, () =>
+					m.frustum(
+						[0, 0, 0],
+						[0.4, 0.3],
+						[0.2, 0.16],
+						0.06,
+						i % 2 ? C.terra : SCORCHED,
+					),
+				)
+			}
+		})
+		for (let i = 0; i < 9; i++) {
+			const a = 0.2 + i * 0.36 + rnd() * 0.15
 			beam(
 				m,
-				[Math.cos(a) * 1.4, 0.1, Math.sin(a) * 1.4],
-				[Math.cos(a) * 0.15, 0.7 + rnd() * 0.25, Math.sin(a) * 0.15],
-				0.05,
-				i % 2 ? PAINT.timber : C.soot,
+				[Math.cos(a) * 1.3, 0.1, Math.sin(a) * 1.3],
+				[Math.cos(a) * 0.25, 0.68 + rnd() * 0.2, Math.sin(a) * 0.25],
+				0.035,
+				i % 3 ? PAINT.timber : C.soot,
 				3,
 			)
 		}
-		for (let i = 0; i < 4; i++)
+		for (let i = 0; i < 12; i++) {
+			const a = rnd() * Math.PI * 2
+			const r = 0.95 + rnd() * 0.4
 			flat(
 				m,
-				[(rnd() - 0.5) * 2.2, 0.09 + i * 0.004, (rnd() - 0.5) * 2.2],
-				0.3,
-				0.18,
-				i % 3 ? C.brown : C.ember,
-				rnd() * 3,
+				[Math.cos(a) * r, 0.07 + i * 0.001, Math.sin(a) * r],
+				0.14,
+				0.1,
+				i % 4 ? (i % 2 ? SCORCHED : C.soot) : C.ember,
+				a,
 			)
+		}
 	})
 }
 
-/** Rows of leather-hard jars drying before the fire, on a mat. */
-function dryingRows(
-	m: Mesher,
-	x: number,
-	z: number,
-	columns: number,
-	rows: number,
-) {
-	m.made('thatch', () =>
-		m.box([x, 0.04, z], [columns * 0.62, 0.03, rows * 0.68], C.mat),
-	)
-	m.made('earth', () => {
-		for (let j = 0; j < rows; j++)
-			for (let i = 0; i < columns; i++)
-				vessel(
-					m,
-					[
-						x + (i - (columns - 1) / 2) * 0.6,
-						0.07,
-						z + (j - (rows - 1) / 2) * 0.66,
-					],
-					OLLA,
-					j % 2 ? 0.25 : 0.3,
-					(i + j) % 4 ? C.green : C.clay,
-					undefined,
-					5,
-				)
-	})
+/** Green ware drying on a mat, a row to each kind. */
+function dryingRows(m: Mesher, x: number, z: number) {
+	m.made('thatch', () => m.box([x, 0.04, z], [2.5, 0.03, 2.6], C.mat))
+	const y = 0.07
+	for (let i = 0; i < 4; i++) {
+		const at = x + (i - 1.5) * 0.56
+		const green = { color: i < 2 ? GREEN : DRY, bare: true }
+		ware(m, 'olla', [at, y, z - 0.9], green)
+		ware(m, 'cantaro', [at, y, z - 0.35], { ...green, h: 0.42 })
+		ware(m, 'bowl', [at, y, z + 0.2], green)
+		ware(m, 'comal', [at, y, z + 0.8], green)
+	}
 }
 
-/** Finished wares waiting for market day: comales, bowls and big jars. */
+/** Finished wares for market day, sorted by kind in rows and stacks. */
 function wares(m: Mesher, x: number, z: number) {
-	m.made('thatch', () => m.box([x, 0.04, z], [3.4, 0.03, 2], C.mat))
-	for (let s = 0; s < 2; s++)
-		for (let i = 0; i < 3 - s * 2; i++)
-			comal(
-				m,
-				x - 1.15 + s * 0.04,
-				0.07 + i * 0.11,
-				z - 0.45 + s * 0.9,
-				C.brown,
-			)
-	for (let k = 0; k < 2; k++)
-		for (let i = 0; i < 3 - k; i++)
-			bowl(m, x - 0.3 + k * 0.05, 0.07 + i * 0.13, z - 0.45 + k * 0.55)
-	for (let i = 0; i < 2; i++) bowl(m, x - 0.45 + i * 0.6, 0.07, z + 0.65, 0.24)
-	vessel(m, [x + 0.65, 0.07, z - 0.4], JAR, 0.38, C.orange, C.black)
-	vessel(m, [x + 1.35, 0.07, z + 0.15], TUB, 0.36, C.terra, C.red)
-	vessel(m, [x + 0.65, 0.07, z + 0.45], OLLA, 0.34, C.terra)
+	m.made('thatch', () => m.box([x, 0.04, z], [3.7, 0.03, 2.3], C.mat))
+	const y = 0.07
+	m.at(x, y, z, 0, () => {
+		// Water jars, the rain god's blue jars and a great store jar behind.
+		for (let i = 0; i < 3; i++)
+			ware(m, 'cantaro', [-1.55 + i * 0.45, 0, 0.75], { angle: i })
+		for (let i = 0; i < 2; i++) ware(m, 'tlaloc', [-0.05 + i * 0.4, 0, 0.75])
+		ware(m, 'tinaja', [1.35, 0, 0.6], { sides: 8 })
+		// Cooking pots and rough salt pots.
+		for (let i = 0; i < 4; i++)
+			ware(m, 'olla', [-1.55 + i * 0.44, 0, 0.1], { angle: i * 2 })
+		for (let i = 0; i < 3; i++)
+			ware(m, 'saltpot', [0.3 + i * 0.34, 0, 0.1], { angle: i })
+		// Comales, bowls, plates, molcajetes and goblets toward the buyer.
+		stack(m, 'comal', [-1.5, 0, -0.7], 6, 6)
+		stack(m, 'comal', [-0.98, 0, -0.65], 4, 6)
+		stack(m, 'bowl', [-0.55, 0, -0.75], 5, 6)
+		stack(m, 'bowl', [-0.22, 0, -0.55], 3, 6)
+		stack(m, 'plate', [0.15, 0, -0.75], 5, 6)
+		stack(m, 'molcajete', [0.52, 0, -0.65], 3, 6)
+		ware(m, 'molcajete', [0.82, 0, -0.85])
+		for (let i = 0; i < 4; i++)
+			ware(m, 'goblet', [
+				1.05 + (i % 2) * 0.2,
+				0,
+				-0.75 + Math.floor(i / 2) * 0.22,
+			])
+	})
 }
 
 /** Split wood and maguey stalks for the fire, along x. */
@@ -444,14 +370,10 @@ function woodpile(m: Mesher, x: number, z: number, length: number) {
 /** A few big storage jars standing by a wall. */
 function bigJars(m: Mesher, x: number, z: number, n: number) {
 	for (let i = 0; i < n; i++)
-		vessel(
-			m,
-			[x + i * 0.85, 0.04, z],
-			i % 2 ? TUB : JAR,
-			i % 2 ? 0.38 : 0.42,
-			i % 2 ? C.brown : C.terra,
-			i % 2 ? C.red : C.black,
-		)
+		ware(m, i % 2 ? 'cantaro' : 'tinaja', [x + i * 0.85, 0.04, z], {
+			sides: 8,
+			h: i % 2 ? 0.55 : undefined,
+		})
 }
 
 export const potter: HouseModel = {
@@ -464,24 +386,24 @@ export const potter: HouseModel = {
 			house(m, [-4.2, -4.6], [6, 3.8], C.lime, 'flat')
 			shed(m, 3.8, -4.4, 5.6, 3.2)
 			bigJars(m, -1, -5.6, 2)
-			dryingRows(m, -5, -0.1, 4, 3)
+			dryingRows(m, -5, 0.2)
 			wares(m, 5.2, -0.5)
 			clayHeap(m, -6, 4.6, 1.25)
 			slipPit(m, -2.7, 4.9)
-			bonfire(m, 1.6, 4.4, 3)
-			kiln(m, 5.5, 4.3, Math.PI / 2)
-			woodpile(m, 5.4, 2.1, 2.2)
+			firing(m, 2.6, 4.6, 3)
+			woodpile(m, 5.8, 4.6, 2.2)
+			cooking(m, -5.4, 0.04, -2)
 		},
 		// Bare adobe under thatch, two kilns for a busier workshop.
 		(m) => {
 			yard(m)
 			house(m, [4.2, -4.6], [5.4, 3.4], C.adobe, 'thatch')
 			shed(m, -4, 4.3, 5.8, 3.2)
-			kiln(m, -5.7, -4.6, -Math.PI / 2)
-			kiln(m, -2.3, -4.8, 0)
+			firing(m, -5.6, -4.6, 5)
 			woodpile(m, -5.8, -2.2, 2.4)
-			wares(m, 0.4, -3.6)
-			dryingRows(m, 5, 0, 4, 3)
+			wares(m, -0.9, -4.2)
+			dryingRows(m, 5, 0)
+			cooking(m, 4.2, 0.04, -2)
 			slipPit(m, 1.3, 4.9)
 			clayHeap(m, 6, 4.5, 1.3)
 			bigJars(m, -6.9, 1.6, 3)
@@ -491,10 +413,11 @@ export const potter: HouseModel = {
 			yard(m)
 			house(m, [-5.2, -3], [4, 6], C.lime, 'flat')
 			shed(m, -0.8, 4.6, 8, 2.8)
-			bonfire(m, 0.2, -4.4, 9)
-			bonfire(m, 4.8, -4.6, 17)
+			firing(m, 0.2, -4.4, 9)
+			firing(m, 4.8, -4.6, 17)
 			woodpile(m, 2.6, -2.3, 2)
-			dryingRows(m, 5.2, 0.3, 4, 3)
+			dryingRows(m, 5.2, 0.3)
+			cooking(m, -2.2, 0.04, -1.8, Math.PI / 2)
 			wares(m, -5.5, 2)
 			clayHeap(m, 6.2, 5, 1.15)
 			slipPit(m, 4.3, 3.4)
@@ -507,9 +430,8 @@ export const potter: HouseModel = {
 			m.frustum([3.8, 2, -4.4], [6.4, 4], [5.4, 0.2], 1.1, PAINT.thatch),
 		)
 		m.made('earth', () => {
-			m.round([5.5, 0, 4.3], 1.15, 0.8, 1.45, C.terra, { sides: 5 })
 			m.round([-6, 0, 4.6], 1.2, 0.1, 1, C.clay, { sides: 4 })
-			flat(m, [1.6, 0.06, 4.4], 2.6, 2.6, C.ash)
+			flat(m, [2.6, 0.06, 4.6], 2.6, 2.6, C.ash)
 			flat(m, [0, 0.03, 0], 16, 14, C.yard)
 		})
 	},

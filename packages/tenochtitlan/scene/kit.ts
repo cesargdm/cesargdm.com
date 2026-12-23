@@ -2,7 +2,7 @@ import type { Zone } from '../crowd'
 import type { Landmark } from '../data'
 import type { Vec2 } from '../geo'
 
-import type { Mesher } from './mesher'
+import type { Mesher, Point, Surface } from './mesher'
 
 export type LandmarkModel = {
 	/** Draws round the middle of the footprint: x east, y up, z south, metres. */
@@ -38,6 +38,31 @@ export const PAINT = {
 	stone: '#a89c8b',
 	earth: '#5c4630',
 	paving: '#c9bb9f',
+}
+
+/** Loose goods or earth poured into a mound. */
+export function heap(
+	m: Mesher,
+	at: Point,
+	radius: number,
+	h: number,
+	color: string,
+	sides = 7,
+	made: Surface = 'goods',
+) {
+	m.made(made, () => {
+		m.lathe(
+			at,
+			[
+				[radius, 0],
+				[radius * 0.78, h * 0.36],
+				[radius * 0.42, h * 0.8],
+				[0, h],
+			],
+			color,
+			radius > 0.25 ? Math.max(sides, 11) : sides,
+		)
+	})
 }
 
 /** Truncated pyramid with a stair up its west side and twin balustrades. */
@@ -82,7 +107,7 @@ export function pyramid(
 	const slope = step / rise
 	const edge = front + (tiers - 1) * step + batter - 0.5
 	const foot = edge - h * slope
-	const count = Math.round(h / 0.36)
+	const count = Math.round(h / 0.28)
 	for (const { z, width, rail } of stairs) {
 		for (let i = 0; i < count; i++) {
 			const x = foot + ((edge - foot) * i) / count

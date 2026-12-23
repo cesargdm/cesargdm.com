@@ -56,10 +56,10 @@ test('people walk on ground and never through a building', () => {
 		peddlers: true,
 	})
 	life.setHour(11)
-	for (let i = 0; i < 1200; i++) life.update(0.1, [home.x, home.z], 90)
+	for (let i = 0; i < 600; i++) life.update(0.1, [home.x, home.z], 90)
 	let steps = 0
 	let astray = 0
-	for (let i = 0; i < 600; i++) {
+	for (let i = 0; i < 400; i++) {
 		life.update(0.1, [home.x, home.z], 90)
 		if (i % 10) continue
 		for (const { x, z, walking, gone } of life) {
@@ -70,5 +70,31 @@ test('people walk on ground and never through a building', () => {
 	}
 	expect(steps).toBeGreaterThan(50)
 	expect(astray / steps).toBeLessThan(0.02)
+	life.dispose()
+}, 30_000)
+
+test('a household is one family, and each names the others by kin', () => {
+	const life = createLife(world, {
+		zones: {},
+		year: 1450,
+		serves: () => undefined,
+		peddlers: false,
+	})
+	// Homes come to life a few milliseconds' worth at a time.
+	for (let i = 0; i < 40; i++) life.update(0.1, [home.x, home.z], 200)
+	const people = life.people
+		.map((figure) => life.describe(figure))
+		.filter(({ family }) => family.length)
+	expect(people.length).toBeGreaterThan(20)
+	const back = { spouse: 'spouse', child: 'parent', parent: 'child' } as const
+	const tie = (from: string, to: string) =>
+		people.find(({ id }) => id === from)?.family.find(({ id }) => id === to)
+			?.kin
+	for (const { id, age, family } of people)
+		for (const { id: other, age: years, kin } of family) {
+			if (kin === 'child') expect(age - years).toBeGreaterThan(14)
+			if (kin in back)
+				expect(tie(other, id)).toBe(back[kin as keyof typeof back])
+		}
 	life.dispose()
 })

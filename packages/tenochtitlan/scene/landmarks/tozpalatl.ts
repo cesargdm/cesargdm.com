@@ -1,17 +1,10 @@
-import {
-	ConeGeometry,
-	CylinderGeometry,
-	IcosahedronGeometry,
-	LatheGeometry,
-	SphereGeometry,
-	TorusGeometry,
-	Vector2,
-} from 'three'
+import { ConeGeometry, SphereGeometry, TorusGeometry } from 'three'
 
 import { random } from '../../city'
 import { PAINT } from '../kit'
 import type { LandmarkModel } from '../kit'
 import type { Mesher } from '../mesher'
+import { brazier, pot } from '../pottery'
 
 type P = [number, number, number]
 
@@ -36,8 +29,6 @@ const C = {
 	leafLight: '#8b9a5a',
 	reed: '#9aa36a',
 	pad: '#4f6b39',
-	clay: '#a9603c',
-	ember: '#d2641e',
 	rubber: '#2a2522',
 	flower: '#d98a22',
 }
@@ -183,55 +174,6 @@ function water(m: Mesher) {
 	}
 }
 
-/** Feathered serpent head in stone, facing local -x. */
-function serpent(m: Mesher, k = 1.4) {
-	const box = (at: P, size: P, color: string) =>
-		m.box(
-			[at[0] * k, at[1] * k, at[2] * k],
-			[size[0] * k, size[1] * k, size[2] * k],
-			color,
-		)
-	m.made('stone', () => {
-		box([0.1, 0, 0], [0.75, 0.55, 0.72], C.stone)
-		box([-0.5, 0.26, 0], [0.55, 0.24, 0.62], C.stone)
-		box([-0.46, 0, 0], [0.48, 0.1, 0.54], C.stone)
-	})
-	box([-0.47, 0.1, 0], [0.54, 0.16, 0.46], C.red)
-	box([-0.78, 0.46, 0], [0.16, 0.2, 0.3], C.stone)
-	for (const side of [-1, 1])
-		box([-0.14, 0.48, side * 0.36], [0.34, 0.09, 0.16], C.blue)
-	// Feather crest.
-	for (let i = 0; i < 4; i++)
-		box(
-			[0.42 - i * 0.2, 0.55, 0],
-			[0.14, 0.26 - i * 0.04, 0.8],
-			i % 2 ? C.blue : C.ochre,
-		)
-	for (const s of [-1, 1]) {
-		for (const [r, x, color] of [
-			[0.11, 0.37, C.white],
-			[0.05, 0.4, C.rubber],
-		] as const)
-			m.add(
-				new CylinderGeometry(r * k, r * k, 0.04 * k, 9),
-				[-0.12 * k, 0.37 * k, s * x * k],
-				color,
-				{
-					turn: [Math.PI / 2, 0, 0],
-				},
-			)
-		for (const x of [-0.72, -0.56])
-			m.add(
-				new ConeGeometry(0.045 * k, 0.17 * k, 4),
-				[x * k, 0.18 * k, s * 0.26 * k],
-				C.white,
-				{
-					turn: [Math.PI, 0, 0],
-				},
-			)
-	}
-}
-
 /** The coping is the serpents' bodies, merloned, their heads at the stair. */
 function coping(m: Mesher) {
 	for (const s of [-1, 1]) {
@@ -244,7 +186,7 @@ function coping(m: Mesher) {
 			[DECK + 0.14, DECK + 0.26],
 			C.blue,
 		)
-		m.at(X0 - 0.3, DECK, z, 0, () => serpent(m))
+		m.piece('serpent-plumed', [X0 - 0.3, DECK, z], 0, 1.05)
 	}
 	slab(m, [X1, X1 + 0.6], [-Z, Z], [DECK, DECK + 0.4], C.lime)
 	slab(m, [X1 - 0.03, X1 + 0.63], [-Z, Z], [DECK + 0.14, DECK + 0.26], C.blue)
@@ -273,38 +215,6 @@ function coping(m: Mesher) {
 				m.box([x, 0.16, zz], [0.2, 0.14, 0.2], C.red)
 			}
 		})
-}
-
-function bowl(m: Mesher, [x, y, z]: P, r: number, fill: string) {
-	m.round([x, y, z], r * 0.6, r, r * 0.55, C.clay, { sides: 9, top: fill })
-}
-
-function jar(m: Mesher, at: P, s: number) {
-	const profile = [
-		[0.001, 0],
-		[0.26, 0.12],
-		[0.29, 0.34],
-		[0.11, 0.56],
-		[0.16, 0.66],
-		[0.001, 0.62],
-	].map(([r, y]) => new Vector2(r, y))
-	m.add(new LatheGeometry(profile, 10), at, C.clay, { scale: [s, s, s] })
-}
-
-function censer(m: Mesher, x: number, y: number, z: number) {
-	const profile = [
-		[0.001, 0],
-		[0.36, 0],
-		[0.18, 0.42],
-		[0.2, 0.55],
-		[0.42, 0.9],
-		[0.34, 0.98],
-		[0.001, 0.86],
-	].map(([r, up]) => new Vector2(r, up))
-	m.add(new LatheGeometry(profile, 10), [x, y, z], C.lime)
-	m.round([x, y + 0.44, z], 0.23, 0.23, 0.1, C.blue, { sides: 10 })
-	m.round([x, y + 0.9, z], 0.27, 0.12, 0.09, PAINT.black, { sides: 8 })
-	m.round([x, y + 0.99, z], 0.09, 0.02, 0.08, C.ember, { sides: 6 })
 }
 
 /** A tall pole hung with rubber-spotted paper, the offering to the water gods. */
@@ -384,13 +294,21 @@ function altar(m: Mesher) {
 			m.box([-0.12, 1.66, s * 0.36], [0.14, 0.52, 0.2], C.white)
 			m.box([-0.12, 1.83, s * 0.3], [0.2, 0.4, 0.14], C.blue)
 			m.box([-0.31, 1.97, s * 0.08], [0.04, 0.05, 0.08], C.rubber)
-			censer(m, -0.85, 1, s * 2)
+			brazier(m, [-0.85, 1, s * 2], 0.98, { band: C.blue, sides: 10 })
 			banner(m, 0.9, 1, s * 2.15)
 		}
 		m.detail(() => {
 			for (let i = 0; i < 9; i++) {
 				const z = (i - 4) * 0.34
-				bowl(m, [-1.12, 1, z], 0.13, [C.white, C.flower, C.rubber][i % 3]!)
+				pot(m, 'bowl', [-1.12, 1, z], { sides: 8 })
+				m.round(
+					[-1.12, 1.02, z],
+					0.1,
+					0.04,
+					0.09,
+					[C.white, C.flower, C.rubber][i % 3]!,
+					{ sides: 7 },
+				)
 				if (i % 2) m.round([-0.82, 1, z], 0.07, 0.05, 0.1, '#5c8a72')
 			}
 		})
@@ -398,8 +316,7 @@ function altar(m: Mesher) {
 }
 
 /** Ahuejote: the narrow, upright lake willow, here white as in the founding. */
-function willow(m: Mesher, x: number, z: number, h: number, seed: number) {
-	const rand = random(seed)
+function willow(m: Mesher, x: number, z: number, h: number) {
 	m.made('stone', () => m.box([x, DECK, z], [1.5, 0.22, 1.5], C.lime))
 	slab(
 		m,
@@ -408,48 +325,7 @@ function willow(m: Mesher, x: number, z: number, h: number, seed: number) {
 		[DECK + 0.22, DECK + 0.26],
 		PAINT.earth,
 	)
-	m.made('timber', () => {
-		m.round([x, DECK, z], 0.2, 0.09, h * 0.7, C.bark, { sides: 7 })
-		for (const s of [-1, 1])
-			m.round([x + s * 0.16, DECK + h * 0.3, z], 0.07, 0.04, h * 0.4, C.bark, {
-				sides: 5,
-			})
-	})
-	m.made('plant', () => {
-		for (let i = 0; i < 16; i++) {
-			const t = i / 15
-			const spread = 0.36 * Math.sin(Math.PI * (0.12 + t * 0.82))
-			const a = i * 2.4
-			m.add(
-				new IcosahedronGeometry(0.26 + rand() * 0.16, 0),
-				[
-					x + Math.cos(a) * spread,
-					DECK + h * (0.38 + t * 0.6),
-					z + Math.sin(a) * spread,
-				],
-				i % 3 ? C.leaf : C.leafLight,
-				{ scale: [0.9, 1.75, 0.9], turn: [rand(), rand() * 3, rand()] },
-			)
-		}
-		m.detail(() => {
-			for (let i = 0; i < 420; i++) {
-				const t = rand()
-				const spread =
-					(0.3 + rand() * 0.45) * Math.sin(Math.PI * (0.1 + t * 0.8))
-				const a = rand() * Math.PI * 2
-				m.add(
-					new ConeGeometry(0.045, 0.34, 3),
-					[
-						x + Math.cos(a) * spread,
-						DECK + h * (0.34 + t * 0.66),
-						z + Math.sin(a) * spread,
-					],
-					i % 2 ? C.leaf : C.leafLight,
-					{ turn: [rand() - 0.5, rand() * 3, Math.PI + rand() - 0.5] },
-				)
-			}
-		})
-	})
+	m.tree('willow', [x, DECK, z], h)
 }
 
 function reeds(m: Mesher, x: number, z: number, seed: number) {
@@ -528,7 +404,6 @@ export const tozpalatl: LandmarkModel = {
 		reeds(m, X1 - 0.8, -Z + 0.8, 11)
 		reeds(m, X1 - 0.8, Z - 0.8, 12)
 		reeds(m, -3.9, -Z + 0.75, 13)
-		let seed = 40
 		for (const [x, z, h] of [
 			[-8.6, -7.6, 4.6],
 			[-3.4, -7.4, 3.9],
@@ -538,7 +413,7 @@ export const tozpalatl: LandmarkModel = {
 			[9.6, -7.5, 4.1],
 			[9.6, 7.5, 4.7],
 		] as const)
-			willow(m, x, z, h, seed++)
+			willow(m, x, z, h)
 
 		// Overflow: a stone gutter off the north-east corner, towards a drain.
 		slab(m, [X1 + 0.6, EAST], [-3.95, -3.55], [DECK, DECK + 0.035], C.water)
@@ -559,8 +434,14 @@ export const tozpalatl: LandmarkModel = {
 			[-7.9, -5.7, 0.9],
 			[-7, 5.7, 1],
 		] as const)
-			jar(m, [x, DECK, z], s)
-		for (const s of [-1, 1]) censer(m, -8.9, DECK, s * 3.4)
+			pot(m, 'cantaro', [x, DECK, z], {
+				h: 0.62 * s,
+				fill: C.water,
+				angle: x,
+				sides: 8,
+			})
+		for (const s of [-1, 1])
+			brazier(m, [-8.9, DECK, s * 3.4], 0.98, { band: C.blue, sides: 10 })
 		m.detail(() => {
 			// Paving joints.
 			for (let z = -SIDE + 1.4; z < SIDE; z += 1.5) {
@@ -569,8 +450,12 @@ export const tozpalatl: LandmarkModel = {
 			}
 			// Gourd dippers and a pair of jars left on the top step.
 			for (const z of [-2.6, -1.9, 3.1])
-				bowl(m, [X0 - 0.3, DECK, z], 0.17, C.water)
-			jar(m, [X0 - 0.45, DECK, 2.5], 0.7)
+				pot(m, 'basin', [X0 - 0.3, DECK, z], {
+					h: 0.11,
+					fill: C.water,
+					sides: 8,
+				})
+			pot(m, 'cantaro', [X0 - 0.45, DECK, 2.5], { fill: C.water, sides: 8 })
 		})
 	},
 	// Precinct ground: priests tend and draw water; few others on a plain day.

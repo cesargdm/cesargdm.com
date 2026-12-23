@@ -2,7 +2,7 @@ import { PAINT } from '../kit'
 import type { HouseModel } from '../kit'
 import type { Mesher } from '../mesher'
 
-import { brazier as bowl, firewood } from './watchtower'
+import { beacon, firewood } from './watchtower'
 
 const RED = '#96382a'
 
@@ -21,7 +21,7 @@ export const brazier: HouseModel = {
 	variants: [
 		(m) => {
 			base(m)
-			bowl(m, 0, 0.95, 0, 1.9)
+			beacon(m, 0, 0.95, 0, 1.9)
 			firewood(m, 1.45, 0.24, 0)
 		},
 	],

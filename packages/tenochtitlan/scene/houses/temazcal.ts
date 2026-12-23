@@ -1,9 +1,12 @@
-import { CylinderGeometry, LatheGeometry, SphereGeometry, Vector2 } from 'three'
+import { CylinderGeometry, SphereGeometry } from 'three'
 
 import { random } from '../../city'
 import { PAINT } from '../kit'
 import type { HouseModel } from '../kit'
 import type { Mesher } from '../mesher'
+import { censer } from '../pottery'
+
+import { SOOTY, ware } from './wares'
 
 type P = [number, number, number]
 type Pair = readonly [number, number]
@@ -12,7 +15,7 @@ const C = {
 	yard: '#9c8565',
 	paving: '#b7a68a',
 	lime: '#e9e1d0',
-	adobe: '#b08a62',
+	adobe: PAINT.adobe,
 	red: '#96382a',
 	blue: '#3f7f93',
 	ochre: '#c08a3a',
@@ -23,40 +26,10 @@ const C = {
 	husk: '#cdb985',
 	herb: '#5f7442',
 	flower: '#d0861f',
-	skin: '#8a5a3c',
-	hair: '#1d1714',
 	cloth: '#e3d9c2',
 	water: '#44686c',
 	ember: '#e0641c',
 	flame: '#f0b23c',
-}
-
-function jar(m: Mesher, [x, z]: Pair, size: number, color = C.clay) {
-	const profile = [
-		[0.02, 0],
-		[0.3, 0.14],
-		[0.36, 0.38],
-		[0.19, 0.64],
-		[0.24, 0.74],
-		[0.17, 0.72],
-	].map(([r, h]) => new Vector2(r!, h!))
-	m.add(new LatheGeometry(profile, 7), [x, 0, z], color, {
-		scale: [size, size, size],
-	})
-	m.round([x, 0, z], 0.18 * size, 0.18 * size, 0.66 * size, C.water, {
-		sides: 6,
-	})
-}
-
-/** A seated person, knees up, wrapped to the neck in a cloak. */
-function wrapped(m: Mesher, [x, z]: Pair, angle: number, cloak: string, y = 0) {
-	m.at(x, y, z, angle, () => {
-		m.frustum([0, 0, 0], [0.62, 0.66], [0.38, 0.3], 0.62, cloak)
-		m.box([0, 0.4, 0], [0.5, 0.07, 0.46], C.red)
-		m.box([0, 0.6, -0.02], [0.24, 0.24, 0.24], C.skin)
-		m.box([0, 0.8, 0.01], [0.28, 0.1, 0.28], C.hair)
-		m.box([0, 0.6, 0.11], [0.28, 0.22, 0.08], C.hair)
-	})
 }
 
 /** Toci, Temazcaltoci: cotton headband with spindles, rubber-black mouth. */
@@ -180,6 +153,7 @@ function firebox(m: Mesher, x: number, z: number, angle = 0) {
 				{ sides: 4 },
 			)
 		m.box([0, 1.06, -0.57], [0.7, 0.2, 0.04], C.soot)
+		m.fire([0, 0.1, -0.4], 0.6, 'oven')
 		m.made('timber', () => {
 			for (const k of [-0.14, 0.12])
 				m.box([k, 0.07, -0.75], [0.11, 0.1, 0.8], PAINT.timber, {
@@ -251,14 +225,14 @@ function shade(m: Mesher, [x, z]: Pair, [w, d]: Pair) {
 	})
 }
 
-/** The healer (ticitl) on her mat with her herbs and a censer. */
+/** The healer's (ticitl) herbs, censer and water, laid out on the ground. */
 function healer(m: Mesher, x: number, z: number, angle: number) {
-	wrapped(m, [x, z], angle, C.blue)
 	m.made('plant', () => {
 		m.box([x - 0.6, 0.05, z], [0.34, 0.1, 0.5], C.herb, { angle: 0.4 })
 		m.box([x - 0.55, 0.05, z - 0.45], [0.26, 0.09, 0.26], C.flower)
 	})
-	m.round([x + 0.6, 0.05, z - 0.2], 0.08, 0.16, 0.22, C.clay, { sides: 6 })
+	censer(m, [x + 0.6, 0.05, z - 0.2], angle)
+	ware(m, 'basin', [x, 0.05, z + 0.3], { fill: C.water })
 }
 
 /** Lot, and a low limed wall on the back and sides; the street side is open. */
@@ -287,10 +261,14 @@ export const temazcal: HouseModel = {
 			rack(m, 3.9, 3.9)
 			shade(m, [-4.1, 1.3], [2.8, 3.4])
 			healer(m, -4, 2.2, 0)
-			wrapped(m, [-4.3, 0.5], -1.9, C.cloth)
-			jar(m, [-1.9, -0.95], 1.15)
-			jar(m, [-2.5, -0.75], 0.85)
-			jar(m, [1.55, -0.9], 0.7, C.soot)
+			ware(m, 'tinaja', [-1.9, 0, -0.95], { fill: C.water })
+			ware(m, 'cantaro', [-2.5, 0, -0.75], { h: 0.6, fill: C.water })
+			ware(m, 'cantaro', [1.55, 0, -0.9], {
+				h: 0.5,
+				color: SOOTY,
+				bare: true,
+				fill: C.water,
+			})
 		},
 		// Vaulted, unpainted adobe, stoked from the far side of the bench.
 		(m) => {
@@ -301,13 +279,11 @@ export const temazcal: HouseModel = {
 			rack(m, -0.2, 3.9)
 			shade(m, [4.1, 0.6], [2.8, 3.8])
 			healer(m, 4.2, 1.6, 0.3)
-			wrapped(m, [4, -0.4], 1.7, C.cloth)
-			// Stone bench by the door with a cooling bather.
+			// Stone bench by the door for a cooling bather.
 			m.made('stone', () => m.box([-1, 0, -1], [1.2, 0.3, 0.5], PAINT.stone))
-			wrapped(m, [-1, -1], 0, C.husk, 0.3)
-			jar(m, [1.9, -0.95], 1.15)
-			jar(m, [2.55, -0.85], 0.8)
-			jar(m, [-4.8, -0.6], 1.3)
+			ware(m, 'tinaja', [1.9, 0, -0.95], { fill: C.water })
+			ware(m, 'cantaro', [2.55, 0, -0.85], { h: 0.55, fill: C.water })
+			ware(m, 'tinaja', [-4.8, 0, -0.6], { fill: C.water })
 		},
 		// Domed like a bread oven, as Clavijero describes; a water channel behind.
 		(m) => {
@@ -318,15 +294,14 @@ export const temazcal: HouseModel = {
 			rack(m, -5.1, 0.8, Math.PI / 2)
 			shade(m, [3.6, 3.2], [3.6, 2.6])
 			healer(m, 4.2, 3.4, 0.5)
-			wrapped(m, [2.8, 3.3], -0.6, C.cloth)
 			m.made('stone', () => {
 				for (const z of [3.55, 4.25])
 					m.box([-2.3, 0, z], [6.6, 0.18, 0.18], PAINT.stone)
 			})
 			m.box([-2.3, 0.03, 3.9], [6.6, 0.04, 0.52], C.water)
-			jar(m, [-2.9, 2.9], 1.2)
-			jar(m, [-2.3, -0.9], 1)
-			jar(m, [-2.95, -0.65], 0.75)
+			ware(m, 'tinaja', [-2.9, 0, 2.9], { fill: C.water })
+			ware(m, 'cantaro', [-2.3, 0, -0.9], { h: 0.65, fill: C.water })
+			ware(m, 'cantaro', [-2.95, 0, -0.65], { h: 0.5, fill: C.water })
 		},
 	],
 	plain(m) {
