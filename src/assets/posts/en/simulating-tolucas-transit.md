@@ -28,7 +28,7 @@ With that I simulate all seven days of the week. A Tuesday has 1,064,685 trips. 
 ## What changes
 
 - The average trip costs 13 pesos instead of 19.82. Across all riders that is about **2.4 billion pesos a year**.
-- About 2,900 buses are enough at peak. I estimate between 4,900 and 7,200 today.
+- About 2,900 buses are enough at peak. It isn't clear how many run today: operators [report 2,400](https://diarioportal.com/economia-y-trabajo/tarifazo-o-paro-de-transporte-publico-amagan-al-gem-y-a-usuarios) and I estimate between 4,900 and 7,200.
 - Waiting drops from 9.2 to 7 minutes.
 - People who don't fit on the first bus go from 6.8% to 2.7%.
 
@@ -66,7 +66,7 @@ The full simulation runs offline. For the site I built a lighter version that re
 
 ## What I still don't know
 
-- How many buses run today. My figure is an estimate.
+- How many buses run today. If it's the 2,400 operators report, Matla wouldn't shrink the fleet and would save half the diesel I calculate.
 - How many trips to Mexico City would load these lines. I didn't simulate them.
 - Whether today's operators would agree. Nothing starts without them.
 

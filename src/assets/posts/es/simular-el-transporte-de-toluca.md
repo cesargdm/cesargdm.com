@@ -28,7 +28,7 @@ Con eso se simulan los siete días de la semana. Un martes tiene 1,064,685 viaje
 ## Qué cambia
 
 - El viaje promedio cuesta $13 en vez de $19.82. Entre todos son unos **2,400 millones de pesos al año**.
-- Bastan unos 2,900 autobuses en hora pico. Hoy estimo entre 4,900 y 7,200.
+- Bastan unos 2,900 autobuses en hora pico. Cuántos hay hoy no está claro: los operadores [reportan 2,400](https://diarioportal.com/economia-y-trabajo/tarifazo-o-paro-de-transporte-publico-amagan-al-gem-y-a-usuarios) y yo estimo entre 4,900 y 7,200.
 - La espera baja de 9.2 a 7 minutos.
 - Quienes no caben en el primer autobús pasan de 6.8 % a 2.7 %.
 
@@ -66,7 +66,7 @@ La simulación completa corre fuera de línea. Para el sitio hice una versión m
 
 ## Lo que todavía no sé
 
-- Cuántos autobuses circulan hoy. Mi cifra es una estimación.
+- Cuántos autobuses circulan hoy. Si son los 2,400 que dicen los operadores, Matla no reduciría la flota y ahorraría la mitad del diésel que calculo.
 - Cuántos viajes a la Ciudad de México cargarían estas líneas. No los simulé.
 - Si los operadores actuales aceptarían. Sin ellos no arranca nada.
 
