@@ -14,10 +14,10 @@ tags: [civic-tech, simulation, python, typescript, maplibre, threejs]
 
 ## A simulation, not a drawing
 
-Trips are rebuilt from INEGI's 2020 Census and business directory, OpenStreetMap streets and the official route traces. A Tuesday has 1,064,685 trips, and the same people travel through both today's network and the proposed one.
+Trips are rebuilt from INEGI's 2020 Census and business directory, OpenStreetMap streets and the official route traces. A Tuesday has 1,061,761 trips, and the same people travel through both today's network and the proposed one.
 
 - Average spending per trip drops from 19.82 to 13 pesos.
-- Peak hour needs about 2,900 buses, against an estimated 4,900 to 7,200 today.
+- Peak hour needs about 3,000 buses. Nobody has counted today's fleet: operators [report 2,400](https://diarioportal.com/economia-y-trabajo/tarifazo-o-paro-de-transporte-publico-amagan-al-gem-y-a-usuarios) and the simulation estimates 4,800 to 7,200.
 - Travel time barely changes and people transfer more. The site says so just as clearly.
 
 ## What's in it

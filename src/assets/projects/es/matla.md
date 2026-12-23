@@ -14,10 +14,10 @@ tags: [civic-tech, simulation, python, typescript, maplibre, threejs]
 
 ## Una simulación, no un dibujo
 
-Los viajes se reconstruyen con el Censo 2020 y el DENUE del INEGI, las calles de OpenStreetMap y los derroteros oficiales. Un martes son 1,064,685 viajes, y la misma gente recorre la red de hoy y la propuesta.
+Los viajes se reconstruyen con el Censo 2020 y el DENUE del INEGI, las calles de OpenStreetMap y los derroteros oficiales. Un martes son 1,061,761 viajes, y la misma gente recorre la red de hoy y la propuesta.
 
 - El gasto promedio por viaje baja de $19.82 a $13.
-- La hora pico se cubre con unos 2,900 autobuses, contra una estimación de 4,900 a 7,200 de hoy.
+- La hora pico se cubre con unos 3,000 autobuses. La flota de hoy no está contada: los operadores [reportan 2,400](https://diarioportal.com/economia-y-trabajo/tarifazo-o-paro-de-transporte-publico-amagan-al-gem-y-a-usuarios) y la simulación estima de 4,800 a 7,200.
 - El tiempo de viaje casi no cambia y se transborda más. El sitio lo dice igual de claro.
 
 ## Qué incluye
