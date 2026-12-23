@@ -14,7 +14,7 @@ const C = {
 	lime: '#e9e1d0',
 	adobe: PAINT.adobe,
 	red: '#96382a',
-	mud: '#3b3127',
+	mud: '#6d5a44',
 	chapin: '#54422f',
 	leaf: '#87a04a',
 	willow: '#768a4c',
@@ -448,25 +448,6 @@ function mat(
 		)
 }
 
-/** Ahuejote, the slim upright willow that holds the chinampa's edge. */
-function ahuejote(m: Mesher, x: number, z: number, h: number) {
-	beam(m, [x, 0, z], [x, h * 0.45, z], 0.16, PAINT.timber, 5, 0.1)
-	m.made('plant', () => {
-		const profile = [
-			[0.3, 0.32],
-			[0.78, 0.46],
-			[0.72, 0.7],
-			[0.5, 0.87],
-			[0.08, 0.98],
-		] as const
-		for (let i = 1; i < profile.length; i++) {
-			const [r0, y0] = profile[i - 1]!
-			const [r1, y1] = profile[i]!
-			m.round([x, y0 * h, z], r0, r1, (y1 - y0) * h, C.willow, { sides: 5 })
-		}
-	})
-}
-
 /** The lot: trodden earth, a muddy landing at the back and its stakes. */
 function lot(m: Mesher) {
 	m.made('earth', () => {
@@ -499,9 +480,9 @@ export const farm: HouseModel = {
 			huictli(m, [-5.6, 0.05, -1], [-5.6, 1.6, -1.55])
 			huictli(m, [-5, 0.05, -0.95], [-5.1, 1.55, -1.55])
 			scoop(m, [-2.5, 0.4, 3.4], [2.6, 0.12, 3.9])
-			ahuejote(m, -6.2, 5, 6.4)
-			ahuejote(m, 4.6, 5.1, 7)
-			ahuejote(m, 6.2, 5, 5.8)
+			m.tree('willow', [-6.2, 0, 5], 6.4)
+			m.tree('willow', [4.6, 0, 5.1], 7)
+			m.tree('willow', [6.2, 0, 5], 5.8)
 		},
 		// Bare adobe under thatch, the harvest in a pole crib.
 		(m) => {
@@ -518,9 +499,9 @@ export const farm: HouseModel = {
 			huictli(m, [0.9, 0.05, -1.15], [0.95, 1.55, -1.7])
 			huictli(m, [1.4, 0.05, -1.15], [1.35, 1.6, -1.7])
 			scoop(m, [2.4, 0.4, 3.5], [-2.6, 0.12, 3.9])
-			ahuejote(m, -6.2, 5.1, 7)
-			ahuejote(m, 3, 5.1, 5.6)
-			ahuejote(m, 6.2, 5, 6.6)
+			m.tree('willow', [-6.2, 0, 5.1], 7)
+			m.tree('willow', [3, 0, 5.1], 5.6)
+			m.tree('willow', [6.2, 0, 5], 6.6)
 		},
 		// Two rooms round the yard, one bin and a long seedbed.
 		(m) => {
@@ -538,9 +519,9 @@ export const farm: HouseModel = {
 			huictli(m, [1.9, 0.05, -4], [1.47, 1.6, -4])
 			huictli(m, [1.95, 0.05, -3.5], [1.47, 1.55, -3.5])
 			scoop(m, [-2.6, 0.35, 3], [-2.9, 0.1, -1.8])
-			ahuejote(m, -6.2, 5, 6)
-			ahuejote(m, -2.6, 5.1, 7)
-			ahuejote(m, 6.2, 5, 6.4)
+			m.tree('willow', [-6.2, 0, 5], 6)
+			m.tree('willow', [-2.6, 0, 5.1], 7)
+			m.tree('willow', [6.2, 0, 5], 6.4)
 		},
 	],
 	plain(m) {

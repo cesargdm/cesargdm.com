@@ -42,6 +42,8 @@ const SKILL_REST = 40
 /** Foot of the great temple, where an enemy wins by burning it. */
 export const TEMPLE: Vec2 = [-275, 12]
 const SIEGE_SECONDS = 25
+/** Metres from the temple within which an enemy slows to be seen and met. */
+const NEAR = 250
 
 export const mustered = (game: Game) =>
 	game.state.squads.filter((s) => s.side === 'mexica')
@@ -228,7 +230,11 @@ export function battle(game: Game, seconds: number) {
 				Math.hypot(squad.x - TEMPLE[0], squad.z - TEMPLE[1]) > 45
 			)
 				squad.path = route(game, squad, ...TEMPLE)
-			walk(squad, seconds * 0.7)
+			// A causeway at fighting pace would outlast a reign.
+			const hurries =
+				Math.hypot(squad.x - TEMPLE[0], squad.z - TEMPLE[1]) > NEAR &&
+				!(foe && gap(squad, foe) < 100)
+			walk(squad, seconds * (hurries ? 8 : 0.7))
 			// With no way in, they lose heart and go home.
 			if (
 				!squad.path.length &&

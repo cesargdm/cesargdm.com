@@ -197,42 +197,51 @@ export function Tabs<T extends string>({
 	/** Stands at the end, such as the button that closes. */
 	children?: ReactNode
 }) {
+	const row = tabs.map(({ id, label, icon }) => (
+		<Pressable
+			key={id}
+			accessibilityRole="tab"
+			accessibilityLabel={label}
+			accessibilityState={{ selected: id === at }}
+			onPress={() => {
+				onChange(id)
+			}}
+			style={[
+				s.tab,
+				id === at && s.tabOn,
+				id === at && compact && s.shrink,
+				id === hint && id !== at && s.hint,
+			]}
+		>
+			<Icon id={icon} size={18} color={id === at ? COLOR.gold : COLOR.faint} />
+			{compact && id !== at ? null : (
+				<Say
+					as="small"
+					lines={1}
+					style={compact && s.shrink}
+					color={id === at ? COLOR.gold : COLOR.faint}
+				>
+					{label}
+				</Say>
+			)}
+		</Pressable>
+	))
 	return (
 		<View style={s.tabs}>
-			<ScrollView
-				horizontal
-				showsHorizontalScrollIndicator={false}
-				contentContainerStyle={s.tabRow}
-				accessibilityRole="tablist"
-			>
-				{tabs.map(({ id, label, icon }) => (
-					<Pressable
-						key={id}
-						accessibilityRole="tab"
-						accessibilityLabel={label}
-						accessibilityState={{ selected: id === at }}
-						onPress={() => {
-							onChange(id)
-						}}
-						style={[
-							s.tab,
-							id === at && s.tabOn,
-							id === hint && id !== at && s.hint,
-						]}
-					>
-						<Icon
-							id={icon}
-							size={18}
-							color={id === at ? COLOR.gold : COLOR.faint}
-						/>
-						{compact && id !== at ? null : (
-							<Say as="small" color={id === at ? COLOR.gold : COLOR.faint}>
-								{label}
-							</Say>
-						)}
-					</Pressable>
-				))}
-			</ScrollView>
+			{compact ? (
+				<View style={[s.tabRow, s.fixed]} accessibilityRole="tablist">
+					{row}
+				</View>
+			) : (
+				<ScrollView
+					horizontal
+					showsHorizontalScrollIndicator={false}
+					contentContainerStyle={s.tabRow}
+					accessibilityRole="tablist"
+				>
+					{row}
+				</ScrollView>
+			)}
 			{children}
 		</View>
 	)
@@ -439,12 +448,14 @@ export const s = StyleSheet.create({
 	},
 	tabs: { flexDirection: 'row', alignItems: 'center', gap: 6 },
 	tabRow: { gap: 2, flexGrow: 1 },
+	fixed: { flex: 1, flexDirection: 'row' },
+	shrink: { flexShrink: 1 },
 	tab: {
 		minHeight: 44,
-		paddingHorizontal: 12,
+		paddingHorizontal: 8,
 		flexDirection: 'row',
 		alignItems: 'center',
-		gap: 6,
+		gap: 5,
 		borderBottomWidth: 2,
 		borderColor: 'transparent',
 	},

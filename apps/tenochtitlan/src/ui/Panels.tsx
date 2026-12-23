@@ -159,7 +159,9 @@ export function CityPanel({
 				).map(([id, value]) => (
 					<View key={id} accessible style={s.vital}>
 						<Icon id={id} color={COLOR.gold} />
-						<Say as="title">{amount(value)}</Say>
+						<Say as="title">
+							{id === 'mood' && !game.people ? '–' : amount(value)}
+						</Say>
 						<Say as="small" color={COLOR.faint}>
 							{vitals[id]}
 						</Say>
@@ -247,7 +249,9 @@ export function CouncilPanel({ game, locale, act, flyTo }: Desk) {
 				return (
 					<Card key={seat}>
 						<Row style={s.between}>
-							<Say as="strong">{copy.seats[seat].name}</Say>
+							<Say as="strong" style={s.grow}>
+								{copy.seats[seat].name}
+							</Say>
 							<Say color={COLOR.gold}>
 								{'●'.repeat(rank)}
 								{'○'.repeat(SEAT_RANKS - rank)}
@@ -384,7 +388,7 @@ export function TradePanel({ game, locale, act }: Desk) {
 				<Row key={good}>
 					<Icon id={good} size={18} color={COLOR.gold} />
 					<View style={s.grow}>
-						<Say as="strong" lines={1}>
+						<Say as="strong" lines={2}>
 							{copy.stocks[good]}
 						</Say>
 						<Say as="small" color={COLOR.faint}>
@@ -425,6 +429,7 @@ function Squads({
 }: Desk & Command & { brief?: boolean }) {
 	const copy = GAME_COPY[locale]
 	const squads = mustered(game)
+	const [sure, setSure] = useState<number>()
 	const here = squads.filter((squad) => !squad.away).map(({ id }) => id)
 	if (!squads.length) return <Say>{copy.ui.noSquads}</Say>
 	return (
@@ -460,7 +465,9 @@ function Squads({
 								]}
 							>
 								<Row style={s.between}>
-									<Say as="strong">{copy.units[squad.unit]}</Say>
+									<Say as="strong" style={s.grow}>
+										{copy.units[squad.unit]}
+									</Say>
 									<Say as="small">
 										{squad.away
 											? copy.ui.away
@@ -471,8 +478,14 @@ function Squads({
 							</Pressable>
 							{brief || squad.away ? null : (
 								<Button
-									label={copy.ui.disband}
+									label={
+										sure === squad.id ? copy.ui.disbandSure : copy.ui.disband
+									}
 									onPress={() => {
+										if (sure !== squad.id) {
+											setSure(squad.id)
+											return
+										}
 										choose(others)
 										act(() => {
 											game.disband(squad.id)
@@ -489,6 +502,13 @@ function Squads({
 									act(() => game.rise(squad))
 								}}
 							>
+								{squad.men > unitRule('eagle').men ? (
+									<Say as="small">
+										{fill(copy.ui.men, {
+											n: `${squad.men} → ${unitRule('eagle').men}`,
+										})}
+									</Say>
+								) : null}
 								<Cost
 									cost={unitRule('eagle').cost}
 									game={game}
@@ -529,7 +549,9 @@ export function ArmyPanel(props: Desk & Command) {
 								<Say as="small" color={COLOR.gold} style={s.refusal}>
 									{refusal === 'chapter'
 										? opening(chapter, locale)
-										: copy.refusals[refusal]}
+										: refusal === 'people'
+											? `${copy.refusals.people}: ${amount(game.peopleOf(kind))}/${men * 2}`
+											: copy.refusals[refusal]}
 								</Say>
 							) : (
 								<Button
@@ -578,7 +600,7 @@ export function EmpirePanel(props: Desk & Command) {
 				choose={setOpen}
 			/>
 			{open ? <ProvinceCard {...props} id={open} /> : null}
-			<Line name={copy.ui.held}>{String(game.held().length)}</Line>
+			<Line name={copy.ui.tributaries}>{String(game.held().length)}</Line>
 			<Line name={copy.ui.ours}>{amount(ours)}</Line>
 			{game.allied ? (
 				<Line name={copy.ui.allies}>{amount(game.allied)}</Line>
@@ -653,7 +675,13 @@ function ProvinceCard({
 				<Say as="small" color={COLOR.gold}>
 					{opening(chapter, locale)}
 				</Say>
-			) : game.state.expeditions.some((e) => e.to === id) ? null : (
+			) : game.state.expeditions.some(
+					(e) => e.to === id,
+			  ) ? null : !game.mustered(chosen).length ? (
+				<Say as="small" color={COLOR.gold}>
+					{copy.ui.pickSquads}
+				</Say>
+			) : (
 				<Button
 					label={fill(copy.ui.march, { n: march })}
 					disabled={Boolean(game.checkMarch(chosen, id))}
@@ -662,15 +690,7 @@ function ProvinceCard({
 						choose([])
 					}}
 				>
-					{chosen.length ? (
-						<Say as="small">
-							{Object.entries(game.supplies(chosen, id))
-								.map(
-									([good, n]) => `${copy.stocks[good as Good]} ${Math.ceil(n)}`,
-								)
-								.join(' · ')}
-						</Say>
-					) : null}
+					<Cost cost={game.supplies(chosen, id)} game={game} locale={locale} />
 				</Button>
 			)}
 		</Card>
@@ -681,11 +701,12 @@ function Envoys({ game, locale, act, id }: EnvoyProps) {
 	const { ui } = GAME_COPY[locale]
 	const { embassy: sent, prestige: renown, day } = game.state
 	if (sent)
-		return sent.to === id ? (
+		return (
 			<Say color={COLOR.gold}>
+				{sent.to === id ? '' : `${provinceRule(sent.to).name}: `}
 				{fill(ui.envoysOut, { n: Math.max(1, Math.ceil(sent.until - day)) })}
 			</Say>
-		) : null
+		)
 	const { cost, prestige, days } = embassy(id)
 	return (
 		<>
@@ -742,7 +763,18 @@ export function GoodsPanel({ game, locale }: Pick<Desk, 'game' | 'locale'>) {
 								})}
 							</Say>
 							<Line name={copy.ui.income}>{signed(game.income)}</Line>
+							{game.levies ? (
+								<Line name={copy.flows.tribute}>{signed(game.levies)}</Line>
+							) : null}
+							{game.state.routes.length ? (
+								<Line name={copy.flows.trade}>{signed(game.traded)}</Line>
+							) : null}
 							<Line name={copy.ui.upkeep}>{signed(-game.upkeep)}</Line>
+							{game.splendour ? (
+								<Line name={copy.ui.court}>
+									{Math.ceil(game.splendour * 100)}%
+								</Line>
+							) : null}
 						</View>
 					) : open === good ? (
 						<View style={s.inset}>

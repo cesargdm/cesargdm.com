@@ -413,22 +413,7 @@ function garden(m: Mesher) {
 	for (const x of [-10, 10])
 		for (const z of [-12, 12]) {
 			m.made('earth', () => m.box([x, 0, z], [8, 0.25, 10], '#5c4630'))
-			m.made('timber', () =>
-				m.round([x, 0, z], 0.35, 0.2, 3.2, TIMBER, { sides: 6 }),
-			)
-			m.made('plant', () => {
-				for (let i = 0; i < 6; i++)
-					m.add(
-						new IcosahedronGeometry(1.1 + next() * 0.7, 1),
-						[
-							x + (next() - 0.5) * 2.6,
-							3.4 + next() * 2,
-							z + (next() - 0.5) * 2.6,
-						],
-						i % 2 ? LEAF : '#5f7a3a',
-						{ scale: [1, 0.75, 1] },
-					)
-			})
+			m.tree('broad', [x, 0, z], 5.4 + next())
 			m.detail(() => {
 				m.made('plant', () => {
 					for (let i = 0; i < 20; i++)

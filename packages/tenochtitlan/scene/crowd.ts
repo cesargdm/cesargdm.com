@@ -30,6 +30,7 @@ import type { Citizen, Figure as Person } from '../life'
 import { SMALL } from './device'
 import { NOISE } from './materials'
 import { DYE, figures, HULL, LIMB, PROPS, WEAR } from './people'
+import { AIR, FIRELIGHT } from './weather'
 
 const CELL = 150
 /** Metres to which people are drawn in full, as figures, as silhouettes and as specks. */
@@ -129,7 +130,8 @@ const WALK = /* glsl */ `
 				walk.gone = min(at, span);
 				walk.go = smoothstep(0.0, 0.45, min(at, span - at));
 				float t = mix(walk.gone, span - walk.gone, back) / span;
-				float turn = 3.14159 * (back + smoothstep(leg - 1.1 * gait.x, leg, at));
+				float spin = (int(gait.z + 0.5) & ${CANOES | RIDER}) != 0 ? leg - span : 1.1 * gait.x;
+				float turn = 3.14159 * (back + smoothstep(leg - spin, leg, at));
 				float drift = sin(t * span * 0.16 + seed * 40.0) * 0.35
 					* clamp(min(t, 1.0 - t) * span / 4.0, 0.0, 1.0);
 				walk.ahead = vec2(along.x * cos(turn) - along.y * sin(turn), along.x * sin(turn) + along.y * cos(turn));
@@ -590,7 +592,7 @@ function crowdMaterial(crowding: Crowding) {
 		side: DoubleSide,
 	})
 	material.onBeforeCompile = (shader) => {
-		Object.assign(shader.uniforms, watch(crowding))
+		Object.assign(shader.uniforms, watch(crowding), AIR)
 		const seen = /* glsl */ `
 			varying vec3 vRest, vTrim;
 			flat varying vec4 vWho;
@@ -641,10 +643,20 @@ function crowdMaterial(crowding: Crowding) {
 				}`,
 			)
 		shader.fragmentShader = shader.fragmentShader
-			.replace('#include <common>', `#include <common>\n${seen}\n${NOISE}`)
+			.replace(
+				'#include <common>',
+				`#include <common>\n${seen}\n${NOISE}\n${FIRELIGHT}`,
+			)
 			.replace(
 				'#include <color_fragment>',
 				`#include <color_fragment>\n${PAINTING}`,
+			)
+			.replace(
+				'#include <lights_fragment_end>',
+				`#include <lights_fragment_end>
+				reflectedLight.directDiffuse += diffuseColor.rgb * RECIPROCAL_PI * firelight(
+					cameraPosition - inverseTransformDirection(vViewPosition, viewMatrix) * length(vViewPosition),
+					inverseTransformDirection(normal, viewMatrix));`,
 			)
 			.replace(
 				'#include <roughnessmap_fragment>',
@@ -713,7 +725,7 @@ function shadeMaterial(crowding: Crowding, whole: boolean, place: string) {
 				vAt = vec2(0.0);
 				
 				${place}
-				vGround = walk.spot.y + 0.015;
+				vGround = walk.spot.y + 0.04;
 				transformed.y = vGround;`,
 			)
 			.replace(
@@ -1084,7 +1096,8 @@ export async function createCrowd(walkers: Walker[], crowding: Crowding) {
 			)
 			const trim = pick(what & woman ? DYES.skirt : DYES.fine)
 			const record = [...from, ...to, speed, phase, what, seed, ...lift]
-			record.push(pose + (local ? LOCAL : 0), wears)
+			// Some stay among the residents, or the streets close by stand empty.
+			record.push(pose + (local && seed > 0.4 ? LOCAL : 0), wears)
 			record.push(cloth.r, cloth.g, cloth.b, size, trim.r, trim.g, trim.b, seat)
 			file(group, record)
 		}

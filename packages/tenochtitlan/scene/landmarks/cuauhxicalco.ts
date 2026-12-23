@@ -1,5 +1,3 @@
-import { ConeGeometry, IcosahedronGeometry } from 'three'
-
 import { random } from '../../city'
 import { PAINT } from '../kit'
 import type { LandmarkModel } from '../kit'
@@ -110,61 +108,9 @@ function stair(m: Mesher, foot: number, h: number) {
 
 /** The sacred oak in its round stuccoed planter, found in front of the platform. */
 function oak(m: Mesher, x: number, z: number) {
-	const ring = (cx: number, cz: number, y: number, r: number): Point[] =>
-		Array.from({ length: 7 }, (_, i) => {
-			const a = (i / 7) * Math.PI * 2
-			return [cx + Math.cos(a) * r, y, cz + Math.sin(a) * r]
-		})
 	m.round([x, 0, z], 0.82, 0.8, 0.55, C.lime, { sides: 20, top: C.grime })
 	m.round([x, 0.55, z], 0.66, 0.6, 0.05, PAINT.earth, { sides: 16 })
-	m.made('timber', () => {
-		m.loft(ring(x, z, 0.55, 0.3), ring(x, z, 2.3, 0.2), C.bark)
-		// The excavated trunk forks in two.
-		for (const [dx, dz, up] of [
-			[-0.9, 0, 3],
-			[0, -0.9, 3.4],
-		] as const)
-			m.loft(
-				ring(x, z, 2.1, 0.19),
-				ring(x + dx, z + dz, 2.1 + up, 0.07),
-				C.bark,
-			)
-	})
-	const rand = random(1519)
-	// Clumps of leaves round the two forks, clear of the platform's floor.
-	const clumps = Array.from({ length: 18 }, (_, i) => {
-		const a = i * 2.4
-		const r = Math.sqrt((i + 0.5) / 18) * 1.5
-		return [
-			x - 0.6 + Math.cos(a) * r,
-			5.6 - r * 0.55 + rand() * 0.8,
-			z - 0.6 + Math.sin(a) * r,
-		] as Point
-	})
-	m.made('plant', () => {
-		clumps.forEach((at, i) =>
-			m.add(
-				new IcosahedronGeometry(0.42 + rand() * 0.25, 1),
-				at,
-				i % 3 ? C.leaf : C.leafLight,
-				{ scale: [1, 0.66, 1], turn: [rand(), rand() * 3, 0] },
-			),
-		)
-		m.detail(() => {
-			for (const [cx, cy, cz] of clumps)
-				for (let i = 0; i < 36; i++) {
-					const a = rand() * Math.PI * 2
-					const up = rand() * 2 - 1
-					const flat = Math.sqrt(1 - up * up) * 0.7
-					m.add(
-						new ConeGeometry(0.11, 0.03, 3),
-						[cx + Math.cos(a) * flat, cy + up * 0.5, cz + Math.sin(a) * flat],
-						i % 2 ? C.leaf : C.leafLight,
-						{ turn: [rand() * 3, rand() * 3, rand() * 3] },
-					)
-				}
-		})
-	})
+	m.tree('broad', [x, 0.55, z], 5.4)
 }
 
 export const cuauhxicalco: LandmarkModel = {

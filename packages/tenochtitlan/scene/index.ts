@@ -19,6 +19,7 @@ import {
 	Vector3,
 	WebGLRenderer,
 } from 'three'
+import type { FogExp2 } from 'three'
 import { MapControls } from 'three/addons/controls/MapControls.js'
 
 import type { City } from '../city'
@@ -36,11 +37,15 @@ import { createCrowd, createPeople } from './crowd'
 import { SMALL } from './device'
 import { createEnvironment, createWater } from './environment'
 import { createFilm } from './film'
+import { createFires } from './fires'
 import { heightSampler, terrainMesh } from './ground'
 import { HOUSE_MODELS } from './houses'
 import { LANDMARK_MODELS } from './landmarks'
 import { createLeaves, createMatte, createSurfaces } from './materials'
+import { createRain } from './rain'
 import { createResolution } from './resolution'
+import { AIR, weatherAt } from './weather'
+import type { Spell, Weather } from './weather'
 
 export type Label = {
 	element: {
@@ -86,6 +91,11 @@ const LOFTY = 330
 /** Hours the light stays as it is. */
 const LIGHT_REST = 0.08
 
+/** Seconds at least between two changes of the light. */
+const LIGHT_PAUSE = 0.4
+/** 8 November 1519. */
+const ENTRY = 2_276_184
+
 /** Share of people out of doors. */
 const awakeAt = (hour: number) =>
 	Math.min(
@@ -98,6 +108,8 @@ export async function createScene(
 	{ world }: City,
 	options: {
 		hour: number
+		/** Julian day the city wakes to; the day Cortés came in when left out. */
+		date?: number
 		/** What the city offers its people. */
 		life: Omit<LifeOptions, 'zones'>
 		onHour?: (hour: number) => void
@@ -147,10 +159,18 @@ export async function createScene(
 	let shadowStale = true
 	const camera = new PerspectiveCamera(42, 1, 1, 180_000)
 	const environment = createEnvironment(renderer, scene, options.assets.clouds)
-	environment.setHour(options.hour)
+	let date = options.date ?? ENTRY
+	/** Midnights gone by, and the date the sun keeps to until the next. */
+	let days = 0
+	let sunDate = date
+	let spell: Spell | undefined
+	let air = weatherAt(date, date, options.hour, spell)
 
 	const time = environment.sky.uniforms['uTime'] as { value: number }
-	const water = createWater(time)
+	const water = createWater(time, film.memory)
+	const fires = createFires(time)
+	const rain = createRain(time, film.picture.depthTexture!)
+	scene.add(fires.root)
 	const materials = {
 		building: createMatte(surfaces, 0.3),
 		ground: createMatte(surfaces, 0.45),
@@ -165,7 +185,13 @@ export async function createScene(
 		terrainMesh(TERRAIN.near, nearHeights, materials.terrain),
 		terrainMesh(TERRAIN.far, farHeights, materials.terrain, TERRAIN.near),
 	)
-	const city = await createCityView(world, materials, heightAt, options.carver)
+	const city = await createCityView(
+		world,
+		materials,
+		heightAt,
+		fires,
+		options.carver,
+	)
 	scene.add(city.root)
 	const sun = environment.sky.uniforms['uSun'] as { value: Vector3 }
 	const zones = Object.fromEntries(
@@ -184,12 +210,41 @@ export async function createScene(
 	const people = createPeople(crowding)
 	scene.add(people.root)
 	let lit = options.hour
+	let litCloud = 0
+	let litRest = 0
+	let dark = 0
 	const light = (hour: number) => {
 		lit = hour
-		environment.setHour(hour)
-		crowding.awake.value = awakeAt(hour)
+		litCloud = air.cloud + air.eclipse
+		litRest = LIGHT_PAUSE
+		dark = environment.setHour(hour, sunDate, air)
+		fires.uniforms.uHour.value = hour
+		const mist = scene.fog as FogExp2
+		fires.uniforms.uFog.value = mist.density
+		fires.uniforms.uLit.value.copy(mist.color).multiplyScalar(1.15)
+		rain.light.copy(mist.color)
+		// Rain keeps people in.
+		crowding.awake.value = awakeAt(hour) * (1 - 0.55 * air.rain)
 		shadowStale = true
 	}
+	/** Brings the air `share` of the way to what the hour asks for. */
+	const breathe = (hour: number, share: number) => {
+		const next = weatherAt(date + days, date + days, hour, spell)
+		for (const key of Object.keys(next) as (keyof Weather)[])
+			next[key] = MathUtils.lerp(air[key], next[key], share)
+		air = next
+		AIR.uWet.value = air.wet
+		AIR.uRain.value = air.rain
+		AIR.uGreen.value = air.green
+		AIR.uFrost.value = air.frost
+		AIR.uWind.value = air.wind
+		fires.uniforms.uFires.value = air.fires
+		rain.scene.visible = air.rain > 0.01
+	}
+	breathe(options.hour, 1)
+	light(options.hour)
+	let flash = 0
+	const lightning = environment.sky.uniforms['uFlash'] as { value: number }
 	const gather = async () =>
 		createCrowd(await buildCrowd(world, zones), crowding)
 	let crowd = await gather()
@@ -489,6 +544,7 @@ export async function createScene(
 	// What is drawn to the screen itself needs other shaders.
 	renderer.setRenderTarget(film.picture)
 	await renderer.compileAsync(scene, camera)
+	let hourBefore = life.hour
 	let last = performance.now()
 	renderer.setAnimationLoop((now) => {
 		const elapsed = now - last
@@ -515,6 +571,13 @@ export async function createScene(
 		const floor =
 			Math.max(1.5, heightAt(camera.position.x, camera.position.z)) + 3
 		if (camera.position.y < floor) camera.position.y = floor
+		// Over the roofs, never through the walls.
+		const roof =
+			city.roofAt(camera.position.x, camera.position.z) + 2 - camera.position.y
+		if (roof > 0)
+			camera.position.y += options.still
+				? roof
+				: roof * (1 - Math.exp(-seconds * 8))
 
 		const altitude = camera.position.y - floor + 3
 		const near = MathUtils.clamp(altitude * 0.1, 0.8, 50)
@@ -543,10 +606,24 @@ export async function createScene(
 			life.reach,
 		)
 		people.update(life, camera)
-		if (Math.abs(life.hour - lit) > LIGHT_REST) {
-			light(life.hour)
-			options.onHour?.(life.hour)
+		if (life.hour < hourBefore - 12) {
+			days += 1
+			sunDate = date + days
 		}
+		hourBefore = life.hour
+		breathe(life.hour, options.still ? 1 : 1 - Math.exp(-seconds / 3))
+		litRest -= seconds
+		const turned = Math.abs(life.hour - lit) > LIGHT_REST
+		const clouded = Math.abs(air.cloud + air.eclipse - litCloud) > 0.03
+		if (turned || (clouded && litRest < 0)) {
+			light(life.hour)
+			if (turned) options.onHour?.(life.hour)
+		}
+		// One soft flash now and then; never a flicker.
+		if (!options.still && air.rain > 0.7 && Math.random() < seconds / 14)
+			flash = 1
+		flash *= Math.exp(-seconds * 5)
+		lightning.value = flash > 0.01 ? flash : 0
 		const shown = followed === undefined ? undefined : life.find(followed)
 		mark.visible = Boolean(shown?.seen)
 		if (shown)
@@ -574,7 +651,7 @@ export async function createScene(
 		environment.dome.position.copy(camera.position)
 		camera.updateMatrixWorld()
 
-		if (city.refresh(camera.position)) shadowStale = true
+		if (city.refresh(camera.position, flight?.eye[1])) shadowStale = true
 		const distance = camera.position.distanceTo(controls.target)
 		shadowRest -= seconds
 		let lamp: Frustum | undefined
@@ -603,8 +680,13 @@ export async function createScene(
 			crowd.root,
 			people.root,
 			...city.foliage,
+			fires.root,
 		])
-		film.render(scene, camera, sun.value)
+		fires.uniforms.uView.value.x =
+			(2 * Math.tan(MathUtils.degToRad(camera.fov / 2))) /
+			(height * renderer.getPixelRatio())
+		fires.update(renderer, controls.target, distance, dark)
+		film.render(scene, camera, sun.value, rain.scene)
 		placeLabels(width, height)
 	})
 
@@ -622,6 +704,11 @@ export async function createScene(
 		setHour(hour: number) {
 			life.setHour(hour)
 			light(hour)
+		},
+		/** Julian day that tells the season, and what weather is forced on it. */
+		setDate(next = date + days, forced?: Spell) {
+			date = next - days
+			spell = forced
 		},
 		setYear(year: number) {
 			life.setYear(year)
@@ -646,6 +733,8 @@ export async function createScene(
 			controls.dispose()
 			stopCrowd()
 			city.dispose()
+			fires.dispose()
+			rain.dispose()
 			film.dispose()
 			environment.dispose()
 			scene.traverse((object) => {

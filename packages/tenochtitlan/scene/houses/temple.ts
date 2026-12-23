@@ -1,9 +1,4 @@
-import {
-	CylinderGeometry,
-	IcosahedronGeometry,
-	SphereGeometry,
-	TorusGeometry,
-} from 'three'
+import { CylinderGeometry, SphereGeometry, TorusGeometry } from 'three'
 
 import { PAINT } from '../kit'
 import type { HouseModel } from '../kit'
@@ -18,7 +13,6 @@ const SHADE = '#d6cbb3'
 const BLACK = '#2a2522'
 const DARK = '#2e241c'
 const BONE = '#d9cfb4'
-const LEAF = '#56663a'
 
 // Heights: paved court, then three tiers of the platform.
 const FLOOR = 0.12
@@ -138,23 +132,6 @@ function banner(m: Mesher, x: number, z: number, h: number, paper: string) {
 	m.round([x, h, z], 0.3, 0, 0.6, paper, { sides: 6 })
 }
 
-function tree(m: Mesher, x: number, z: number) {
-	m.made('timber', () =>
-		m.round([x, 0, z], 0.28, 0.16, 2.8, PAINT.timber, { sides: 6 }),
-	)
-	m.made('plant', () => {
-		for (const [dx, y, dz, r] of [
-			[0, 3.6, 0, 1.35],
-			[0.7, 2.9, 0.4, 0.9],
-			[-0.6, 3, -0.5, 0.85],
-			[0.1, 4.6, -0.1, 0.85],
-		] as const)
-			m.add(new IcosahedronGeometry(r, 0), [x + dx, y, z + dz], LEAF, {
-				scale: [1, 0.8, 1],
-			})
-	})
-}
-
 /** Square sanctuary: open doorway west, painted walls, tall sloping crest. */
 function sanctuary(m: Mesher, wall: string, jamb: string) {
 	const x0 = 1.9
@@ -238,7 +215,7 @@ function huitzilopochtli(m: Mesher) {
 		}
 	})
 	m.box([5, 0, -8], [4.6, 0.35, 0.9], PAINT.stone)
-	tree(m, -7.6, -7.6)
+	m.tree('broad', [-7.6, 0, -7.6], 5.2)
 }
 
 function tlaloc(m: Mesher) {
@@ -289,8 +266,8 @@ function tlaloc(m: Mesher) {
 	for (const z of [-3.2, 3.2])
 		brazier(m, [0, TOP, z], 1, { sides: 8, color: BLUE })
 	for (const z of [-4.8, 4.8]) banner(m, -8.3, z, 5, BLUE)
-	tree(m, 6.8, -7.8)
-	tree(m, -7.6, -7.6)
+	m.tree('broad', [6.8, 0, -7.8], 5.2)
+	m.tree('broad', [-7.6, 0, -7.6], 5.2)
 }
 
 /** Round temple of the wind behind a square front, with a conical roof. */
@@ -373,7 +350,7 @@ function ehecatl(m: Mesher) {
 	for (const z of [-4.6, 4.6]) brazier(m, [-6.8, FLOOR, z], 1, { sides: 8 })
 	banner(m, -7.4, 7.8, 5.5, BLACK)
 	banner(m, -8.3, -4.8, 5, RED)
-	tree(m, -7.6, -7.6)
+	m.tree('broad', [-7.6, 0, -7.6], 5.2)
 }
 
 export const temple: HouseModel = {

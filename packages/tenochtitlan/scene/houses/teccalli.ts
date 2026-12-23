@@ -1,4 +1,4 @@
-import { IcosahedronGeometry, OctahedronGeometry } from 'three'
+import { OctahedronGeometry } from 'three'
 
 import { PAINT } from '../kit'
 import type { HouseModel } from '../kit'
@@ -22,7 +22,6 @@ const FRONT = 1.6
 const FLOOR = 0.06
 
 const head = new OctahedronGeometry(1, 0)
-const crown = new IcosahedronGeometry(1, 0)
 
 /** Upright quad facing -z. */
 function quad(
@@ -223,14 +222,6 @@ function lodge(m: Mesher, side: number, band: string) {
 	})
 }
 
-function tree(m: Mesher, x: number, z: number) {
-	m.round([x, 0, z], 0.2, 0.12, 2.2, PAINT.timber, { sides: 5 })
-	m.made('plant', () => {
-		m.add(crown, [x, 2.9, z], '#4f6b35', { scale: [1.3, 1, 1.3] })
-		m.add(crown, [x + 0.3, 3.7, z - 0.2], '#62803f', { scale: [0.8, 0.7, 0.8] })
-	})
-}
-
 /** A standard by the gate: pole, cotton banner, feather tuft. */
 function standard(m: Mesher, x: number, color: string) {
 	m.box([x, 0, -8.2], [0.1, 4.6, 0.1], PAINT.timber)
@@ -278,7 +269,7 @@ export const teccalli: HouseModel = {
 			shared(m, RED)
 			litigants(m, parties)
 			cage(m, 8.4, -5.6)
-			tree(m, -8.4, -5.8)
+			m.tree('broad', [-8.4, 0, -5.8], 4.3)
 			for (const s of [-1, 1])
 				brazier(m, [s * 8.4, BASE, 2.6], 0.8, {
 					color: PAINT.stone,
@@ -299,7 +290,7 @@ export const teccalli: HouseModel = {
 			litigants(m, parties.slice(0, 5))
 			lodge(m, 1, BLUE)
 			cage(m, -8.4, -5.6)
-			tree(m, -8.6, -1.2)
+			m.tree('broad', [-8.6, 0, -1.2], 4.3)
 			for (let i = 0; i < 6; i++) {
 				const x = -9 + i * 3.6
 				m.box([x, BASE + H + 0.45, 2.45], [0.8, 0.3, 0.26], STUCCO)

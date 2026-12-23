@@ -25,7 +25,7 @@ export const GAME_COPY: Record<Locale, GameCopy> = {
 		title: 'El juego',
 		paragraphs: [
 			'Esta misma ciudad se está convirtiendo en un juego para iPhone y iPad, ahora en pruebas. Empieza en 1325 con unas casas de carrizo en un islote lodoso y sigue seis reinados, hasta 1519. Cada reinado pone metas, y la tierra se le gana al lago manzana por manzana.',
-			'Es ante todo un juego de construir ciudad, en la línea de Imperivm Civitas y Nova Roma. Las familias necesitan maíz, agua dulce, un mercado y un templo. Los talleres convierten algodón, barro y obsidiana en bienes. Seis dioses esperan sus fiestas, y descuidarlos cuesta. Hay guerra, pero con embajadas, matrimonios y comercio se gana cada provincia sin una batalla.',
+			'Es ante todo un juego de construir ciudad, en la línea de Imperivm Civitas y Nova Roma. Las familias necesitan maíz, agua dulce, un mercado y un templo. Los talleres convierten algodón, barro y obsidiana en bienes. Seis dioses esperan sus fiestas, y descuidarlos cuesta. Hay guerra, pero con embajadas, matrimonios y comercio se puede ganar cada provincia sin una batalla.',
 			'Cada persona en la calle tiene casa, edad y oficio. Despierta, va por agua, trabaja, come, reza y duerme. Al tocarla, el juego dice qué hace y qué le falta.',
 			'Los años malos son los registrados: la inundación de 1449, el hambre de Uno Conejo en 1454, el temblor de 1475. El cambio menudo es el cacao y las sumas mayores se cuentan en quachtli, mantas de algodón. No hay monedas, porque no las había.',
 		],

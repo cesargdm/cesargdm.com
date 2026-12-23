@@ -7,11 +7,12 @@ import { LANDMARKS } from '../data'
 import type { Building, Ground, GroundKind, World } from '../world'
 
 import { SMALL } from './device'
+import type { createFires, Fire } from './fires'
 import { HOUSE_MODELS } from './houses'
 import { LANDMARK_MODELS } from './landmarks'
 import { drawWorks, linesGeometry } from './lines'
 import { Mesher } from './mesher'
-import type { Placement } from './mesher'
+import type { Placement, Point, Tree } from './mesher'
 import {
 	CROPS,
 	GROUND_MODELS,
@@ -20,10 +21,12 @@ import {
 	TREE,
 	WEEDS,
 	WILLOW,
+	matchShades,
 } from './models'
 import type { Model } from './models'
 import { createPool } from './pool'
 import type { Item } from './pool'
+import { roofOver } from './roofs'
 import { drawSite, isSite } from './sites'
 import type { Site } from './sites'
 import { createStatues } from './statues'
@@ -47,7 +50,9 @@ async function drawHouses() {
 	const houses = new Map<string, Model>()
 	for (const [kind, { w, d, variants, plain }] of Object.entries(HOUSE_MODELS))
 		for (const [i, draw] of variants.entries()) {
-			houses.set(`${kind}|${i}`, model(w, d, draw, plain))
+			const house = model(w, d, draw, plain)
+			matchShades(house)
+			houses.set(`${kind}|${i}`, house)
 			await breathe()
 		}
 	return houses
@@ -77,6 +82,7 @@ export async function createCityView(
 	world: World,
 	materials: { building: Material; ground: Material; foliage: Material },
 	heightAt: (x: number, z: number) => number,
+	fires: Pick<ReturnType<typeof createFires>, 'set'>,
 	carver?: Worker,
 ) {
 	const root = new Group()
@@ -109,6 +115,27 @@ export async function createCityView(
 	const pools = [housePools, groundPools, treePools].flatMap((map) => [
 		...map.values(),
 	])
+
+	/** The trees that stand in a building, `spot` being where it stands. */
+	const planted = (
+		trees: Tree[],
+		spot: (at: Point) => readonly [x: number, y: number, z: number],
+		scale = 1,
+	) => {
+		const found = new Map<Model, Item[]>()
+		for (const { kind, at, h } of trees) {
+			const [tree, tall] = kind === 'broad' ? [TREE, 6.4] : [WILLOW, 10.2]
+			const [x, y, z] = spot(at)
+			const size = (h * scale) / tall
+			const angle = (x * 7.3 + z * 3.1) % 6.3
+			const item = { x, y, z, angle, w: size, h: size, d: size }
+			push(found, tree, { ...item, tint: '#ffffff' })
+		}
+		return found
+	}
+	const plantAll = (key: string, trees?: Map<Model, Item[]>) => {
+		for (const [tree, pool] of treePools) pool.set(key, trees?.get(tree))
+	}
 
 	const pick = (list: string[], rand: () => number) =>
 		list[Math.floor(rand() * list.length)]!
@@ -210,7 +237,7 @@ export async function createCityView(
 
 		const land = groundIn(ground)
 		for (const [kind, pool] of groundPools) pool.set(key, land.ground.get(kind))
-		for (const [tree, pool] of treePools) pool.set(key, land.trees.get(tree))
+		plantAll(key, land.trees)
 
 		const mesher = new Mesher()
 		drawWorks(mesher, world, ground)
@@ -273,7 +300,34 @@ export async function createCityView(
 				building: building.id,
 			})
 		}
-		for (const [kind, pool] of housePools) pool.set(key, byKind.get(kind))
+		const lit: Fire[] = []
+		const trees = new Map<Model, Item[]>()
+		for (const [kind, pool] of housePools) {
+			const items = byKind.get(kind)
+			pool.set(key, items)
+			const model = houses.get(kind)!
+			for (const item of items ?? []) {
+				// Nobody cooks in a house still going up.
+				if ((world.buildings.get(item.building!)?.built ?? 1) < 1) continue
+				const cos = Math.cos(item.angle)
+				const sin = Math.sin(item.angle)
+				const spot = (at: Point) => {
+					const x = (at[0] * item.w) / model.w
+					const z = (at[2] * item.d) / model.d
+					return [
+						item.x + x * cos + z * sin,
+						item.y + at[1] * item.h,
+						item.z - x * sin + z * cos,
+					] as const
+				}
+				for (const { at, ...fire } of model.fires)
+					lit.push({ ...fire, at: spot(at) })
+				for (const [tree, found] of planted(model.trees, spot))
+					for (const one of found) push(trees, tree, one)
+			}
+		}
+		plantAll(`${key} yards`, trees)
+		fires.set(key, lit)
 	}
 	const chunksOf = (only?: Set<string>) => {
 		const found = new Map<string, Chunk>()
@@ -299,7 +353,14 @@ export async function createCityView(
 
 	const landmarks = new Map<
 		number,
-		{ body: Mesh; detail: Mesh; reach: number; pieces: Placement[] }
+		{
+			body: Mesh
+			detail: Mesh
+			reach: number
+			pieces: Placement[]
+			fires: Fire[]
+			trees: Tree[]
+		}
 	>()
 	const drawLandmark = (building: Building) => {
 		const mark = LANDMARKS.find((item) => item.id === building.landmark)
@@ -316,6 +377,8 @@ export async function createCityView(
 			}
 			landmarks.delete(building.id)
 			statues.set(building.id, [], { x: 0, y: 0, z: 0, scale: 1 })
+			fires.set(building.id, [])
+			plantAll(`landmark ${building.id}`)
 			return
 		}
 		let shown = drawn
@@ -338,6 +401,8 @@ export async function createCityView(
 				detail,
 				reach: Math.max(mark.w, mark.d) / 2,
 				pieces: mesher.pieces,
+				fires: mesher.fires,
+				trees: mesher.trees,
 			}
 			landmarks.set(building.id, shown)
 		}
@@ -347,6 +412,17 @@ export async function createCityView(
 		}
 		const { x, base: y, z } = building
 		statues.set(building.id, shown.pieces, { x, y, z, scale })
+		const spot = (at: Point) =>
+			[x + at[0] * scale, y + at[1] * scale, z + at[2] * scale] as const
+		fires.set(
+			building.id,
+			shown.fires.map(({ at, size: tall, kind }) => ({
+				at: spot(at),
+				size: tall * scale,
+				kind,
+			})),
+		)
+		plantAll(`landmark ${building.id}`, planted(shown.trees, spot, scale))
 	}
 
 	let lines: Mesh | undefined
@@ -405,6 +481,36 @@ export async function createCityView(
 	return {
 		root,
 		foliage: [...treePools.values()].flatMap(({ meshes }) => meshes),
+		/** Height of whatever is built at a spot. */
+		roofAt(x: number, z: number) {
+			const building = world.buildingAt(x, z)
+			if (!building) return -Infinity
+			const cos = Math.cos(building.angle)
+			const sin = Math.sin(building.angle)
+			const [dx, dz] = [x - building.x, z - building.z]
+			const [u, w] = [dx * cos - dz * sin, dx * sin + dz * cos]
+			const mark = landmarks.get(building.id)
+			if (mark) {
+				const { x: scale } = mark.body.scale
+				return (
+					building.base +
+					roofOver(mark.body.geometry, u / scale, w / scale) * scale
+				)
+			}
+			if (building.kind === 'landmark') return -Infinity
+			const { variants } = HOUSE_MODELS[building.kind]
+			const model = houses.get(
+				`${building.kind}|${building.id % variants.length}`,
+			)!
+			return (
+				floorOf(building) +
+				roofOver(
+					model.geometry,
+					(u * model.w) / building.w,
+					(w * model.d) / building.d,
+				)
+			)
+		},
 		modelOf: (kind: string) => houses.get(`${kind}|0`)!,
 		pickable: () => [
 			...[...sites.values()].flatMap(({ meshes }) => meshes),
@@ -431,8 +537,8 @@ export async function createCityView(
 					}
 		},
 		/** Redraws changed chunks; true when anything changed. */
-		refresh(eye: Vector3) {
-			let raised = statues.update(eye)
+		refresh(eye: Vector3, bound?: Vector3) {
+			let raised = statues.update(eye, bound)
 			for (const building of dirtySites) {
 				dirtySites.delete(building)
 				// One redrawn a frame is as many as nobody notices.

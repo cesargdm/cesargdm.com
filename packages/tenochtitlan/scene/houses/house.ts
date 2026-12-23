@@ -124,6 +124,9 @@ function cell(
 		w: [x1 - t - 0.04, door.at, 0.05, 2],
 	}
 	const [ix, iz, iw, id] = inner[door.side]
+	// The hearth of the room, which glows in the doorway.
+	const [ox, oz] = { s: [0, 0.8], e: [0.8, 0], w: [-0.8, 0] }[door.side]
+	m.fire([ix + ox!, 0.1, iz + oz!], 0.34, 'hearth')
 	m.box(
 		[ix, 0, iz],
 		[Math.min(iw, w - 2 * t), h - 0.05, Math.min(id, d - 2 * t)],

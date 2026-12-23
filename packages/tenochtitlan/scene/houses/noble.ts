@@ -1,8 +1,4 @@
-import {
-	IcosahedronGeometry,
-	OctahedronGeometry,
-	TetrahedronGeometry,
-} from 'three'
+import { OctahedronGeometry, TetrahedronGeometry } from 'three'
 
 import { random } from '../../city'
 import { PAINT } from '../kit'
@@ -22,7 +18,6 @@ const FLOWERS = ['#b8342a', '#d9a21b', '#e9e1d0', '#a34a73']
 const BASE = 1.2
 const H = 3.4
 
-const leaf = new IcosahedronGeometry(1, 0)
 const clump = new OctahedronGeometry(1)
 const bloom = new TetrahedronGeometry(1)
 
@@ -206,24 +201,6 @@ function bed(
 					turn: [next() * 3, next() * 3, 0],
 				},
 			)
-	})
-}
-
-function tree(m: Mesher, x: number, y: number, z: number) {
-	m.round([x, y, z], 0.16, 0.1, 2, PAINT.timber, { sides: 5 })
-	m.made('plant', () => {
-		m.add(leaf, [x, y + 2.5, z], LEAF, { scale: [1.05, 0.85, 1.05] })
-		m.add(clump, [x + 0.3, y + 3.2, z - 0.2], '#62803f', {
-			scale: [0.7, 0.6, 0.7],
-		})
-		for (const [dx, dy, dz] of [
-			[0.9, 2.7, 0.3],
-			[-0.8, 2.9, -0.4],
-			[0.1, 3.8, 0.1],
-		] as const)
-			m.add(bloom, [x + dx, y + dy, z + dz], FLOWERS[0]!, {
-				scale: [0.18, 0.18, 0.18],
-			})
 	})
 }
 
@@ -413,8 +390,8 @@ export const noble: HouseModel = {
 			awning(m, 0, BASE + H, 9.2, 6.2, 7, BLUE)
 			for (const side of [-1, 1])
 				bed(m, side * 11.3, BASE + H, -0.4, 1.6, 6, side + 3)
-			tree(m, -7.2, BASE, -4.4)
-			tree(m, 7.2, BASE, -4.4)
+			m.tree('broad', [-7.2, BASE, -4.4], 3.9)
+			m.tree('broad', [7.2, BASE, -4.4], 3.9)
 		},
 		// Gate house: an upper room looks over the street, merlons crown the hall.
 		(m) => {
@@ -440,8 +417,8 @@ export const noble: HouseModel = {
 			stair(m, 7.6)
 			for (const side of [-1, 1])
 				awning(m, side * 8, BASE + H, 11, 7, 6, side < 0 ? BLUE : OCHRE)
-			tree(m, -7.2, BASE, 3.4)
-			tree(m, -7.2, BASE, -4.4)
+			m.tree('broad', [-7.2, BASE, 3.4], 3.9)
+			m.tree('broad', [-7.2, BASE, -4.4], 3.9)
 			bed(m, 7.3, BASE, -4.6, 1.7, 1.7, 0)
 			bed(m, -10.9, BASE + H, -3, 2.8, 3, 1)
 		},

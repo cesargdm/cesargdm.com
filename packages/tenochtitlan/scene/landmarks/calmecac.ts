@@ -333,23 +333,7 @@ function crest(
 }
 
 function shrub(m: Mesher, x: number, z: number, size: number) {
-	m.box([x, 0, z], [1.5, 0.35, 1.5], C.stucco, { top: C.soil })
-	m.made('timber', () =>
-		m.round([x, 0.35, z], 0.14, 0.09, size * 1.1, C.timber, { sides: 6 }),
-	)
-	m.made('plant', () => {
-		for (const [dx, dy, dz, r] of [
-			[0, 1.35, 0, 0.62],
-			[0.35, 1, 0.2, 0.45],
-			[-0.3, 1.05, -0.25, 0.42],
-		] as const)
-			m.add(
-				new IcosahedronGeometry(r * size, 0),
-				[x + dx * size, 0.35 + dy * size, z + dz * size],
-				C.leaf,
-				{ scale: [1, 0.85, 1] },
-			)
-	})
+	m.tree('broad', [x, 0, z], 2.4 * size)
 }
 
 function maguey(m: Mesher, x: number, y: number, z: number, seed: number) {

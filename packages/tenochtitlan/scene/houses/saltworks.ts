@@ -182,6 +182,7 @@ function hearth(m: Mesher, x: number, z: number, pots: number) {
 			const px = x + (i - (pots - 1) / 2) * 1.15
 			m.box([px, 0.04, z - 0.73], [0.46, 0.38, 0.08], C.soot)
 			m.box([px, 0.05, z - 0.775], [0.3, 0.14, 0.04], C.ember)
+			m.fire([px, 0.05, z - 0.85], 0.4, 'oven')
 			ware(m, 'basin', [px, 0.58, z], {
 				h: 0.32,
 				color: SOOTY,

@@ -424,8 +424,8 @@ function bodies(m: Mesher) {
 		// The north half carries a second moulding; the south half does not.
 		for (const [face, u] of [
 			[0, [0, 1]],
-			[1, [0, 0.5]],
-			[3, [0.5, 1]],
+			[1, [0.5, 1]],
+			[3, [0, 0.5]],
 		] as [number, [number, number]][]) {
 			const f = side(low, high, face)
 			f.panel(m, u, [0.72, 0.82], C.shade, 0.14)
@@ -598,7 +598,7 @@ function platform(m: Mesher) {
 		m.box([-40.9, 0, z * 24.3], [1.8, PLATFORM + 0.05, 1], C.shade)
 		body(m, z, z < 0 ? C.blue : C.ochre)
 	}
-	m.piece('serpent-half', [-40.55, 0, 0], 0, 1.4)
+	m.piece('serpent-half', [-42, 0, 0], 0, 1.4)
 	// Heads set into the other three sides, each between two braziers.
 	for (const [p, angle, north] of [
 		[[6, 0.15, -37.7], -Math.PI / 2, true],

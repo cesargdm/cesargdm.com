@@ -104,8 +104,11 @@ export function createStatues(material: Material, carver?: Worker) {
 			places.set(id, { group, statues })
 			root.add(group)
 		},
-		/** Chooses how finely each is shown; true when a newly carved one appears. */
-		update(eye: Vector3) {
+		/**
+		 * Chooses how finely each is shown; true when a newly carved one appears.
+		 * `bound` is where the eye is flying to: that is carved on the way.
+		 */
+		update(eye: Vector3, bound = eye) {
 			let next:
 				| { name: PieceName; level: keyof Shapes; away: number }
 				| undefined
@@ -118,9 +121,11 @@ export function createStatues(material: Material, carver?: Worker) {
 					const shape = (near && fine) || rough
 					mesh.visible = seen && shape !== undefined
 					if (shape) mesh.geometry = shape
-					if (!seen || (rough && (!near || fine))) continue
-					if (next && next.away < away) continue
-					next = { name, level: rough ? 'fine' : 'rough', away }
+					const soon = Math.min(away, at.distanceTo(bound))
+					if (soon >= reach * SEEN) continue
+					if (rough && (soon >= FINE_WITHIN || fine)) continue
+					if (next && next.away < soon) continue
+					next = { name, level: rough ? 'fine' : 'rough', away: soon }
 				}
 			if (next && !busy) void carve(next.name, next.level)
 			const changed = arrived

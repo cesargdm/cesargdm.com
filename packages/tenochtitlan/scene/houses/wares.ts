@@ -36,6 +36,7 @@ export function cooking(m: Mesher, x: number, y: number, z: number, angle = 0) {
 			}
 		})
 		m.box([0, 0, 0], [0.2, 0.05, 0.2], '#c8641f')
+		m.fire([0, 0.02, 0], 0.32, 'hearth')
 		ware(m, 'olla', [0, 0.07, 0], { color: SOOTY, bare: true })
 		ware(m, 'comal', [-0.62, 0, 0])
 		utensils(m, 0.55, 0, 0)

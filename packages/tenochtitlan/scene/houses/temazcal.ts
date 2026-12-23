@@ -153,6 +153,7 @@ function firebox(m: Mesher, x: number, z: number, angle = 0) {
 				{ sides: 4 },
 			)
 		m.box([0, 1.06, -0.57], [0.7, 0.2, 0.04], C.soot)
+		m.fire([0, 0.1, -0.4], 0.6, 'oven')
 		m.made('timber', () => {
 			for (const k of [-0.14, 0.12])
 				m.box([k, 0.07, -0.75], [0.11, 0.1, 0.8], PAINT.timber, {

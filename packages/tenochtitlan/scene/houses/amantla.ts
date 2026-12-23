@@ -337,6 +337,7 @@ function forge(m: Mesher, x: number, z: number, angle: number) {
 			[-0.02, 0.17],
 		] as const)
 			m.box([px, 0.42, pz], [0.14, 0.07, 0.13], '#e0621f')
+		m.fire([0, 0.45, 0], 0.4, 'oven')
 		m.box([0.02, 0.43, -0.15], [0.14, 0.14, 0.14], '#6b4636')
 		m.box([-0.55, 0.46, 0.2], [0.8, 0.05, 0.05], '#b9a36a', { angle: 0.35 })
 	})

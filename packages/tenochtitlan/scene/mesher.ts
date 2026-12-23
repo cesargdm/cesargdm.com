@@ -8,6 +8,7 @@ import {
 	Vector3,
 } from 'three'
 
+import type { Fire, FireKind } from './fires'
 import { PAINT } from './kit'
 import { part } from './part'
 import type { Face } from './part'
@@ -74,6 +75,9 @@ const CELLS = {
 } as const
 export type Leaves = keyof typeof CELLS
 
+/** A leafy tree `h` metres tall. */
+export type Tree = { kind: 'broad' | 'willow'; at: Point; h: number }
+
 export class Buffers {
 	readonly position: number[] = []
 	readonly normal: number[] = []
@@ -136,6 +140,8 @@ export type Placement = {
 
 export class Mesher {
 	readonly pieces: Placement[] = []
+	readonly fires: Fire[] = []
+	readonly trees: Tree[] = []
 	private rounded = false
 	private readonly base = new Buffers()
 	private readonly fine: Buffers
@@ -286,12 +292,24 @@ export class Mesher {
 	/** A sculpture from pieces.ts, facing west unless turned; drawn apart. */
 	piece(name: PieceName, at: Point, angle = 0, scale = 1) {
 		const { sin, cos } = this.frame
+		if (name.startsWith('brazier'))
+			this.fire([at[0], at[1] + 1.25 * scale, at[2]], 0.75 * scale, 'altar')
 		this.pieces.push({
 			name,
 			at: this.toWorld(at),
 			angle: Math.atan2(sin, cos) + angle,
 			scale,
 		})
+	}
+
+	/** Flames `size` metres tall, with their light and their smoke. */
+	fire(at: Point, size: number, kind: FireKind) {
+		this.fires.push({ at: this.toWorld(at), size, kind })
+	}
+
+	/** Leaves need a material of their own, so the city plants these itself. */
+	tree(kind: Tree['kind'], at: Point, h: number) {
+		this.trees.push({ kind, at: this.toWorld(at), h })
 	}
 
 	/** Any three.js geometry, for rounded or sculpted shapes. */

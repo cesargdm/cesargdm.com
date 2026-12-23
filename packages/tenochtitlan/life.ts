@@ -662,6 +662,10 @@ type Resident = Figure & {
 	track?: Track | undefined
 	/** Seconds since the ground under them was looked up. */
 	lift: number
+	/** Place among those of the house. */
+	nth: number
+	/** Where they stood when `leg` brought them to its place. */
+	came?: { leg: Leg; spot: Vec2 }
 }
 type Household = {
 	building: Building
@@ -892,6 +896,7 @@ export function createLife(world: World, options: LifeOptions) {
 					seen: false,
 					seed,
 					lift: 0,
+					nth: index,
 				}
 			},
 		)
@@ -918,10 +923,13 @@ export function createLife(world: World, options: LifeOptions) {
 					(Math.floor(ring / 2) - 0.5) * area.d * 0.5 + Math.sin(angle) * 0.75,
 				)
 			}
+			// Evenly scattered (Roberts, R2), so no two of a house stand in one spot.
+			const k = person.nth + n * 13
+			const start = person.citizen.home.id
 			return at(
 				area,
-				(chance(seed, 45, n) - 0.5) * area.w * 0.86,
-				(chance(seed, 46, n) - 0.5) * area.d * 0.86,
+				(((chance(start, 45) + k * 0.754_877_7) % 1) - 0.5) * area.w * 0.86,
+				(((chance(start, 46) + k * 0.569_840_3) % 1) - 0.5) * area.d * 0.86,
 			)
 		}
 		const to = spot(turn)
@@ -930,7 +938,7 @@ export function createLife(world: World, options: LifeOptions) {
 				chance(seed, 42) -
 				Math.floor(seconds / lively + chance(seed, 42))) *
 			lively
-		return { from: spot(turn - 1), to, since, turn }
+		return { from: turn ? spot(turn - 1) : undefined, to, since, turn }
 	}
 
 	const secondsAt = (time: number) => time / DAY_RATE
@@ -981,8 +989,13 @@ export function createLife(world: World, options: LifeOptions) {
 			person.seen = false
 			return
 		}
-		const { from, to, since, turn } = place
-		const length = turn > 0 ? gapTo(from, to) : 0
+		if (person.came?.leg !== leg) {
+			const near = person.seen && gapTo([person.x, person.z], place.to) < 40
+			person.came = { leg, spot: near ? [person.x, person.z] : place.to }
+		}
+		const { to, since, turn } = place
+		const from = place.from ?? person.came.spot
+		const length = gapTo(from, to)
 		const pace = leg.task === 'play' ? 2 : 0.7
 		const share = Math.min(1, length ? (since * pace) / length : 1)
 		person.walking = share < 1

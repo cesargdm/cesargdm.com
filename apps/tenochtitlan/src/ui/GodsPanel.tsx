@@ -25,7 +25,7 @@ export default function GodsPanel({ game, locale, act }: Desk) {
 							<Bar value={gods[god] / 100} label={copy.gods[god].name} />
 						</View>
 					</Row>
-					<Say color={game.boon(god) < 1 ? COLOR.red : COLOR.faint}>
+					<Say color={game.boon(god) > 1 ? COLOR.jade : COLOR.faint}>
 						{copy.gods[god].about}
 					</Say>
 					{wish?.god === god ? (
@@ -74,7 +74,7 @@ export default function GodsPanel({ game, locale, act }: Desk) {
 							<Cost cost={game.feastCost(id)} game={game} locale={locale} />
 						</View>
 						<Button
-							label={copy.ui.keep}
+							label={kept ? copy.ui.kept : copy.ui.keep}
 							on={kept}
 							onPress={() => {
 								act(() => {

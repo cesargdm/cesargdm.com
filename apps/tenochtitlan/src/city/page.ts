@@ -222,6 +222,10 @@ async function open(locale: Locale, state: State | undefined) {
 					made.setYear(order.year)
 					break
 				}
+				case 'date': {
+					made.setDate(order.date, order.spell)
+					break
+				}
 				case 'follow': {
 					following = order.id ?? undefined
 					made.follow(following)

@@ -1,4 +1,3 @@
-import { useState } from 'react'
 import { Image, Pressable, ScrollView, StyleSheet, View } from 'react-native'
 
 import { GAME_COPY } from '../game/copy'
@@ -139,7 +138,7 @@ function Building({
 		>
 			<Preview kind={kind} width={WIDTH} />
 			<View style={s.text}>
-				<Say as="strong" lines={1}>
+				<Say as="strong" lines={2}>
 					{name}
 				</Say>
 				{closed ? (

@@ -1,4 +1,4 @@
-import { Color, Mesh } from 'three'
+import { Color, Euler, Matrix4, Mesh, Quaternion, Vector3 } from 'three'
 import type { BufferGeometry, Material } from 'three'
 
 import { random } from '../city'
@@ -25,6 +25,8 @@ const PLANK = '#a58457'
 const SOIL = '#7d6850'
 const LIME = '#e9e3d6'
 const FOOTING = 0.45
+/** What comes with the plaster or after it. */
+const LATE = new Set<Surface>(['plant', 'thatch', 'carved', 'goods', 'clay'])
 const WALL = 0.42
 /** Shares of the work: clearing the ground, then walls, then plaster. */
 const CLEARED = 0.08
@@ -39,7 +41,8 @@ function isDark(color: string) {
 	let known = dark.get(color)
 	if (known === undefined) {
 		const { r, g, b } = new Color(color)
-		known = r * 0.3 + g * 0.6 + b * 0.1 < 0.045
+		// Doorways are drawn dark; dark paint is not one.
+		known = Math.max(r, g, b) < 0.05
 		dark.set(color, known)
 	}
 	return known
@@ -79,7 +82,7 @@ class Rising extends Mesher {
 			return
 		}
 		const surface = this.surfaceOf(color)
-		if (surface === 'plant' || surface === 'thatch') return
+		if (LATE.has(surface)) return
 		if (surface !== 'stucco' || isDark(color)) {
 			draw(color)
 			return
@@ -204,9 +207,25 @@ class Rising extends Mesher {
 	) {
 		const [x, y, z] = this.toWorld(at)
 		if (this.missing(at)) return
+		// Cut off level with the walls.
+		const solid = source.clone()
+		solid.applyMatrix4(
+			new Matrix4().compose(
+				new Vector3(),
+				new Quaternion().setFromEuler(
+					new Euler(...(options.turn ?? [0, 0, 0])),
+				),
+				new Vector3(...(options.scale ?? [1, 1, 1])),
+			),
+		)
+		const corners = solid.getAttribute('position')
+		const cut = this.cutAt(x, z) - y
+		for (let i = 0; i < corners.count; i++)
+			corners.setY(i, Math.min(cut, corners.getY(i)))
 		this.paint(y, x + z, color, (tone) => {
-			super.add(source, at, tone, options)
+			super.add(solid, at, tone)
 		})
+		solid.dispose()
 	}
 }
 

@@ -5,6 +5,9 @@ import { overlaps, World } from '@city/world'
 /** Two long house sites, or a house site with raised fields on both sides. */
 export type Use = 'lots' | 'fields'
 
+/** Width of the house site between raised fields. */
+export const FIELD_LOT = 34
+
 /** Places of the walled compounds in `City.blocks`. */
 export const COMPOUND = {
 	precinct: 0,
@@ -201,7 +204,11 @@ export class Land {
 
 	private layFields(block: Block) {
 		const middle = (block.x0 + block.x1) / 2
-		const site = { ...block, x0: middle - 17, x1: middle + 17 }
+		const site = {
+			...block,
+			x0: middle - FIELD_LOT / 2,
+			x1: middle + FIELD_LOT / 2,
+		}
 		this.strip('lot', site)
 		const count = Math.round((block.z1 - block.z0) / 9.5)
 		const pitch = (block.z1 - block.z0) / count

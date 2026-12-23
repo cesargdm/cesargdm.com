@@ -390,6 +390,7 @@ export function brazier(
 	}: { color?: string; band?: string; angle?: number; sides?: number } = {},
 ) {
 	const lean = sides <= 10
+	m.fire([x, y + 0.92 * h, z], 0.7 * h, 'altar')
 	m.made('clay', () =>
 		m.at(x, y, z, angle, () => {
 			const rings = [

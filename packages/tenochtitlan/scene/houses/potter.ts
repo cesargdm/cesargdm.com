@@ -260,6 +260,7 @@ function firing(m: Mesher, x: number, z: number, seed: number) {
 				angle: a,
 			})
 		}
+		m.fire([0, 0.3, 0], 0.9, 'oven')
 		// Sherds shingled over the top, and fuel leaning in from the windward side.
 		m.made('clay', () => {
 			for (let i = 0; i < 6; i++) {

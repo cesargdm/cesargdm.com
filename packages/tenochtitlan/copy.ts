@@ -7,9 +7,12 @@ type Copy = {
 	description: string
 	loading: string
 	error: string
+	lost: string
 	noscript: string
 	canvas: string
 	help: string
+	touch: string
+	rain: string
 	hour: string
 	places: string
 	close: string
@@ -35,9 +38,12 @@ export const TENOCHTITLAN_COPY: Record<Locale, Copy> = {
 			'The Mexica capital in November 1519, at true scale and on its real coordinates: temples, canals, chinampas and causeways on Lake Texcoco. Explore it on foot or from the air.',
 		loading: 'Building the city…',
 		error: 'The 3D view could not start. The places are listed below.',
+		lost: 'The 3D view stopped. Reload the page to see it again.',
 		noscript: 'The 3D view needs JavaScript. The places are listed below.',
 		canvas: '3D view of Tenochtitlan',
 		help: 'Drag to move · right-drag to turn · scroll to zoom · WASD, Q/E, R/F',
+		touch: 'Drag to move · pinch to zoom · two fingers to turn · tap a person',
+		rain: 'Rain',
 		hour: 'Time of day',
 		places: 'Go to',
 		close: 'Close',
@@ -107,10 +113,14 @@ export const TENOCHTITLAN_COPY: Record<Locale, Copy> = {
 			'La capital mexica en noviembre de 1519, a escala real y en sus coordenadas: templos, canales, chinampas y calzadas sobre el lago de Texcoco. Recórrela a pie o desde el aire.',
 		loading: 'Construyendo la ciudad…',
 		error: 'No se pudo iniciar la vista 3D. Los lugares están listados abajo.',
+		lost: 'La vista 3D se detuvo. Recarga la página para verla de nuevo.',
 		noscript:
 			'La vista 3D necesita JavaScript. Los lugares están listados abajo.',
 		canvas: 'Vista 3D de Tenochtitlan',
 		help: 'Arrastra para mover · clic derecho para girar · rueda para acercar · WASD, Q/E, R/F',
+		touch:
+			'Arrastra para mover · pellizca para acercar · dos dedos para girar · toca a una persona',
+		rain: 'Lluvia',
 		hour: 'Hora del día',
 		places: 'Ir a',
 		close: 'Cerrar',

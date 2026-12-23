@@ -63,7 +63,8 @@ const LEFTWARD = new Set<Province>([
 	'tepequacuilco',
 	'tlaxcallan',
 	'xoconochco',
-	'cuetlaxtlan',
+	'tepeacac',
+	'tuluca',
 ])
 
 const placed = (view: MapView, [lat, lon]: LatLon) => {
@@ -103,6 +104,10 @@ export default function EmpireMap({
 	const [left, top] = placed('empire', [VIEWS.valley[3], VIEWS.valley[0]])
 	const [right, bottom] = placed('empire', [VIEWS.valley[2], VIEWS.valley[1]])
 	const [homeX, homeY] = placed(view, ORIGIN)
+	const towns = shown.filter((id) => {
+		const { at } = provinceRule(id)
+		return inside(view, at) && (view === 'valley' || !inside('valley', at))
+	})
 	return (
 		<View style={s.frame}>
 			<Row>
@@ -143,61 +148,53 @@ export default function EmpireMap({
 					)}
 				</Svg>
 				<View style={[s.home, { left: `${homeX}%`, top: `${homeY}%` }]} />
-				{shown
-					.filter(
-						(id) =>
-							inside(view, provinceRule(id).at) &&
-							(view === 'valley' || !inside('valley', provinceRule(id).at)),
-					)
-					.map((id) => {
-						const { at, name, flower, chapter: from } = provinceRule(id)
-						const { status, burden } = provinces[id]
-						const [x, y] = placed(view, at)
-						const leftward = LEFTWARD.has(id)
-						return (
-							<Pressable
-								key={id}
-								accessibilityRole="button"
-								accessibilityLabel={name}
-								accessibilityState={{ selected: chosen === id }}
-								hitSlop={4}
-								onPress={() => {
-									choose(id)
-								}}
+				{towns.map((id) => {
+					const { at, name, flower, chapter: from } = provinceRule(id)
+					const { status, burden } = provinces[id]
+					const [x, y] = placed(view, at)
+					const leftward = LEFTWARD.has(id)
+					return (
+						<Pressable
+							key={id}
+							accessibilityRole="button"
+							accessibilityLabel={name}
+							accessibilityState={{ selected: chosen === id }}
+							hitSlop={4}
+							onPress={() => {
+								choose(id)
+							}}
+							style={[
+								s.town,
+								{ top: `${y}%` },
+								leftward
+									? { right: `${100 - x}%`, flexDirection: 'row-reverse' }
+									: { left: `${x}%` },
+								from > chapter && s.closed,
+							]}
+						>
+							<View
 								style={[
-									s.town,
-									{ top: `${y}%` },
-									leftward
-										? { right: `${100 - x}%`, flexDirection: 'row-reverse' }
-										: { left: `${x}%` },
-									from > chapter && s.closed,
+									s.dot,
+									{
+										backgroundColor:
+											DOT[
+												flower
+													? 'flower'
+													: status === 'held' && burden === 'ally'
+														? 'ally'
+														: status
+											],
+									},
 								]}
-							>
-								<View
-									style={[
-										s.dot,
-										{
-											backgroundColor:
-												DOT[
-													flower
-														? 'flower'
-														: status === 'held' && burden === 'ally'
-															? 'ally'
-															: status
-												],
-										},
-									]}
-								/>
-								<Say
-									as="small"
-									color={chosen === id ? COLOR.gold : COLOR.paper}
-								>
-									{name}
-								</Say>
-							</Pressable>
-						)
-					})}
+							/>
+							<Say as="small" color={chosen === id ? COLOR.gold : COLOR.paper}>
+								{name}
+							</Say>
+						</Pressable>
+					)
+				})}
 			</View>
+			{towns.length ? null : <Say color={COLOR.faint}>{ui.inValley}</Say>}
 		</View>
 	)
 }

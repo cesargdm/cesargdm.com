@@ -152,6 +152,9 @@ type GameCopy = {
 		| 'remove'
 		| 'strength'
 		| 'ours'
+		| 'tributaries'
+		| 'inValley'
+		| 'pickSquads'
 		| 'tribute'
 		| 'march'
 		| 'marching'
@@ -167,6 +170,7 @@ type GameCopy = {
 		| 'noSquads'
 		| 'selectAll'
 		| 'disband'
+		| 'disbandSure'
 		| 'rise'
 		| 'away'
 		| 'morale'
@@ -176,11 +180,14 @@ type GameCopy = {
 		| 'summary'
 		| 'income'
 		| 'upkeep'
+		| 'court'
 		| 'tax'
 		| 'rota'
 		| 'gods'
 		| 'feasts'
 		| 'keep'
+		| 'kept'
+		| 'homeless'
 		| 'wish'
 		| 'grant'
 		| 'dedicated'
@@ -352,10 +359,10 @@ export const GAME_COPY: Record<Locale, GameCopy> = {
 		difficulties: { calm: 'Calm', even: 'Even', harsh: 'Harsh' },
 		refusals: {
 			cost: 'Not enough goods',
-			land: 'Needs firm ground you hold',
+			land: 'Needs your own dry land',
 			taken: 'Something stands here',
 			fields: 'Needs a block with raised fields',
-			water: 'Needs to touch the water',
+			water: 'Needs your land at the water’s edge',
 			chapter: 'Opens in a later reign',
 			tech: 'Needs more knowledge first',
 			works: 'Needs another building first',
@@ -505,7 +512,7 @@ export const GAME_COPY: Record<Locale, GameCopy> = {
 			paid: 'Tribute paid to Azcapotzalco',
 			unpaid: 'Tribute unpaid: Azcapotzalco sends warriors',
 			feast: 'Feast: {x}',
-			missed: '{x} passes without a feast: goods are missing',
+			missed: 'Goods were missing for the feast: {x}',
 			wish: '{x} asks for a gift',
 			granted: '{x} is content with the gift',
 			spurned: '{x} was left waiting and is angry',
@@ -519,6 +526,8 @@ export const GAME_COPY: Record<Locale, GameCopy> = {
 		},
 		alerts: {
 			hungry: 'Food is running out',
+			cacao: 'Cacao is running out',
+			timber: 'No timber: buy it by trade',
 			homes: 'Homes are full',
 			workers: 'Hands missing: {n}',
 			idle: 'People without work: {n}',
@@ -943,7 +952,10 @@ export const GAME_COPY: Record<Locale, GameCopy> = {
 			addRoute: 'Add route',
 			remove: 'Remove',
 			strength: 'Their strength',
-			ours: 'Your chosen squads',
+			ours: 'Chosen strength',
+			tributaries: 'Tributary provinces',
+			inValley: 'The towns within reach are in the valley.',
+			pickSquads: 'Choose squads below to march.',
 			tribute: 'Tribute a month',
 			march: 'March · {n} days each way',
 			marching: 'Your army is on the road',
@@ -959,6 +971,7 @@ export const GAME_COPY: Record<Locale, GameCopy> = {
 			noSquads: 'No squads yet. A youths’ house trains the first ones.',
 			selectAll: 'Select all',
 			disband: 'Send home',
+			disbandSure: 'Yes, send home',
 			rise: 'Raise to eagle warriors',
 			away: 'On campaign',
 			morale: 'Morale',
@@ -968,11 +981,14 @@ export const GAME_COPY: Record<Locale, GameCopy> = {
 			summary: 'Goods',
 			income: 'Ward tribute',
 			upkeep: 'Upkeep',
+			court: 'Spent by the court',
 			tax: 'Tribute of the wards',
 			rota: 'Labour turns (coatequitl)',
 			gods: 'Gods and feasts',
 			feasts: 'Feasts of the year',
 			keep: 'Keep',
+			kept: 'Kept',
+			homeless: 'No homes for {n}',
 			wish: 'Asks for a gift · {n} days left',
 			grant: 'Give',
 			dedicated: 'Temple of',
@@ -991,7 +1007,7 @@ export const GAME_COPY: Record<Locale, GameCopy> = {
 			capacity: 'Room for each good',
 			net: 'A month',
 			stock: 'In store',
-			opens: 'Opens',
+			opens: 'Opens in',
 			ally: 'Ally',
 			allies: 'Lent by allies',
 			beside: 'Near {x}',
@@ -1101,7 +1117,7 @@ export const GAME_COPY: Record<Locale, GameCopy> = {
 			land: 'Necesita tierra firme tuya',
 			taken: 'Aquí ya hay algo',
 			fields: 'Necesita una manzana con chinampas',
-			water: 'Necesita tocar el agua',
+			water: 'Necesita tierra tuya a la orilla del agua',
 			chapter: 'Se abre en otro reinado',
 			tech: 'Primero hace falta otro saber',
 			works: 'Primero hace falta otro edificio',
@@ -1271,7 +1287,7 @@ export const GAME_COPY: Record<Locale, GameCopy> = {
 			paid: 'Tributo pagado a Azcapotzalco',
 			unpaid: 'Tributo sin pagar: Azcapotzalco manda guerreros',
 			feast: 'Fiesta: {x}',
-			missed: 'Pasa {x} sin fiesta: faltan bienes',
+			missed: 'Faltaron bienes para la fiesta: {x}',
 			wish: '{x} pide una ofrenda',
 			granted: '{x} acepta la ofrenda',
 			spurned: '{x} se quedó esperando y se enoja',
@@ -1285,6 +1301,8 @@ export const GAME_COPY: Record<Locale, GameCopy> = {
 		},
 		alerts: {
 			hungry: 'Se acaba el alimento',
+			cacao: 'Se acaba el cacao',
+			timber: 'Sin madera: cómprala por comercio',
 			homes: 'Las casas están llenas',
 			workers: 'Faltan manos: {n}',
 			idle: 'Gente sin trabajo: {n}',
@@ -1713,7 +1731,10 @@ export const GAME_COPY: Record<Locale, GameCopy> = {
 			addRoute: 'Agregar ruta',
 			remove: 'Quitar',
 			strength: 'Su fuerza',
-			ours: 'Tus escuadrones elegidos',
+			ours: 'Fuerza elegida',
+			tributaries: 'Provincias tributarias',
+			inValley: 'Los pueblos a tu alcance están en el valle.',
+			pickSquads: 'Elige escuadrones abajo para marchar.',
 			tribute: 'Tributo al mes',
 			march: 'Marchar · {n} días de ida',
 			marching: 'Tu ejército va en camino',
@@ -1730,6 +1751,7 @@ export const GAME_COPY: Record<Locale, GameCopy> = {
 				'Aún no hay escuadrones. Una casa de jóvenes entrena a los primeros.',
 			selectAll: 'Elegir todos',
 			disband: 'Mandar a casa',
+			disbandSure: 'Sí, mandar a casa',
 			rise: 'Ascender a guerreros águila',
 			away: 'En campaña',
 			morale: 'Moral',
@@ -1739,11 +1761,14 @@ export const GAME_COPY: Record<Locale, GameCopy> = {
 			summary: 'Bienes',
 			income: 'Tributo de los barrios',
 			upkeep: 'Mantenimiento',
+			court: 'Gasto de la corte',
 			tax: 'Tributo de los barrios',
 			rota: 'Turnos de trabajo (coatéquitl)',
 			gods: 'Dioses y fiestas',
 			feasts: 'Fiestas del año',
 			keep: 'Celebrar',
+			kept: 'Se celebra',
+			homeless: 'Sin casa para {n}',
 			wish: 'Pide una ofrenda · quedan {n} días',
 			grant: 'Dar',
 			dedicated: 'Templo de',
@@ -1762,7 +1787,7 @@ export const GAME_COPY: Record<Locale, GameCopy> = {
 			capacity: 'Cupo para cada bien',
 			net: 'Al mes',
 			stock: 'En almacén',
-			opens: 'Se abre',
+			opens: 'Se abre en',
 			ally: 'Aliado',
 			allies: 'Prestan los aliados',
 			beside: 'Cerca de {x}',

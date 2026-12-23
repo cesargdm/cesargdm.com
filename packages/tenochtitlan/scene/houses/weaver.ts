@@ -145,6 +145,7 @@ function room(
 
 /** A dye bath on three hearth stones, its spill and a stirring stick. */
 function dyeBath(m: Mesher, x: number, z: number, color: string) {
+	m.fire([x, 0.04, z], 0.32, 'oven')
 	patch(m, x + 0.2, 0.035, z + 0.35, 0.75, color, 7)
 	m.made('stone', () => {
 		for (let i = 0; i < 3; i++) {

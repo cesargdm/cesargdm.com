@@ -21,6 +21,7 @@ export const frame = style({
 	marginBottom: vars.space.xxlarge,
 	backgroundColor: '#8fb0c4',
 	color: INK,
+	selectors: { '&[data-failed]': { height: 260, minHeight: 0 } },
 	'@media': {
 		[SHORT]: { height: 'calc(100svh - 48px)', minHeight: 260 },
 	},
@@ -129,6 +130,22 @@ export const help = style({
 	},
 })
 
+export const rain = style({
+	display: 'flex',
+	alignItems: 'center',
+	gap: vars.space.small,
+	minHeight: 24,
+	fontSize: vars.fontSize.small,
+	cursor: 'pointer',
+})
+
+export const touch = style({
+	display: 'none',
+	fontSize: vars.fontSize.xsmall,
+	opacity: 0.85,
+	'@media': { '(pointer: coarse)': { display: 'block' } },
+})
+
 export const status = style({
 	position: 'absolute',
 	inset: 0,
@@ -150,6 +167,7 @@ export const panel = style({
 	padding: vars.space.large,
 	borderRadius: vars.borderRadius.large,
 	backgroundColor: 'rgba(24, 20, 15, 0.86)',
+	outline: 'none',
 	fontSize: vars.fontSize.small,
 	lineHeight: 1.5,
 	'@media': {

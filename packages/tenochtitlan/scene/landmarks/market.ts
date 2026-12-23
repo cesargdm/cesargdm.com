@@ -1,3 +1,5 @@
+import { IcosahedronGeometry } from 'three'
+
 import { random } from '../../city'
 import type { Mix, Zone } from '../../crowd'
 import { heap as mound, PAINT, pyramid } from '../kit'
@@ -19,6 +21,7 @@ type Goods = {
 	wares: (m: Mesher, r: Rand) => void
 }
 
+const lump = new IcosahedronGeometry(1, 1)
 const C = {
 	reed: '#b59a62',
 	reedDark: '#94794a',
@@ -106,28 +109,45 @@ function mat(
 	)
 }
 
-/** A turkey or duck: a pointed body, a red head and a fan of tail. */
+/** A turkey: a round body, a bare red head and a fan of tail. */
 function bird(m: Mesher, x: number, z: number, color: string) {
-	heap(m, x, z, 0.24, 0.42, color, 4, 0.15)
-	heap(m, x + 0.2, z, 0.07, 0.28, C.red, 3, 0.43)
-	m.face(
-		[
-			[x - 0.15, 0.25, z],
-			[x - 0.42, 0.6, z - 0.22],
-			[x - 0.42, 0.6, z + 0.22],
-		],
-		C.dark,
-	)
+	m.at(x, 0, z, x * 7 + z * 3, () => {
+		m.add(lump, [0, 0.36, 0], color, { scale: [0.24, 0.17, 0.16] })
+		m.add(lump, [0.2, 0.52, 0], color, {
+			turn: [0, 0, -0.5],
+			scale: [0.06, 0.17, 0.06],
+		})
+		m.add(lump, [0.29, 0.68, 0], C.red, { scale: [0.07, 0.05, 0.045] })
+		m.face(
+			[
+				[-0.16, 0.36, 0],
+				[-0.3, 0.52, -0.2],
+				[-0.36, 0.68, 0],
+				[-0.3, 0.52, 0.2],
+			],
+			C.dark,
+		)
+		m.detail(() => {
+			for (const side of [-0.07, 0.07])
+				m.box([0, 0, side], [0.03, 0.24, 0.03], C.red)
+		})
+	})
 }
 
 /** A small hairless dog. */
 function dog(m: Mesher, x: number, z: number, color: string) {
-	m.box([x, 0.2, z], [0.5, 0.22, 0.2], color)
-	m.box([x + 0.3, 0.34, z], [0.2, 0.2, 0.16], color)
-	m.detail(() => {
-		for (const dx of [-0.18, 0.18])
-			for (const dz of [-0.07, 0.07])
-				m.box([x + dx, 0, z + dz], [0.06, 0.2, 0.06], color)
+	m.at(x, 0, z, x * 7 + z * 3, () => {
+		m.add(lump, [0, 0.32, 0], color, { scale: [0.29, 0.12, 0.11] })
+		m.add(lump, [0.3, 0.47, 0], color, { scale: [0.11, 0.09, 0.08] })
+		m.add(lump, [0.42, 0.44, 0], color, { scale: [0.08, 0.045, 0.045] })
+		m.detail(() => {
+			for (const side of [-0.06, 0.06]) {
+				m.add(lump, [0.26, 0.58, side], color, { scale: [0.03, 0.08, 0.03] })
+				for (const end of [-0.18, 0.2])
+					m.box([end, 0, side], [0.05, 0.28, 0.05], color)
+			}
+			m.box([-0.34, 0.36, 0], [0.2, 0.03, 0.03], color, { angle: 0.3 })
+		})
 	})
 }
 
@@ -597,6 +617,7 @@ const QUARTERS: Goods[][] = [
 			},
 			wares: (m, r) => {
 				heap(m, 1.45, -1.3, 0.2, 0.12, '#d9651f')
+				m.fire([1.45, 0.1, -1.3], 0.3, 'oven')
 				for (let i = 0; i < 9; i++)
 					heap(m, 1.75 + (i % 3) * 0.2, (i - 4) * 0.3, 0.12, 0.13, C.cotton, 5)
 				pot(m, 'cantaro', [1.7, 0.05, -2.2], { fill: C.brown, sides: 5 })

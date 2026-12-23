@@ -213,36 +213,8 @@ const GREENS = ['#4f6b33', '#5d7a3a', '#44602f', '#6c8440']
 const blob = new IcosahedronGeometry(1, 0)
 
 /** A willow of the chinampas (tall, narrow) or a broad shade tree. */
-function tree(
-	m: Mesher,
-	x: number,
-	z: number,
-	s: number,
-	tall: boolean,
-	seed: number,
-) {
-	const rand = random(seed)
-	m.made('timber', () =>
-		m.round([x, P, z], 0.3 * s, 0.18 * s, (tall ? 3 : 2.8) * s, '#5a4330', {
-			sides: 5,
-		}),
-	)
-	m.made('plant', () => {
-		const blobs = tall ? 3 : 4
-		for (let i = 0; i < blobs; i++) {
-			const spread = tall ? 0.4 : 1.7
-			const at: [number, number, number] = [
-				x + (rand() - 0.5) * spread * 2 * s,
-				P + (tall ? 3 + i * 1.5 : 3.3 + rand() * 1.4) * s,
-				z + (rand() - 0.5) * spread * 2 * s,
-			]
-			const r = (tall ? 1.35 - i * 0.22 : 1.4 + rand() * 0.6) * s
-			m.add(blob, at, GREENS[Math.floor(rand() * GREENS.length)]!, {
-				scale: [r, r * (tall ? 1.6 : 0.8), r],
-				turn: [0, rand() * 3, 0],
-			})
-		}
-	})
+function tree(m: Mesher, x: number, z: number, s: number, tall: boolean) {
+	m.tree(tall ? 'willow' : 'broad', [x, P, z], (tall ? 7.5 : 5.2) * s)
 }
 
 /** A raised garden bed with its stone kerb and flowers. */
@@ -598,10 +570,10 @@ function draw(m: Mesher) {
 		for (let i = 0; i < 5; i++) {
 			const x = -62 + i * 12
 			bed(m, x, s * 67, 6, 6, 11 + i + s)
-			tree(m, x, s * 67, 1.15 + (i % 2) * 0.25, false, 40 + i + s * 7)
+			tree(m, x, s * 67, 1.15 + (i % 2) * 0.25, false)
 		}
 		bed(m, -64, s * 24, 6, 18, 70 + s)
-		for (const z of [18, 30]) tree(m, -64, s * z, 1.1, true, 80 + z + s)
+		for (const z of [18, 30]) tree(m, -64, s * z, 1.1, true)
 		pool(m, -22, s * 27, 9, 12)
 	}
 	// A paved way from the entrance to the stair, edged in red stone.
@@ -615,7 +587,7 @@ function draw(m: Mesher) {
 		[-22, 46],
 	] as const) {
 		bed(m, x, z, 5, 5, x - z)
-		tree(m, x, z, 1.2, false, x * 5 + z)
+		tree(m, x, z, 1.2, false)
 	}
 	tribute(m, -58, 50, 3)
 	tribute(m, -46, 52, 4)
@@ -635,12 +607,11 @@ function draw(m: Mesher) {
 					z + (i - 1) * 5.5,
 					1 + (i % 2) * 0.3,
 					i === 1,
-					120 + sx * 9 + sz * 3 + i,
 				)
 		}
 	for (const sz of [-1, 1]) {
 		bed(m, 53, -43 + sz * 24, 16, 5, 140 + sz)
-		for (const x of [48, 58]) tree(m, x, -43 + sz * 24, 0.9, true, x + sz)
+		for (const x of [48, 58]) tree(m, x, -43 + sz * 24, 0.9, true)
 	}
 
 	// South-east: sweat baths, washing pool, kitchen yard.
@@ -654,7 +625,7 @@ function draw(m: Mesher) {
 		[75, 54],
 	] as const) {
 		bed(m, x, z, 5, 5, x + z)
-		tree(m, x, z, 1, false, x * 3 + z)
+		tree(m, x, z, 1, false)
 	}
 	tribute(m, 35, 23, 6)
 	m.detail(() => {

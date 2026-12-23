@@ -46,29 +46,12 @@ const HIGH = 2.6
 
 function tree(m: Mesher, rand: Rand, x: number, z: number, y = FLOOR) {
 	const willow = rand() < 0.4
-	const h = willow ? 3.6 + rand() * 2 : 2.2 + rand() * 1.4
-	const leaf = pick(rand, C.leaf)
 	m.made('earth', () => m.box([x, y, z], [2, 0.12, 2], C.soil))
-	m.made('timber', () =>
-		m.round([x, y, z], 0.26, 0.14, h, C.timber, { sides: 5 }),
+	m.tree(
+		willow ? 'willow' : 'broad',
+		[x, y, z],
+		(willow ? 6 : 4) + rand() * 1.6,
 	)
-	m.made('plant', () => {
-		if (willow)
-			// Ahuejote: the tall narrow willow of the chinampas.
-			for (const [dy, r] of [
-				[0, 1.1],
-				[1.6, 0.8],
-			])
-				m.add(blob, [x, y + h + dy!, z], leaf, { scale: [r!, r! * 2, r!] })
-		else
-			for (let i = 0; i < 3; i++)
-				m.add(
-					blob,
-					[x + (rand() - 0.5) * 2, y + h + rand(), z + (rand() - 0.5) * 2],
-					i ? pick(rand, C.leaf) : leaf,
-					{ turn: [rand(), rand(), 0], scale: [1.6, 1.2, 1.6] },
-				)
-	})
 }
 
 /** A low flower bed. */

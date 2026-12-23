@@ -16,8 +16,10 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import type { Drawing, Rank, Report, Tile } from './city/protocol'
+import { omenAt } from './game/chronicle'
 import { GAME_COPY } from './game/copy'
 import type { Menu } from './game/copy'
+import { FIELD_LOT } from './game/land'
 import { provinceRule } from './game/provinces'
 import { BUILDINGS, CHAPTERS, GOODS, rule, unitRule } from './game/rules'
 import type { GameBuilding } from './game/rules'
@@ -77,6 +79,8 @@ const SPEEDS = [1, 3, 8]
 // Told apart by those who confuse red and green.
 const LEVELS = ['#d64533', '#e5a93a', '#3b82c4'] as const
 const TOAST_SECONDS = 7
+/** Julian day of the first day of 1325. */
+const FOUNDED = 2_205_047
 /** Width of the column of notes on the left. */
 const SIDE = 250
 
@@ -131,6 +135,36 @@ function siteAt(
 	return { rect: at, refusal: game.check(kind, at) }
 }
 
+/** The nearest site a building may take on the land held, searched coarsely. */
+function nearestSite(
+	game: Game,
+	kind: GameBuilding,
+	x: number,
+	z: number,
+	angle: number,
+): [x: number, z: number] | undefined {
+	const { w, d } = BUILDINGS[kind]
+	const far = (a: number, b: number) => Math.hypot(a - x, b - z)
+	const blocks = [...game.land.claimed.keys()]
+		.map((index) => game.plan.blocks[index]!)
+		.map((b) => ({ b, gap: far((b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2) }))
+		.toSorted((a, b) => a.gap - b.gap)
+	// ponytail: only the nearest blocks, or a full city would hold up the frame.
+	for (const { b } of blocks.slice(0, 30)) {
+		const spots: [x: number, z: number][] = []
+		for (let i = Math.ceil(b.x0) + 5; i < b.x1; i += 5)
+			for (let j = Math.ceil(b.z0) + 5; j < b.z1; j += 5) spots.push([i, j])
+		const found = spots
+			.toSorted((p, q) => far(...p) - far(...q))
+			.find(([i, j]) => {
+				const no = game.check(kind, { x: i, z: j, w, d, angle })
+				return !no || no === 'cost'
+			})
+		if (found) return found
+	}
+	return undefined
+}
+
 function tilesOf(
 	game: Game,
 	tool: Tool | undefined,
@@ -151,8 +185,17 @@ function tilesOf(
 				color: index === over ? '#fff0b8' : '#d99a1c',
 			}
 		})
-	const { serves, near } =
+	const { serves, near, makes } =
 		tool?.type === 'build' ? rule(tool.kind) : { serves: undefined }
+	if (makes?.site === 'fields')
+		return [...game.land.claimed].flatMap(([index, use]) => {
+			if (use !== 'fields') return []
+			const { x0, x1, z0, z1 } = game.plan.blocks[index]!
+			const x = (x0 + x1) / 2
+			const z = (z0 + z1) / 2
+			const ground = { x, z, w: FIELD_LOT, d: z1 - z0, angle: 0 }
+			return { ...ground, y: 1.8, color: '#d99a1c' }
+		})
 	if (near && !serves)
 		return game.state.buildings
 			.filter(({ kind, built }) => built === 1 && near.kinds.includes(kind))
@@ -218,6 +261,8 @@ export default function Play({
 		ranks: 0,
 		seen: state.news.at(-1),
 	})
+	/** A tool just opened, and its first site is still to be found. */
+	const seeking = useRef(false)
 	/** What the page draws now, so that only changes cross over. */
 	const drawn = useRef<Partial<Record<keyof Drawing, string>>>({})
 
@@ -245,6 +290,7 @@ export default function Play({
 		setOpen(next)
 		setRefusal(undefined)
 		setDetails(false)
+		seeking.current = next?.type === 'tool'
 		if (next?.type === 'tool') setChosen([])
 		if (next?.type === 'person' && !state.tutor?.met) game?.teach('met')
 		send({
@@ -316,7 +362,9 @@ export default function Play({
 			return no
 		})
 		const next = lessonOf(game)
-		if (next?.menu && next.aim !== taught?.aim) showMenu(next.menu)
+		if (next?.aim === taught?.aim) return
+		if (next?.menu) showMenu(next.menu)
+		else show(undefined)
 	}
 
 	const drawPlan = () => {
@@ -350,6 +398,17 @@ export default function Play({
 	useEffect(() => {
 		if (status === 'shown' && year) send({ type: 'year', year })
 	}, [status, year])
+	/** Ten days pass as one, so that the page is not told of every day. */
+	const tenth = game && Math.floor(state.day / 10)
+	useEffect(() => {
+		if (status !== 'shown' || !game || tenth === undefined) return
+		const spell = omenAt(game.year, game.dayOfYear)
+		send({
+			type: 'date',
+			date: FOUNDED + Math.floor((state.day * 365.25) / 365),
+			...(spell && { spell }),
+		})
+	}, [status, tenth])
 	// The plan follows every redraw, which comes four times a second at least.
 	useEffect(drawPlan)
 
@@ -361,7 +420,15 @@ export default function Play({
 				break
 			}
 			case 'aim': {
-				setAim({ x: report.x, z: report.z })
+				const { x, z } = report
+				setAim({ x, z })
+				if (!seeking.current || !game || !tool) return
+				seeking.current = false
+				if (tool.type !== 'build') return
+				const no = siteAt(game, tool.kind, x, z, angle).refusal
+				if (!no || no === 'cost' || no === 'chapter') return
+				const found = nearestSite(game, tool.kind, x, z, angle)
+				if (found) flyTo(found, 120)
 				break
 			}
 			case 'rank': {
@@ -535,7 +602,7 @@ export default function Play({
 	if (state.petition)
 		calls.push({
 			icon: 'letter',
-			text: `${copy.petitions[state.petition.id].title} · ${Math.max(1, Math.ceil(state.petition.until - state.day))}`,
+			text: `${copy.petitions[state.petition.id].title} · ${fill(copy.ui.days, { n: Math.max(1, Math.ceil(state.petition.until - state.day)) })}`,
 			onPress() {
 				setLetter('petition')
 			},
@@ -556,6 +623,8 @@ export default function Play({
 				if (at) flyTo(at)
 				if (id in copy.needs) setTint(id as Tint)
 				if (id === 'favour') show({ type: 'panel', panel: 'gods' })
+				if (id === 'cacao') show({ type: 'panel', panel: 'goods' })
+				if (id === 'timber') show({ type: 'panel', panel: 'trade' })
 			},
 		})
 	const panel = open?.type === 'panel' ? open.panel : undefined
@@ -572,6 +641,30 @@ export default function Play({
 			: 0
 	const armed =
 		state.squads.length > 0 || state.chapter > 0 || game.armySlots > 0
+	const notes = (
+		<>
+			{toasts.slice(panelWidth ? -1 : 0).map(({ item, until }) => (
+				<Pressable
+					key={`${item.id}-${item.about}-${until}`}
+					accessibilityLiveRegion="polite"
+					disabled={!item.at}
+					onPress={() => {
+						flyTo(item.at!)
+					}}
+					style={s.toast}
+				>
+					<Say as="strong">{newsText(item, locale)}</Say>
+				</Pressable>
+			))}
+			{refusal && !tool ? (
+				<View style={s.toast}>
+					<Say as="strong" color={COLOR.red}>
+						{copy.refusals[refusal]}
+					</Say>
+				</View>
+			) : null}
+		</>
+	)
 
 	return (
 		<View style={StyleSheet.absoluteFill} pointerEvents="box-none">
@@ -630,7 +723,7 @@ export default function Play({
 				</View>
 				<Pressable
 					accessibilityRole="button"
-					accessibilityLabel={`${copy.ui.people} ${amount(game.people)}/${amount(game.room)}, ${copy.ui.mood} ${amount(game.mood)}`}
+					accessibilityLabel={`${copy.ui.people} ${amount(game.people)}/${amount(game.room)}, ${copy.ui.mood} ${game.people ? amount(game.mood) : '–'}`}
 					onPress={() => {
 						show({ type: 'panel', panel: 'city' })
 					}}
@@ -646,7 +739,7 @@ export default function Play({
 						color={game.mood < 34 ? COLOR.red : COLOR.gold}
 					/>
 					<Say as="small" style={s.stockCount}>
-						{amount(game.mood)}
+						{game.people ? amount(game.mood) : '–'}
 					</Say>
 				</Pressable>
 				<Round
@@ -769,42 +862,20 @@ export default function Play({
 									</Say>
 								</Pressable>
 							))}
+				{panelWidth ? notes : null}
 			</View>
 
-			<View
-				style={[
-					s.toasts,
-					panelWidth
-						? {
-								left: edge.left,
-								right: panelWidth + 12,
-								bottom: edge.bottom,
-							}
-						: { top: 60, left: edge.left + SIDE + 12, right: edge.right },
-				]}
-				pointerEvents="box-none"
-			>
-				{toasts.map(({ item, until }) => (
-					<Pressable
-						key={`${item.id}-${item.about}-${until}`}
-						accessibilityLiveRegion="polite"
-						disabled={!item.at}
-						onPress={() => {
-							flyTo(item.at!)
-						}}
-						style={s.toast}
-					>
-						<Say as="strong">{newsText(item, locale)}</Say>
-					</Pressable>
-				))}
-				{refusal && !tool ? (
-					<View style={s.toast}>
-						<Say as="strong" color={COLOR.red}>
-							{copy.refusals[refusal]}
-						</Say>
-					</View>
-				) : null}
-			</View>
+			{panelWidth ? null : (
+				<View
+					style={[
+						s.toasts,
+						{ top: 60, left: edge.left + SIDE + 12, right: edge.right },
+					]}
+					pointerEvents="box-none"
+				>
+					{notes}
+				</View>
+			)}
 
 			{open || chosen.length ? null : (
 				<View style={[s.dock, { right: edge.right, bottom: edge.bottom }]}>

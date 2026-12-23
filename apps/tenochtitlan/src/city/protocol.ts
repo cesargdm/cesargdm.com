@@ -1,6 +1,7 @@
 import type { Portrait } from '@city/life'
 import type { Locale } from '@city/locale'
 import type { View } from '@city/places'
+import type { Spell } from '@city/scene/weather'
 import type { Building, Rect, WorldChange } from '@city/world'
 
 import type { GameBuilding, Unit } from '../game/rules'
@@ -47,6 +48,8 @@ export type Order =
 	| { type: 'follow'; id: string | null }
 	| { type: 'pace'; pace: number }
 	| { type: 'year'; year: number }
+	/** A Julian day, and the weather the annals set for it. */
+	| { type: 'date'; date: number; spell?: Spell }
 
 /** What the page reports back. */
 export type Report =

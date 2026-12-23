@@ -77,10 +77,25 @@ import type {
 	Unit,
 	Work,
 } from './rules'
+import { lessonOf } from './tutorial'
 import { battle, mustered, strengthOf, TEMPLE } from './war'
 import type { Expedition, Squad } from './war'
 
 export const VERSION = 3
+
+/** Brings a saved game up to date; undefined when it cannot be played. */
+export function upgrade(state: State | null): State | undefined {
+	if (state?.version === VERSION) return state
+	if (state?.version !== 2) return undefined
+	return {
+		...state,
+		version: VERSION,
+		tutor: { off: true },
+		// The annals of a year used to be marked once for each reign.
+		events: state.events.map((key) => key.replace(/^\d-(?=\d{4}-)/, '')),
+	}
+}
+
 export const MONTH = 20
 export const YEAR = 365
 /** Real seconds a day lasts at normal speed. */
@@ -88,6 +103,8 @@ export const DAY_SECONDS = 0.25
 const FOODS = ['maize', 'greens', 'fish'] as const
 /** Farms one block of raised fields can keep busy. */
 const FARMS_PER_BLOCK = 4
+/** Cacao a reign saves in full; the court spends all it takes past twice this. */
+const HOARD = 3000
 
 export type Placed = {
 	id: number
@@ -262,6 +279,8 @@ export type LedgerRow = {
 export type Alert = {
 	id:
 		| 'hungry'
+		| 'cacao'
+		| 'timber'
 		| 'homes'
 		| 'workers'
 		| 'idle'
@@ -362,6 +381,8 @@ export class Game {
 	readonly land: Land
 	/** Net change of each stock over the last day, as a rate per month. */
 	readonly rates = zeroes([...GOODS, 'cacao'])
+	/** What the routes bring in cacao a month, as smooth as `rates`. */
+	traded = 0
 	/** World ids of the buildings and great works that stand. */
 	readonly placed = new Map<number, number>()
 	readonly standing = new Map<Work, number>()
@@ -557,10 +578,11 @@ export class Game {
 		if ((OPENS[kind] ?? 0) > this.state.chapter) return 'chapter'
 		const ground = this.world.groundAt(rect.x, rect.z)
 		const plot = this.land.claimed.get(this.land.blockAt(rect.x, rect.z))
-		if (ground?.kind !== 'lot' || !plot || plot === 'plaza') return 'land'
-		if (!this.world.isClear(rect)) return 'taken'
-		if (!this.world.canPlace(rect)) return 'land'
 		const needs = site ?? makes?.site
+		const off = needs ?? 'land'
+		if (ground?.kind !== 'lot' || !plot || plot === 'plaza') return off
+		if (!this.world.isClear(rect)) return 'taken'
+		if (!this.world.canPlace(rect)) return off
 		if (needs === 'fields' && !this.fieldsAt(rect.x, rect.z)) return 'fields'
 		if (needs === 'water' && !this.byWater(rect)) return 'water'
 		return this.affords(cost) ? undefined : 'cost'
@@ -899,6 +921,10 @@ export class Game {
 	private wishes() {
 		const { state } = this
 		const { wish } = state
+		if (lessonOf(this)) {
+			if (wish) wish.until++
+			return
+		}
 		if (wish) {
 			if (state.day < wish.until) return
 			delete state.wish
@@ -1028,6 +1054,10 @@ export class Game {
 
 	private petitions() {
 		const { state } = this
+		if (lessonOf(this)) {
+			if (state.petition) state.petition.until++
+			return
+		}
 		if (state.petition) {
 			if (state.day < state.petition.until) return
 			this.tell('lapsed', state.petition.id)
@@ -1049,11 +1079,12 @@ export class Game {
 	}
 
 	private fits(id: Petition) {
-		const { from, to, held, unheld, empire } = petitionRule(id)
+		const { from, to, since = 0, held, unheld, empire } = petitionRule(id)
 		const { chapter, provinces } = this.state
 		return (
 			chapter >= from &&
 			chapter <= to &&
+			this.year >= since &&
 			(!held || provinces[held].status === 'held') &&
 			(!unheld || provinces[unheld].status !== 'held') &&
 			(!empire || this.held().length > 0)
@@ -1130,6 +1161,16 @@ export class Game {
 
 	/** Settles people in free rooms of their class, or takes them away. */
 	private move(kind: SocialClass, count: number) {
+		for (const [home, moved] of this.moves(kind, count)) home.people += moved
+	}
+
+	/** How many of those who would come or go really do. */
+	moved(count: number) {
+		return this.moves('macehualtin', count).reduce((sum, [, n]) => sum + n, 0)
+	}
+
+	private moves(kind: SocialClass, count: number) {
+		const list: [home: Placed, moved: number][] = []
 		let left = count
 		for (const home of this.state.buildings) {
 			const { home: dwelling } = rule(home.kind)
@@ -1139,9 +1180,10 @@ export class Game {
 				-home.people * 0.5,
 				Math.max(0, dwelling.people - home.people),
 			)
-			home.people += moved
+			list.push([home, moved])
 			left -= moved
 		}
+		return list
 	}
 
 	impose(terms: Terms) {
@@ -1297,6 +1339,15 @@ export class Game {
 		return undefined
 	}
 
+	/** Squads without a youth house go home, the newest first. */
+	private billet() {
+		const own = mustered(this)
+		for (const { id } of own
+			.slice(Math.min(this.armySlots, own.length))
+			.filter(({ away }) => !away))
+			this.disband(id)
+	}
+
 	disband(id: number) {
 		const squad = this.state.squads.find((s) => s.id === id)
 		if (!squad || squad.side !== 'mexica') return
@@ -1366,7 +1417,7 @@ export class Game {
 		const before = { ...state.stocks }
 		this.construct()
 		if (this.stale) this.survey()
-		if (state.day % 3 === 0) this.assign()
+		this.assign()
 		this.judge()
 		this.produce()
 		const fed = this.feed()
@@ -1375,6 +1426,9 @@ export class Game {
 		this.believe()
 		this.learn()
 		if (state.day % MONTH === 0) this.month()
+		const taken = Math.max(0, state.stocks.cacao - before.cacao)
+		state.stocks.cacao -= taken * this.splendour
+		this.billet()
 		this.misfortune()
 		this.campaigns()
 		this.embassies()
@@ -1593,8 +1647,8 @@ export class Game {
 		if (kind === 'farm') {
 			if (this.has('seedbeds')) skill *= 1.3
 			if (dearth) skill *= 0.35
-			skill *= this.boon('tlaloc')
 		}
+		if (kind === 'farm' || kind === 'fishery') skill *= this.boon('tlaloc')
 		if ((kind === 'fishery' || kind === 'saltworks') && this.has('nets'))
 			skill *= 1.3
 		if (kind === 'woodyard' && this.has('axes')) skill *= 1.3
@@ -1731,6 +1785,12 @@ export class Game {
 		)
 	}
 
+	/** Share of the takings the court spends once the city has plenty. */
+	get splendour() {
+		const { stocks, chapter } = this.state
+		return clamp(stocks.cacao / (HOARD * (chapter + 1)) - 1, 0, 1)
+	}
+
 	/** Moved by one route in a month. */
 	get load() {
 		return (
@@ -1738,11 +1798,26 @@ export class Game {
 		)
 	}
 
-	/** Cacao for ten of a good. */
+	/** Cacao a month from the provinces. */
+	get levies() {
+		return this.held().reduce(
+			(sum, id) => sum + (provinceRule(id).tribute.cacao ?? 0) * this.dues(id),
+			0,
+		)
+	}
+
+	/** Cacao for ten of a good, with all that makes trade pay better. */
 	price(good: Good, way: TradeRoute['way']) {
+		const { clan } = this.state
+		const thrift =
+			(clan === 'chalman' ? 1.2 : 1) *
+			(1 + this.rank('pochtecatl') * 0.1) *
+			(this.conditions.has('renown') ? 1.1 : 1) *
+			this.boon('yacatecuhtli')
 		const dearer =
 			good === 'finery' && way === 'sell' && this.has('goldwork') ? 1.3 : 1
-		return PRICES[good][way] * dearer
+		const price = PRICES[good][way] * dearer
+		return way === 'sell' ? price * thrift : price / thrift
 	}
 
 	private earn() {
@@ -1752,28 +1827,25 @@ export class Game {
 			0,
 			stocks.cacao + (this.income - this.upkeep) / MONTH,
 		)
-		const thrift =
-			(state.clan === 'chalman' ? 1.2 : 1) *
-			(1 + this.rank('pochtecatl') * 0.1) *
-			(this.conditions.has('renown') ? 1.1 : 1) *
-			this.boon('yacatecuhtli')
+		const before = stocks.cacao
 		const load = this.load / MONTH
 		for (const { good, way } of state.routes.slice(0, this.routeSlots)) {
 			const price = this.price(good, way) / 10
 			if (way === 'sell') {
 				const moved = Math.min(load, stocks[good])
 				stocks[good] -= moved
-				stocks.cacao += moved * price * thrift
+				stocks.cacao += moved * price
 			} else {
 				const moved = Math.min(
 					load,
 					Math.max(0, capacity - stocks[good]),
-					Math.max(0, (stocks.cacao * thrift) / price),
+					stocks.cacao / price,
 				)
 				stocks[good] += moved
-				stocks.cacao -= (moved * price) / thrift
+				stocks.cacao = Math.max(0, stocks.cacao - moved * price)
 			}
 		}
+		this.traded += ((stocks.cacao - before) * MONTH - this.traded) * 0.12
 	}
 
 	/** How well one need of a home is met, 0 to 1. */
@@ -1840,7 +1912,8 @@ export class Game {
 	private settle(fed: number) {
 		const { state } = this
 		this.missing.clear()
-		const plenty = this.larder > this.people * APPETITE * 0.8
+		// The first to come to an empty city bring their own food.
+		const plenty = this.people < 1 || this.larder > this.people * APPETITE * 0.8
 		const pull = this.pull()
 		for (const home of state.buildings) {
 			const { home: dwelling } = rule(home.kind)
@@ -2072,7 +2145,11 @@ export class Game {
 				}
 			}
 		}
-		if (state.chapter === 2 && state.provinces.azcapotzalco.status !== 'held') {
+		if (
+			state.chapter === 2 &&
+			state.provinces.azcapotzalco.status !== 'held' &&
+			!state.squads.some(({ side }) => side === 'enemy')
+		) {
 			if (this.once('siege', 150)) this.raid(2)
 			if (this.once('siege-2', 420)) this.raid(4)
 		}
@@ -2235,7 +2312,7 @@ export class Game {
 				return { now: Math.floor(state.stocks[goal.good]), of: goal.count }
 			}
 			case 'mood': {
-				return { now: Math.floor(this.mood), of: goal.count }
+				return { now: this.people && Math.floor(this.mood), of: goal.count }
 			}
 			case 'favour': {
 				return { now: Math.floor(this.favour), of: goal.count }
@@ -2285,15 +2362,14 @@ export class Game {
 	advance() {
 		const { state } = this
 		if (!this.ready) return
-		this.tell('chapter')
 		state.prestige += 25
 		state.stocks.cacao += CHAPTERS[state.chapter]!.reward
 		if (state.chapter === CHAPTERS.length - 1) {
 			state.won = true
+			this.tell('chapter')
 			return
 		}
 		state.chapter++
-		state.extras = []
 		const day = Math.max(
 			state.day,
 			(CHAPTERS[state.chapter]!.year - 1325) * YEAR,
@@ -2303,6 +2379,11 @@ export class Game {
 			if (waiting) waiting.until += day - state.day
 		state.day = day
 		state.since = day
+		this.tell('chapter')
+		// Nothing to win by what the city already has.
+		state.extras = CHAPTERS[state.chapter]!.extra.flatMap((goal, i) =>
+			this.met(goal) ? [i] : [],
+		)
 		if (state.embassy)
 			state.embassy.until = Math.min(state.embassy.until, day + 1)
 		for (const expedition of state.expeditions) {
@@ -2321,8 +2402,21 @@ export class Game {
 		if (enemy) list.push({ id: 'enemy', at: [enemy.x, enemy.z] })
 		const burning = state.buildings.find((b) => b.fire)
 		if (burning) list.push({ id: 'fire', at: [burning.x, burning.z] })
-		if (this.people && this.larder < this.people * APPETITE)
-			list.push({ id: 'hungry' })
+		// An empty city must feed the first ten who come.
+		const mouths = Math.max(this.people, this.room && 10)
+		if (this.larder < mouths * APPETITE) list.push({ id: 'hungry' })
+		const { cacao, timber } = state.stocks
+		if (
+			cacao < 1 ||
+			(this.income < this.upkeep && cacao + this.rates.cacao * 5 < 0)
+		)
+			list.push({ id: 'cacao' })
+		if (
+			timber < rule('hut').cost.timber! &&
+			this.rates.timber <= 0 &&
+			!state.routes.some(({ good, way }) => good === 'timber' && way === 'buy')
+		)
+			list.push({ id: 'timber' })
 		if (state.unrest > 40)
 			list.push({ id: 'unrest', count: Math.round(state.unrest) })
 		const ill = state.buildings.filter((b) => b.sick)

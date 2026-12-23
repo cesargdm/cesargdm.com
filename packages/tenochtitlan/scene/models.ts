@@ -4,9 +4,10 @@ import { random } from '../city'
 import type { GroundKind } from '../world'
 
 import { SMALL } from './device'
+import type { Fire } from './fires'
 import { PAINT } from './kit'
 import { Mesher } from './mesher'
-import type { Leaves, Surface } from './mesher'
+import type { Leaves, Surface, Tree } from './mesher'
 
 export type Model = {
 	geometry: BufferGeometry
@@ -14,6 +15,8 @@ export type Model = {
 	plain: BufferGeometry
 	/** Metres beyond which it is not worth drawing. */
 	reach?: number
+	fires: Fire[]
+	trees: Tree[]
 	/** Size it was drawn at; instances stretch it to their footprint. */
 	w: number
 	d: number
@@ -26,12 +29,15 @@ export function model(
 	drawPlain = draw,
 	reach?: number,
 ): Model {
+	let fires: Fire[] = []
+	let trees: Tree[] = []
 	const [geometry, plain] = [draw, drawPlain].map((fill, far) => {
 		const mesher = new Mesher(!far)
 		fill(mesher)
+		if (!far) ({ fires, trees } = mesher)
 		return mesher.build(reach)
 	}) as [BufferGeometry, BufferGeometry]
-	return { geometry, plain, w, d, ...(reach && { reach }) }
+	return { geometry, plain, fires, trees, w, d, ...(reach && { reach }) }
 }
 
 const unitBox = (draw: (m: Mesher) => void, plain?: (m: Mesher) => void) =>
@@ -440,6 +446,53 @@ export const TREE = model(
 )
 
 const none = () => undefined
+
+/** Mean colour of the walls, then of the roofs, by area. */
+function shades(geometry: BufferGeometry) {
+	const position = geometry.getAttribute('position')
+	const normal = geometry.getAttribute('normal')
+	const color = geometry.getAttribute('color')
+	const sums = [
+		[0, 0, 0, 0],
+		[0, 0, 0, 0],
+	]
+	const [a, b, c] = [v(0, 0, 0), v(0, 0, 0), v(0, 0, 0)]
+	for (let i = 0; i < position.count; i += 3) {
+		a.fromBufferAttribute(position, i)
+		b.fromBufferAttribute(position, i + 1).sub(a)
+		c.fromBufferAttribute(position, i + 2).sub(a)
+		const area = b.cross(c).length()
+		const sum = sums[normal.getY(i) > 0.5 ? 1 : 0]!
+		sum[0]! += color.getX(i) * area
+		sum[1]! += color.getY(i) * area
+		sum[2]! += color.getZ(i) * area
+		sum[3]! += area
+	}
+	return sums.map(([r, g, blue, area]) =>
+		[r!, g!, blue!].map((sum) => sum / (area! || 1)),
+	)
+}
+
+/** Gives the plain shape the colours of the full one, so none change on nearing. */
+export function matchShades({ geometry, plain }: Model) {
+	const [full, bare] = [shades(geometry), shades(plain)]
+	const normal = plain.getAttribute('normal')
+	const color = plain.getAttribute('color')
+	for (let i = 0; i < color.count; i++) {
+		const side = normal.getY(i) > 0.5 ? 1 : 0
+		for (const axis of [0, 1, 2]) {
+			const share = full[side]![axis]! / (bare[side]![axis]! || 1)
+			color.setComponent(
+				i,
+				axis,
+				Math.min(
+					1,
+					color.getComponent(i, axis) * MathUtils.clamp(share, 0.5, 1.5),
+				),
+			)
+		}
+	}
+}
 
 /** Plants standing on the ground, each two pictures crossed. */
 function stand(

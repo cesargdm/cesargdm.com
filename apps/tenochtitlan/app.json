@@ -18,7 +18,11 @@
 			"infoPlist": {
 				"LSApplicationCategoryType": "public.app-category.strategy-games",
 				"CFBundleAllowMixedLocalizations": true,
-				"UIRequiresFullScreen": true
+				"UIRequiresFullScreen": true,
+				"UISupportedInterfaceOrientations~ipad": [
+					"UIInterfaceOrientationLandscapeLeft",
+					"UIInterfaceOrientationLandscapeRight"
+				]
 			}
 		},
 		"locales": {

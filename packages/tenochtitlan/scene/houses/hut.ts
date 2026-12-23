@@ -327,6 +327,7 @@ function hearth(m: Mesher, x: number, z: number) {
 			)
 	})
 	m.box([x, 0.07, z], [0.2, 0.04, 0.2], '#b4481f')
+	m.fire([x, 0.07, z], 0.32, 'hearth')
 	ware(m, 'comal', [x, 0.24, z])
 }
 
@@ -396,21 +397,6 @@ function maguey(m: Mesher, x: number, z: number, s: number, seed: number) {
 	})
 }
 
-/** Ahuejote, the upright willow that holds a chinampa's edge. */
-function ahuejote(m: Mesher, x: number, z: number, h: number) {
-	pole(m, [x, 0, z], [x, h * 0.6, z], 0.07, '#5b4a36')
-	m.made('plant', () => {
-		for (const [dx, y, r] of [
-			[0.08, 0.55, 0.3],
-			[-0.09, 0.72, 0.27],
-			[0.03, 0.88, 0.2],
-		] as const)
-			m.add(new SphereGeometry(1, 6, 4), [x + dx, h * y, z - dx], C.leaf, {
-				scale: [r, h * 0.15, r],
-			})
-	})
-}
-
 /** Front fence stubs, sides and back of the house lot. */
 function fence(m: Mesher, seed: number, h = 1.1) {
 	const runs: [[number, number], [number, number]][] = [
@@ -474,7 +460,7 @@ function farmer(m: Mesher) {
 	pole(m, [0.95, 0.03, -1.3], [0.72, 1.6, -1.3], 0.03)
 	m.box([0.98, 0.03, -1.3], [0.05, 0.35, 0.18], PAINT.timber)
 	fence(m, 20)
-	ahuejote(m, -4.05, -2.5, 3.6)
+	m.tree('willow', [-4.05, 0, -2.5], 3.6)
 }
 
 /** Lake fisher and reed gatherer: cane walls, tule roof, canoe, nets, mats. */
@@ -553,7 +539,7 @@ function fisher(m: Mesher) {
 	pole(m, [-2.75, 0.03, -2.65], [-2.75, 1.75, -2.38], 0.03)
 	m.box([-2.75, 0.05, -2.66], [0.22, 0.45, 0.04], PAINT.timber)
 	fence(m, 40, 0.95)
-	ahuejote(m, 4, -2.5, 3.6)
+	m.tree('willow', [4, 0, -2.5], 3.6)
 }
 
 /** The poorest: a small leaf-thatched room, a cooking shelter and magueys. */

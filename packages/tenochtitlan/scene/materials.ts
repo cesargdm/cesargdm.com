@@ -13,6 +13,7 @@ import {
 import { SMALL } from './device'
 import type { Surface } from './mesher'
 import { SURFACES } from './mesher'
+import { AIR, FIRELIGHT } from './weather'
 
 export const NOISE = /* glsl */ `
 	float hash(vec2 p) {
@@ -42,7 +43,7 @@ const LAYERS = {
 	RELIEF: [0.9, 2.4, 1.9, 2.2, 1.1, 1.5, 2.2, 0.8, 0.9, 0.9, 1.6],
 	/** How much of the picture's own colour and contrast to keep. */
 	HUE: [1, 0.6, 1, 0.8, 1, 0.5, 0.8, 0.8, 0.8, 1, 0.8],
-	DEPTH: [1, 0.8, 1, 0.9, 1, 0.8, 0.9, 0.55, 1, 1, 1],
+	DEPTH: [0.55, 0.8, 1, 0.9, 1, 0.8, 0.9, 0.55, 1, 1, 1],
 }
 const { REPEAT } = LAYERS
 
@@ -136,6 +137,8 @@ export function createMatte(
 		vertexColors: true,
 		roughness: 0.95,
 		metalness: 0,
+		// Few solids have an underside, and light would pass through the rest.
+		shadowSide: DoubleSide,
 		...(plants && {
 			map: plants.leaves,
 			alphaTest: 0.4,
@@ -146,6 +149,7 @@ export function createMatte(
 	material.onBeforeCompile = (shader) => {
 		shader.uniforms['uSurfaces'] = { value: surfaces.photo }
 		shader.uniforms['uSlopes'] = { value: surfaces.slopes }
+		Object.assign(shader.uniforms, AIR)
 		if (plants) shader.uniforms['uTime'] = plants.time
 		shader.vertexShader = shader.vertexShader
 			.replace(
@@ -156,7 +160,7 @@ export function createMatte(
 				varying vec4 vEdge;
 				varying float vPaint;
 				flat varying int vSurface;
-				${plants ? 'uniform float uTime;' : ''}
+				${plants ? 'uniform float uTime, uWind;' : ''}
 				${only ? '' : 'attribute vec2 surface;\nattribute vec4 edge;'}`,
 			)
 			.replace(
@@ -167,7 +171,8 @@ export function createMatte(
 				if (uv.x + uv.y > 0.0 && surface.x > 4.5) {
 					vec2 rooted = instanceMatrix[3].xz;
 					transformed.xz += (sin(uTime * 1.1 + rooted.yx * 0.13) * 0.012
-						+ sin(uTime * vec2(3.1, 2.7) + position.zx * 1.7 + rooted) * 0.008) * position.y;
+						+ sin(uTime * vec2(3.1, 2.7) + position.zx * 1.7 + rooted) * 0.008)
+						* (0.4 + uWind * 0.3) * position.y;
 				}`
 						: ''
 				}
@@ -211,6 +216,8 @@ export function createMatte(
 				varying float vPaint;
 				flat varying int vSurface;
 				uniform sampler2DArray uSurfaces, uSlopes;
+				uniform float uWet, uGreen, uFrost;
+				${FIRELIGHT}
 				${Object.entries(LAYERS)
 					.map(
 						([name, values]) =>
@@ -244,7 +251,8 @@ export function createMatte(
 				vec2 lay = lean < 0.35
 					? vWorld.xz
 					: vec2(dot(vWorld.xz, vec2(face.z, -face.x) / lean), vWorld.y / lean);
-				vec2 flat2 = vWorld.xz + vWorld.y * vec2(0.71, 0.53);
+				// Each side of a building wears in its own way.
+				vec2 flat2 = lay;
 				float wear = noise(flat2 * 0.11) * 0.7 + noise(flat2 * 0.9) * 0.3;
 				float blot = noise(flat2 * 0.45 + 31.0) * 0.6 + noise(flat2 * 2.3) * 0.4;
 
@@ -273,7 +281,7 @@ export function createMatte(
 				vec2 atX = dFdx(lay) / REPEAT[layer], atY = dFdy(lay) / REPEAT[layer];
 				vec3 photo, relief;
 				#ifdef FINE
-					bool broken = top && !leafy && layer != 2 && layer != 3 && layer != 7 && layer != 10;
+					bool broken = layer == 0 || (top && !leafy && layer != 2 && layer != 3 && layer != 7 && layer != 10);
 				#else
 					const bool broken = false;
 				#endif
@@ -302,23 +310,25 @@ export function createMatte(
 				float rough = leafy ? 0.8 : fired ? 0.5 : ROUGH[layer];
 				if (fired) {
 					// Smoke clouds left by an open firing.
-					float cloud = noise(flat2 * 3.1 + 4.0) * 0.6 + noise(flat2 * 9.0) * 0.4;
+					vec2 belly = vWorld.xz + vWorld.y * vec2(0.71, 0.53);
+					float cloud = noise(belly * 3.1 + 4.0) * 0.6 + noise(belly * 9.0) * 0.4;
 					diffuseColor.rgb *= mix(vec3(1.08, 1.03, 1.0), vec3(0.5, 0.44, 0.42), smoothstep(0.56, 0.86, cloud));
 				} else if (!leafy) {
 					// Paint lets go of the lime first in the pits and along the edges.
-					float flake = vPaint * smoothstep(0.68, 0.74, blot + pit * 0.12 + chip * 0.2);
+					float scuff = noise(flat2 * vec2(3.1, 2.3)) * 0.55 + noise(flat2 * 9.0) * 0.45;
+					float flake = vPaint * smoothstep(0.76, 0.86, scuff + pit * 0.12 + chip * 0.25 + foot * 0.15);
 					diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.6, 0.53, 0.43) * photo / 0.35, flake * 0.8);
 					if (bare) diffuseColor.rgb *= vec3(0.5, 0.44, 0.4);
-					diffuseColor.rgb *= 1.0 - pit * 0.22;
+					diffuseColor.rgb *= 1.0 - pit * (layer == 0 ? 0.08 : 0.22);
 					diffuseColor.rgb *= mix(vec3(1.0), vec3(0.58, 0.48, 0.37), foot * 0.6);
 					// Worn stone shows pale, worn lime shows dirt.
 					diffuseColor.rgb *= mix(vec3(1.0),
-						layer == 0 ? vec3(0.7, 0.62, 0.52) : vec3(1.22, 1.18, 1.12), chip * 0.55);
+						layer == 0 ? vec3(0.7, 0.62, 0.52) : vec3(1.22, 1.18, 1.12), chip * (layer == 0 ? 0.25 : 0.55));
 					if (lean > 0.8) {
 						// Rain runs down the walls and leaves them streaked.
 						float run = noise(vec2(lay.x * 1.7, lay.y * 0.16));
 						float streak = smoothstep(0.52, 0.95, run * 0.75 + noise(lay * vec2(5.0, 0.5)) * 0.35);
-						diffuseColor.rgb *= mix(vec3(1.0), vec3(0.66, 0.6, 0.52), streak * 0.7);
+						diffuseColor.rgb *= mix(vec3(1.0), vec3(0.66, 0.6, 0.52), streak * (layer == 0 ? 0.35 : 0.7));
 					}
 					if (top && (layer == 0 || layer == 7)) {
 						float dust = smoothstep(0.35, 0.75, blot) * 0.35 + (1.0 - smoothstep(0.0, 0.6, rim)) * 0.25;
@@ -331,24 +341,45 @@ export function createMatte(
 					}
 					// The lake's tide line: dark, green and shiny.
 					float wet = 1.0 - smoothstep(0.05, 0.45, vWorld.y + (blot - 0.5) * 0.25);
-					diffuseColor.rgb *= mix(vec3(1.0), vec3(0.4, 0.45, 0.33), wet);
+					diffuseColor.rgb *= mix(vec3(1.0), vec3(0.4, 0.45, 0.36), wet);
 					rough = mix(rough + (blot - 0.5) * 0.2 + chip * 0.15 + pit * 0.1, 0.35, wet * 0.8);
-				}`,
+				}
+				// What the rains turn green, the dry months turn to straw.
+				if (vSurface == 5) {
+					float straw = (1.0 - uGreen) * ${only ? '0.75' : 'mix(0.12, 0.4, noise(vWorld.xz * 0.05))'};
+					float grey = dot(diffuseColor.rgb, vec3(0.3, 0.6, 0.1));
+					diffuseColor.rgb = mix(diffuseColor.rgb, grey * vec3(1.42, 1.1, 0.62), straw);
+				}
+				// Rain soaks in and darkens; where the floor dips it stands.
+				float pool = 0.0;
+				if (uWet > 0.0) {
+					float soaked = uWet * (top ? 1.0 : 0.55);
+					bool open2 = layer == 1 || layer == 7 || layer == 0 || layer == 4;
+					pool = top && !leafy && open2 ? smoothstep(0.46, 0.54, wear * 0.7 + pit * 0.1 + blot * 0.3) * smoothstep(0.35, 0.9, uWet) : 0.0;
+					diffuseColor.rgb = mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb, vec3(0.3, 0.6, 0.1))), soaked * 0.35);
+					diffuseColor.rgb *= mix(vec3(1.0), vec3(0.6, 0.58, 0.56), soaked);
+					diffuseColor.rgb *= 1.0 - 0.35 * pool;
+					rough = mix(rough, max(0.28, rough * 0.5), soaked);
+					rough = mix(rough, 0.05, pool);
+				}
+				if (uFrost > 0.0 && face.y > 0.3)
+					diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.78, 0.82, 0.88),
+						uFrost * smoothstep(0.35, 0.65, blot) * (face.y - 0.3));`,
 			)
 			.replace(
 				'#include <roughnessmap_fragment>',
 				`#include <roughnessmap_fragment>
-				roughnessFactor = clamp(rough, 0.2, 1.0);`,
+				roughnessFactor = clamp(rough, mix(0.2, 0.05, pool), 1.0);`,
 			)
 			.replace(
 				'#include <normal_fragment_maps>',
 				`#include <normal_fragment_maps>
 				if (leafy) normal = normalize(vNormal);
 				else {
-					vec2 slope = (relief.xy - 0.502) * RELIEF[layer];
+					vec2 slope = (relief.xy - 0.502) * RELIEF[layer] * (1.0 - 0.95 * pool);
 					#ifdef FINE
 						float near = 1.0 - smoothstep(12.0, 45.0, away);
-						slope += (texture(uSlopes, vec3(lay / 0.7, 4.0)).xy - 0.502) * near * 0.6;
+						slope += (texture(uSlopes, vec3(lay / 0.7, 4.0)).xy - 0.502) * near * 0.6 * (1.0 - pool);
 					#endif
 					vec3 along = lean < 0.35 ? vec3(1.0, 0.0, 0.0) : vec3(face.z, 0.0, -face.x) / lean;
 					vec3 upward = lean < 0.35 ? vec3(0.0, 0.0, 1.0) : vec3(0.0, 1.0, 0.0);
@@ -364,9 +395,11 @@ export function createMatte(
 					if (top) reflectedLight.indirectDiffuse = mix(reflectedLight.indirectDiffuse,
 						vec3(dot(reflectedLight.indirectDiffuse, vec3(0.2126, 0.7152, 0.0722))) * vec3(1.04, 1.0, 0.93), 0.3);
 				}
+				reflectedLight.directDiffuse += diffuseColor.rgb * RECIPROCAL_PI
+					* firelight(vWorld, inverseTransformDirection(normal, viewMatrix));
 				#if NUM_DIR_LIGHTS > 0
 					// The sun shines through leaves.
-					if (leafy) reflectedLight.directDiffuse += diffuseColor.rgb * vec3(0.34, 0.36, 0.13)
+					if (leafy) reflectedLight.directDiffuse += diffuseColor.rgb * vec3(0.2, 0.23, 0.07)
 						* directionalLights[0].color * RECIPROCAL_PI
 						* saturate(0.3 - dot(normal, directionalLights[0].direction));
 				#endif`,

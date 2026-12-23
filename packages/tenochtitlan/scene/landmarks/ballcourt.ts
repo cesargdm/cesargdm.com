@@ -1,9 +1,4 @@
-import {
-	ConeGeometry,
-	CylinderGeometry,
-	SphereGeometry,
-	TorusGeometry,
-} from 'three'
+import { CylinderGeometry, SphereGeometry, TorusGeometry } from 'three'
 
 import { PAINT } from '../kit'
 import type { LandmarkModel } from '../kit'
@@ -382,34 +377,7 @@ function head(m: Mesher, e: number) {
 
 /** Colorín trees, planted outside the walls (Durán). */
 function tree(m: Mesher, x: number, z: number, k: number) {
-	m.made('timber', () =>
-		m.round([x, 0, z], 0.2 * k, 0.11 * k, 2.8 * k, PAINT.timber, { sides: 6 }),
-	)
-	m.made('plant', () => {
-		for (const [dx, dy, r] of [
-			[0, 3.4, 0.9],
-			[0.7, 2.9, 0.55],
-			[-0.7, 3, 0.6],
-		] as const)
-			m.add(
-				new SphereGeometry(r * k, 7, 5),
-				[x + dx * k, dy * k, z],
-				'#5d6b36',
-				{ scale: [1, 0.75, 0.8] },
-			)
-		m.detail(() => {
-			for (let i = 0; i < 12; i++)
-				m.add(
-					new ConeGeometry(0.07, 0.3, 4),
-					[
-						x + Math.cos(i * 2.4) * 0.8 * k,
-						(3.3 + (i % 3) * 0.3) * k,
-						z + Math.sin(i * 2.4) * 0.6 * k,
-					],
-					RED,
-				)
-		})
-	})
+	m.tree('broad', [x, 0, z], 4.4 * k)
 }
 
 export const ballcourt: LandmarkModel = {

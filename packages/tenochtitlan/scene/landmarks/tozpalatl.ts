@@ -1,9 +1,4 @@
-import {
-	ConeGeometry,
-	IcosahedronGeometry,
-	SphereGeometry,
-	TorusGeometry,
-} from 'three'
+import { ConeGeometry, SphereGeometry, TorusGeometry } from 'three'
 
 import { random } from '../../city'
 import { PAINT } from '../kit'
@@ -321,8 +316,7 @@ function altar(m: Mesher) {
 }
 
 /** Ahuejote: the narrow, upright lake willow, here white as in the founding. */
-function willow(m: Mesher, x: number, z: number, h: number, seed: number) {
-	const rand = random(seed)
+function willow(m: Mesher, x: number, z: number, h: number) {
 	m.made('stone', () => m.box([x, DECK, z], [1.5, 0.22, 1.5], C.lime))
 	slab(
 		m,
@@ -331,48 +325,7 @@ function willow(m: Mesher, x: number, z: number, h: number, seed: number) {
 		[DECK + 0.22, DECK + 0.26],
 		PAINT.earth,
 	)
-	m.made('timber', () => {
-		m.round([x, DECK, z], 0.2, 0.09, h * 0.7, C.bark, { sides: 7 })
-		for (const s of [-1, 1])
-			m.round([x + s * 0.16, DECK + h * 0.3, z], 0.07, 0.04, h * 0.4, C.bark, {
-				sides: 5,
-			})
-	})
-	m.made('plant', () => {
-		for (let i = 0; i < 16; i++) {
-			const t = i / 15
-			const spread = 0.36 * Math.sin(Math.PI * (0.12 + t * 0.82))
-			const a = i * 2.4
-			m.add(
-				new IcosahedronGeometry(0.26 + rand() * 0.16, 0),
-				[
-					x + Math.cos(a) * spread,
-					DECK + h * (0.38 + t * 0.6),
-					z + Math.sin(a) * spread,
-				],
-				i % 3 ? C.leaf : C.leafLight,
-				{ scale: [0.9, 1.75, 0.9], turn: [rand(), rand() * 3, rand()] },
-			)
-		}
-		m.detail(() => {
-			for (let i = 0; i < 420; i++) {
-				const t = rand()
-				const spread =
-					(0.3 + rand() * 0.45) * Math.sin(Math.PI * (0.1 + t * 0.8))
-				const a = rand() * Math.PI * 2
-				m.add(
-					new ConeGeometry(0.045, 0.34, 3),
-					[
-						x + Math.cos(a) * spread,
-						DECK + h * (0.34 + t * 0.66),
-						z + Math.sin(a) * spread,
-					],
-					i % 2 ? C.leaf : C.leafLight,
-					{ turn: [rand() - 0.5, rand() * 3, Math.PI + rand() - 0.5] },
-				)
-			}
-		})
-	})
+	m.tree('willow', [x, DECK, z], h)
 }
 
 function reeds(m: Mesher, x: number, z: number, seed: number) {
@@ -451,7 +404,6 @@ export const tozpalatl: LandmarkModel = {
 		reeds(m, X1 - 0.8, -Z + 0.8, 11)
 		reeds(m, X1 - 0.8, Z - 0.8, 12)
 		reeds(m, -3.9, -Z + 0.75, 13)
-		let seed = 40
 		for (const [x, z, h] of [
 			[-8.6, -7.6, 4.6],
 			[-3.4, -7.4, 3.9],
@@ -461,7 +413,7 @@ export const tozpalatl: LandmarkModel = {
 			[9.6, -7.5, 4.1],
 			[9.6, 7.5, 4.7],
 		] as const)
-			willow(m, x, z, h, seed++)
+			willow(m, x, z, h)
 
 		// Overflow: a stone gutter off the north-east corner, towards a drain.
 		slab(m, [X1 + 0.6, EAST], [-3.95, -3.55], [DECK, DECK + 0.035], C.water)
