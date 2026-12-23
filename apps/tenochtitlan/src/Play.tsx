@@ -7,6 +7,7 @@ import { useKeepAwake } from 'expo-keep-awake'
 import { useEffect, useEffectEvent, useReducer, useRef, useState } from 'react'
 import {
 	AppState,
+	BackHandler,
 	Pressable,
 	ScrollView,
 	StyleSheet,
@@ -533,6 +534,19 @@ export default function Play({
 		redraw()
 	})
 
+	// Android's own way back: out of what is open, then out of the game.
+	const onBack = useEffectEvent(() => {
+		if (open) show(undefined)
+		else onLeave()
+		return true
+	})
+	useEffect(() => {
+		const back = BackHandler.addEventListener('hardwareBackPress', onBack)
+		return () => {
+			back.remove()
+		}
+	}, [])
+
 	useEffect(() => {
 		listen.current = (report) => {
 			onReport(report)
@@ -543,7 +557,14 @@ export default function Play({
 		const start = setTimeout(() => {
 			// Before the rules touch it, so that the page raises the same city.
 			const snapshot = JSON.parse(JSON.stringify(state)) as State
-			const made = new Game(buildCity(), state)
+			let made: Game
+			try {
+				made = new Game(buildCity(), state)
+			} catch (error) {
+				console.error('Tenochtitlan save failed', error)
+				setStatus('failed')
+				return
+			}
 			send({ type: 'show', locale, state: snapshot })
 			made.world.onChange((change) => {
 				send({ type: 'world', change })
@@ -790,7 +811,9 @@ export default function Play({
 								color={reignOver ? COLOR.ink : COLOR.paper}
 							>
 								{reignOver
-									? copy.ui.nextReign
+									? copy.ui[
+											CHAPTERS[state.chapter + 1] ? 'nextReign' : 'finish'
+										]
 									: `${game.year} · ${copy.chapters[state.chapter]!.title}`}
 							</Say>
 							{goal && !lesson ? (
@@ -1145,7 +1168,9 @@ export default function Play({
 						/>
 					</Tabs>
 					<ScrollView
-						key={panel ?? 'building'}
+						key={
+							open?.type === 'person' ? open.person.id : (panel ?? 'building')
+						}
 						contentContainerStyle={[s.body, { paddingBottom: edge.bottom + 8 }]}
 					>
 						{open?.type === 'building' ? (

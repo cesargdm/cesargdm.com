@@ -1,6 +1,6 @@
 import { useAssets } from 'expo-asset'
 import type { Ref } from 'react'
-import { useEffect, useImperativeHandle, useRef } from 'react'
+import { useEffect, useImperativeHandle, useRef, useState } from 'react'
 import { StyleSheet } from 'react-native'
 import { WebView } from 'react-native-webview'
 
@@ -21,6 +21,7 @@ export default function CityView({
 	onReport: (report: Report) => void
 }) {
 	const [files, trouble] = useAssets([require('../../assets/city.html')])
+	const [lives, setLives] = useState(0)
 	const page = useRef<WebView<object>>(null)
 	useImperativeHandle(ref, () => (order) => {
 		page.current?.postMessage(JSON.stringify(order))
@@ -33,6 +34,8 @@ export default function CityView({
 	if (!uri) return null
 	return (
 		<WebView<object>
+			// Android can't reload a page whose process has gone.
+			key={lives}
 			ref={page}
 			source={{ uri }}
 			originWhitelist={['file://*']}
@@ -44,6 +47,10 @@ export default function CityView({
 			onContentProcessDidTerminate={() => {
 				page.current?.reload()
 			}}
+			onRenderProcessGone={() => {
+				setLives((n) => n + 1)
+			}}
+			allowFileAccess
 			style={[StyleSheet.absoluteFill, s.page]}
 			scrollEnabled={false}
 			bounces={false}

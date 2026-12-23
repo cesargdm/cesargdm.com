@@ -805,7 +805,7 @@ export function createLife(world: World, options: LifeOptions) {
 				else if (age < 15) {
 					// Before the youths' house they learn at home, by helping.
 					trade = 'child'
-					if (!woman) ({ work } = calling)
+					if (!woman && age >= 7) ({ work } = calling)
 				} else if (role === 'child' && !woman && places.learning && !noble)
 					trade = 'pupil'
 				else if (age > 58) trade = 'elder'

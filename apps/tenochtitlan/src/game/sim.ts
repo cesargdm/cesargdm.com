@@ -2366,7 +2366,6 @@ export class Game {
 		state.stocks.cacao += CHAPTERS[state.chapter]!.reward
 		if (state.chapter === CHAPTERS.length - 1) {
 			state.won = true
-			this.tell('chapter')
 			return
 		}
 		state.chapter++

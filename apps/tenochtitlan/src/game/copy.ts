@@ -128,6 +128,7 @@ type GameCopy = {
 		| 'goals'
 		| 'extras'
 		| 'nextReign'
+		| 'finish'
 		| 'won'
 		| 'wonStory'
 		| 'news'
@@ -928,6 +929,7 @@ export const GAME_COPY: Record<Locale, GameCopy> = {
 			goals: 'Goals',
 			extras: 'Side goals',
 			nextReign: 'Begin the next reign',
+			finish: 'Complete the city',
 			won: 'The city is complete',
 			wonStory:
 				'Tenochtitlan stands as strangers will see it in 1519. You can keep ruling for as long as you like.',
@@ -1707,6 +1709,7 @@ export const GAME_COPY: Record<Locale, GameCopy> = {
 			goals: 'Metas',
 			extras: 'Metas secundarias',
 			nextReign: 'Empezar el siguiente reinado',
+			finish: 'Completar la ciudad',
 			won: 'La ciudad está completa',
 			wonStory:
 				'Tenochtitlan está como la verán los extranjeros en 1519. Puedes seguir gobernando cuanto quieras.',

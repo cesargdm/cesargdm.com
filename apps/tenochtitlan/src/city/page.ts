@@ -298,7 +298,7 @@ document.addEventListener(
 
 let current: Awaited<ReturnType<typeof open>> | undefined
 let queue = Promise.resolve()
-window.addEventListener('message', ({ data }) => {
+const obey = ({ data }: MessageEvent) => {
 	if (typeof data !== 'string') return
 	const order = JSON.parse(data) as Order
 	// In turn, so nothing reaches a city that is still going up.
@@ -314,7 +314,10 @@ window.addEventListener('message', ({ data }) => {
 			report({ type: 'shown' })
 		})
 		.catch(fail)
-})
+}
+window.addEventListener('message', obey)
+// Android's web view hands its messages to the document.
+document.addEventListener('message', obey as EventListener)
 window.addEventListener('error', ({ error, message }) => {
 	fail(error ?? message)
 })

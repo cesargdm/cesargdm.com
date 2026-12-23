@@ -77,7 +77,8 @@ export type Pick = {
 	person: Portrait | undefined
 }
 
-const RANGE = 14_000
+/** Farthest the view may stray from the city, so that it is never lost. */
+const RANGE = 5000
 /** Seconds between redraws of the people of a growing city. */
 const CROWD_REST = 12
 /** Seconds between redraws of the shadows while the camera moves. */
@@ -266,7 +267,7 @@ export async function createScene(
 	controls.enableDamping = !options.still
 	controls.dampingFactor = 0.08
 	controls.minDistance = 12
-	controls.maxDistance = 18_000
+	controls.maxDistance = 11_000
 	controls.maxPolarAngle = MathUtils.degToRad(87.5)
 	controls.zoomToCursor = true
 

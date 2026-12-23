@@ -83,7 +83,11 @@ export function GoalsPanel({
 				{year} · {yearName(year)} · {veintena(day)} · {rulerOf(year)}
 			</Say>
 			{game.ready ? (
-				<Button main label={copy.ui.nextReign} onPress={onReign} />
+				<Button
+					main
+					label={copy.ui[CHAPTERS[chapter + 1] ? 'nextReign' : 'finish']}
+					onPress={onReign}
+				/>
 			) : null}
 			{children}
 			{(['goals', 'extra'] as const).map((list) =>

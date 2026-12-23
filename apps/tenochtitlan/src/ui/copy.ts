@@ -45,8 +45,8 @@ export const APP_COPY: Record<
 		open: 'Bring into the city',
 		owned: 'You have {n}',
 		pending: 'The purchase is waiting for approval.',
-		later: 'The App Store has not confirmed it yet. It will arrive on its own.',
-		offline: 'The App Store is not available now.',
+		later: 'The store has not confirmed it yet. It will arrive on its own.',
+		offline: 'The store is not available now.',
 		packs: {
 			canoe: {
 				name: 'Builders’ canoe',
@@ -101,8 +101,8 @@ export const APP_COPY: Record<
 		open: 'Llevar a la ciudad',
 		owned: 'Tienes {n}',
 		pending: 'La compra espera aprobación.',
-		later: 'El App Store aún no la confirma. Llegará sola.',
-		offline: 'El App Store no está disponible ahora.',
+		later: 'La tienda aún no la confirma. Llegará sola.',
+		offline: 'La tienda no está disponible ahora.',
 		packs: {
 			canoe: {
 				name: 'Canoa de constructores',
