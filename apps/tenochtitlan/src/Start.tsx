@@ -6,8 +6,7 @@ import { PLACES, viewOf } from '@city/places'
 import type { Building } from '@city/world'
 import { useEffect, useState } from 'react'
 import type { RefObject } from 'react'
-import { ScrollView, StyleSheet, View } from 'react-native'
-import { Pressable } from 'react-native'
+import { Linking, Pressable, ScrollView, StyleSheet, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import type { Send } from './city/CityView'
@@ -205,6 +204,19 @@ export default function Start({
 										setFounding(true)
 									}}
 								/>
+								<Pressable
+									accessibilityRole="link"
+									style={s.link}
+									onPress={() => {
+										void Linking.openURL(
+											`https://cesargdm.com/${locale}/projects/tenochtitlan/privacy`,
+										)
+									}}
+								>
+									<Say as="small" color={COLOR.faint}>
+										{APP_COPY[locale].privacy}
+									</Say>
+								</Pressable>
 							</>
 						)}
 					</ScrollView>
@@ -283,6 +295,7 @@ const s = StyleSheet.create({
 		borderColor: 'transparent',
 		backgroundColor: COLOR.raised,
 	},
+	link: { minHeight: 44, alignSelf: 'flex-start', justifyContent: 'center' },
 	clanOn: { borderColor: COLOR.gold },
 	sight: {
 		position: 'absolute',
