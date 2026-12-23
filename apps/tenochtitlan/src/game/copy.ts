@@ -226,6 +226,8 @@ type GameCopy = {
 		| 'empire'
 		| 'sound'
 		| 'silence'
+		| 'music'
+		| 'noMusic'
 		| 'raidOf'
 		| 'loyaltyOf'
 		| 'nothing'
@@ -1037,6 +1039,8 @@ export const GAME_COPY: Record<Locale, GameCopy> = {
 			empire: 'Empire',
 			sound: 'Sound on',
 			silence: 'Sound off',
+			music: 'Music on',
+			noMusic: 'Music off',
 			raidOf: 'Enemies attack',
 			loyaltyOf: 'Loyalty of provinces',
 			nothing: 'Nothing changes',
@@ -1821,6 +1825,8 @@ export const GAME_COPY: Record<Locale, GameCopy> = {
 			empire: 'Imperio',
 			sound: 'Con sonido',
 			silence: 'Sin sonido',
+			music: 'Con música',
+			noMusic: 'Sin música',
 			raidOf: 'Ataque enemigo',
 			loyaltyOf: 'Lealtad de las provincias',
 			nothing: 'Nada cambia',

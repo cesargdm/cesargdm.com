@@ -699,6 +699,10 @@ export async function createScene(
 		get centre(): Vec2 {
 			return [controls.target.x, controls.target.z]
 		},
+		/** What there is to hear: the hour, the rain and how high the camera is. */
+		get air() {
+			return { hour: life.hour, rain: air.rain, height: camera.position.y }
+		},
 		select,
 		flyTo,
 		slide,

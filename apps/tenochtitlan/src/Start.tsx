@@ -17,6 +17,7 @@ import { CLANS, DIFFICULTIES } from './game/rules'
 import type { Clan, Difficulty } from './game/rules'
 import { newState, YEAR } from './game/sim'
 import type { State } from './game/sim'
+import { playAt, score } from './sound'
 import { readSave } from './store'
 import { APP_COPY } from './ui/copy'
 import { Button, COLOR, Row, Say, Round } from './ui/kit'
@@ -53,6 +54,7 @@ export default function Start({
 	const [difficulty, setDifficulty] = useState<Difficulty>('even')
 
 	useEffect(() => {
+		score('title')
 		void readSave().then(setSaved)
 	}, [])
 	useEffect(() => {
@@ -71,6 +73,7 @@ export default function Start({
 			}
 			if (report.type === 'pick') {
 				const { person } = report
+				if (report.building && !person) playAt(report.building)
 				const next = person
 					? { title: person.name, person }
 					: report.building && sightOf(report.building, locale)

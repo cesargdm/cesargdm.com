@@ -9,6 +9,7 @@ import type { PackId, Wallet } from './shop/packs'
 const SAVE = 'save'
 const WALLET = 'wallet'
 const SILENT = 'silent'
+const UNSUNG = 'unsung'
 
 let wallet: Wallet | undefined
 const listeners = new Set<() => void>()
@@ -67,10 +68,18 @@ export function writeSave(state: State) {
 	AsyncStorage.setItem(SAVE, JSON.stringify(state)).catch(report)
 }
 
-export const readSilent = async () =>
-	(await AsyncStorage.getItem(SILENT).catch(() => null)) === '1'
-export function writeSilent(value: boolean) {
-	AsyncStorage.setItem(SILENT, value ? '1' : '0').catch(report)
+const readFlag = async (key: string) =>
+	(await AsyncStorage.getItem(key).catch(() => null)) === '1'
+function writeFlag(key: string, value: boolean) {
+	AsyncStorage.setItem(key, value ? '1' : '0').catch(report)
+}
+export const readSilent = () => readFlag(SILENT)
+export const readUnsung = () => readFlag(UNSUNG)
+export const writeSilent = (value: boolean) => {
+	writeFlag(SILENT, value)
+}
+export const writeUnsung = (value: boolean) => {
+	writeFlag(UNSUNG, value)
 }
 
 function report(error: unknown) {
