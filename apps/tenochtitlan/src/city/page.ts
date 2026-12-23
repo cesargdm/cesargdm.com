@@ -177,6 +177,8 @@ async function open(locale: Locale, state: State | undefined) {
 				const dx = ghost.x - x
 				const dz = ghost.z - z
 				return (at) => {
+					// The view stands still: a plan at its edge is there on purpose.
+					touched = false
 					aim = { x: at.x + dx, z: at.z + dz }
 				}
 			},

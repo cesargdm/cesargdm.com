@@ -1449,17 +1449,20 @@ export class Game {
 			([, work]) => work.progress !== undefined,
 		)
 	}
-	/** Days' worth of work done in a day on each great work. */
-	private get workPace() {
+	/** Days' worth of work done in a day on each of so many great works. */
+	private workPace(works: number) {
 		return (
 			((this.has('masonry') ? 1.3 : 1) * ROTA[this.state.rota]!.pace) /
-			Math.sqrt(Math.max(1, this.underway.length))
+			Math.sqrt(works)
 		)
 	}
-	/** Days until a work is done, at the pace of today. */
+	/** Days until a work is done at the pace of today, if begun now or before. */
 	daysLeft(id: Work) {
-		const { stage = 0, progress = 0 } = this.state.works[id] ?? {}
-		return Math.ceil(((1 - progress) * workDays(id, stage)) / this.workPace)
+		const { stage = 0, progress } = this.state.works[id] ?? {}
+		const works = this.underway.length + (progress === undefined ? 1 : 0)
+		return Math.ceil(
+			((1 - (progress ?? 0)) * workDays(id, stage)) / this.workPace(works),
+		)
 	}
 
 	/** Days until a building stands. */
@@ -1482,8 +1485,9 @@ export class Game {
 				} else if (state.day % 3 === 0)
 					this.world.update(id, { built: building.built })
 			}
-		const pace = this.workPace
-		for (const [id, work] of this.underway) {
+		const works = this.underway
+		const pace = this.workPace(works.length)
+		for (const [id, work] of works) {
 			work.progress = Math.min(
 				1,
 				work.progress! + pace / workDays(id, work.stage),
