@@ -213,7 +213,7 @@ function loudness(place: Place) {
 
 /** Moves a voice towards a volume, in so many seconds from nothing to all. */
 function turn(voice: Voice, to: number, seconds: number) {
-	const step = TICK / seconds
+	const step = TICK / (mute ? 0.4 : seconds)
 	const next = voice.volume + Math.min(step, Math.max(-step, to - voice.volume))
 	if (next === voice.volume) return
 	voice.volume = next
