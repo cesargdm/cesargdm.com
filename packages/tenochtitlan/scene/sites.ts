@@ -3,7 +3,16 @@ import type { BufferGeometry, Material } from 'three'
 
 import { random } from '../city'
 import { LANDMARKS } from '../data'
-import type { Building } from '../world'
+import {
+	clearedAt,
+	GROWN,
+	LIGHT,
+	PAINTED,
+	PILED,
+	RUBBLE,
+	WALLED,
+} from '../works'
+import type { Building, BuildingKind } from '../world'
 
 import { HOUSE_MODELS } from './houses'
 import { LANDMARK_MODELS } from './landmarks'
@@ -11,26 +20,48 @@ import { Mesher } from './mesher'
 import type { Ring, Point, Surface } from './mesher'
 import { pot } from './pottery'
 
-/** These grow or are laid out rather than built up. */
-const GROWN = new Set(['garden', 'ahuehuete', 'magueyes', 'farm', 'saltworks'])
-/** Raised in rubble and lime mortar; the rest in adobe over stone footings. */
-const RUBBLE = new Set(['landmark', 'temple', 'statue', 'brazier', 'fountain'])
+/** What bare walls are made of. */
+type Raw = 'adobe' | 'daub' | 'stone' | 'tezontle'
+const rawOf = (kind: BuildingKind): Raw =>
+	PILED.has(kind)
+		? 'tezontle'
+		: RUBBLE.has(kind)
+			? 'stone'
+			: LIGHT.has(kind)
+				? 'daub'
+				: 'adobe'
 
-const TONES = {
-	adobe: ['#a98a66', '#b2936d', '#a08160', '#ad8e6b'],
-	stone: ['#958a7a', '#8a7f70', '#9f9484', '#8f8474'],
-} satisfies Partial<Record<Surface, string[]>>
+type Course = Raw | 'basalt' | 'timber'
+const COURSES: Record<Course, { surface: Surface; tones: string[] }> = {
+	adobe: {
+		surface: 'adobe',
+		tones: ['#a98a66', '#b2936d', '#a08160', '#ad8e6b'],
+	},
+	daub: { surface: 'earth', tones: ['#8f7350', '#9a7d58', '#86694a'] },
+	stone: {
+		surface: 'stone',
+		tones: ['#958a7a', '#8a7f70', '#9f9484', '#8f8474'],
+	},
+	tezontle: {
+		surface: 'stone',
+		tones: ['#5e4139', '#523a34', '#694a40', '#473430'],
+	},
+	basalt: { surface: 'stone', tones: ['#6b6a69', '#747371', '#61605f'] },
+	timber: { surface: 'timber', tones: ['#8a6a45', '#7b5c3a'] },
+}
+/** Clay from the lake bed, mixed with stone. */
+const FILL = '#564839'
+const MUD = '#493d31'
 const POLES = ['#8a6a45', '#7b5c3a', '#94744d', '#6f5233']
 const PLANK = '#a58457'
 const SOIL = '#7d6850'
 const LIME = '#e9e3d6'
 const FOOTING = 0.45
-/** What comes with the plaster or after it. */
-const LATE = new Set<Surface>(['plant', 'thatch', 'carved', 'goods', 'clay'])
+/** The beam laid between the footing and the adobe. */
+const PLATE = 0.14
+/** What comes with the paint. */
+const LATE = new Set<Surface>(['plant', 'carved', 'goods', 'clay'])
 const WALL = 0.42
-/** Shares of the work: clearing the ground, then walls, then plaster. */
-const CLEARED = 0.08
-const WALLED = 0.8
 
 const mix = (a: number, b: number, t: number) => a + (b - a) * t
 const share = (from: number, to: number, value: number) =>
@@ -48,15 +79,20 @@ function isDark(color: string) {
 	return known
 }
 
-/** Draws a finished model as far as its walls and plaster have come. */
+const RUBBLY = new Set<Raw>(['stone', 'tezontle'])
+
+/** Draws a finished model as far as its walls, plaster and paint have come. */
 class Rising extends Mesher {
 	private held: number | undefined
+	private course: Course | undefined
 
 	constructor(
-		private readonly raw: 'adobe' | 'stone',
+		private readonly raw: Raw,
 		private readonly top: number,
 		/** Plastered above this height. */
 		private readonly plaster: number,
+		/** Painted above this one. */
+		private readonly painted: number,
 	) {
 		super()
 	}
@@ -64,7 +100,7 @@ class Rising extends Mesher {
 	/** How high the walls stand at a spot: no two rise at the same pace. */
 	private cutAt(x: number, z: number) {
 		if (this.held !== undefined) return this.held
-		const run = this.raw === 'stone' ? 0.09 : 0.7
+		const run = this.raw === 'tezontle' ? 0.09 : 0.7
 		return (
 			this.top * (1 + 0.16 * Math.sin(x * run + 1) * Math.cos(z * run * 1.3))
 		)
@@ -77,22 +113,39 @@ class Rising extends Mesher {
 		color: string,
 		draw: (c: string) => void,
 	) {
-		if (y > this.plaster) {
+		if (y > this.painted) {
 			draw(color)
 			return
 		}
 		const surface = this.surfaceOf(color)
-		if (LATE.has(surface)) return
-		if (surface !== 'stucco' || isDark(color)) {
+		const light = this.raw === 'daub'
+		// Canes are the walls of a hut; a thatch waits for all of them.
+		if (LATE.has(surface) && !(light && surface === 'plant')) return
+		const open = this.plaster === Infinity
+		if (open && (surface === 'thatch' || (light && isDark(color)))) return
+		const daubed = light && surface === 'earth'
+		if ((surface !== 'stucco' && !daubed) || isDark(color)) {
 			draw(color)
 			return
 		}
-		const made = y < FOOTING ? 'stone' : this.raw
-		const tones = TONES[made]
-		const tone = tones[Math.abs(Math.round(x * 7 + y * 3)) % tones.length]!
-		this.made(made, () => {
+		if (y > this.plaster) {
+			draw(daubed ? color : LIME)
+			return
+		}
+		const adobe = this.raw === 'adobe' && y < FOOTING
+		const made = COURSES[this.course ?? (adobe ? 'stone' : this.raw)]
+		const tone =
+			made.tones[Math.abs(Math.round(x * 7 + y * 3)) % made.tones.length]!
+		this.made(made.surface, () => {
 			draw(tone)
 		})
+	}
+
+	private laid(course: Course, draw: () => void) {
+		const saved = this.course
+		this.course = course
+		draw()
+		this.course = saved
 	}
 
 	override detail(draw: () => void) {
@@ -148,19 +201,99 @@ class Rising extends Mesher {
 			})
 		const saved = this.held
 		this.held = cut
-		if (roof <= cut) super.loft(low, high, side, top)
-		else {
-			const ring = upTo(cut)
-			const tall = roof - base > 1.6
-			if (this.raw === 'adobe' && tall && low.length === 4)
-				this.walls(low, ring, side)
-			else super.loft(low, ring, side)
-		}
+		const tall = roof - base > 1.6 && low.length === 4
+		const ring = roof <= cut ? high : upTo(cut)
+		const whole = roof <= cut
+		if (this.raw === 'tezontle') {
+			const steps = roof - base < 0.6
+			if (steps) this.laid('basalt', () => super.loft(low, ring, side, top))
+			else if (whole) super.loft(low, ring, side, top)
+			else {
+				super.loft(low, ring, side)
+				// The fill lies open until the next course goes on.
+				if (base < this.plaster)
+					this.made('earth', () => {
+						super.face(
+							ring.map(([x, y, z]): Point => [x, y + 0.04, z]).reverse(),
+							FILL,
+						)
+					})
+			}
+			if (tall) this.quoins(low, ring, side)
+		} else if (whole) super.loft(low, ring, side, top)
+		else if (tall && this.raw !== 'stone') {
+			this.walls(low, ring, side, base < FOOTING)
+			if (this.raw === 'daub') this.lattice(low, high)
+		} else super.loft(low, ring, side)
 		this.held = saved
 	}
 
+	/** Corners of cut basalt, long and short by turns. */
+	private quoins(low: Point[], high: Point[], color: string) {
+		const rise = high[0]![1] - low[0]![1]
+		const across = Math.hypot(low[1]![0] - low[0]![0], low[1]![2] - low[0]![2])
+		if (rise < 1 || across < 6) return
+		const [mx, mz] = [
+			(low[0]![0] + low[2]![0]) / 2,
+			(low[0]![2] + low[2]![2]) / 2,
+		]
+		this.laid('basalt', () => {
+			for (const [i, foot] of low.entries()) {
+				const head = high[i]!
+				for (let y = 0.35, long = i % 2 === 0; y < rise - 0.3; y += 0.7) {
+					const t = y / rise
+					const [x, z] = [mix(foot[0], head[0], t), mix(foot[2], head[2], t)]
+					const [w, d] = long ? [1.5, 0.8] : [0.8, 1.5]
+					long = !long
+					const out = 0.06
+					super.box(
+						[
+							x + Math.sign(mx - x) * (w / 2 - out),
+							foot[1] + y - 0.33,
+							z + Math.sign(mz - z) * (d / 2 - out),
+						],
+						[w, 0.66, d],
+						color,
+					)
+				}
+			}
+		})
+	}
+
+	/** Posts and canes, standing before the mud goes on. */
+	private lattice(low: Point[], high: Point[]) {
+		for (let i = 0; i < 4; i++) {
+			const j = (i + 1) % 4
+			const [a, b, c, d] = [low[i]!, low[j]!, high[i]!, high[j]!]
+			const between = (p: Point, q: Point, t: number): Point => [
+				mix(p[0], q[0], t),
+				mix(p[1], q[1], t),
+				mix(p[2], q[2], t),
+			]
+			const saved = this.held
+			this.held = Infinity
+			const posts = Math.max(
+				1,
+				Math.round(Math.hypot(b[0] - a[0], b[2] - a[2]) / 0.8),
+			)
+			for (let n = 0; n < posts; n++)
+				pole(
+					this,
+					between(a, b, n / posts),
+					between(c, d, n / posts),
+					0.05,
+					POLES[n % POLES.length]!,
+				)
+			for (let y = 0.3; y < c[1] - a[1]; y += 0.3) {
+				const t = y / (c[1] - a[1])
+				pole(this, between(a, c, t), between(b, d, t), 0.018, '#b39a62')
+			}
+			this.held = saved
+		}
+	}
+
 	/** Four walls with no roof yet, round a bare floor. */
-	private walls(low: Point[], high: Point[], color: string) {
+	private walls(low: Point[], high: Point[], color: string, footed: boolean) {
 		const middle = (ring: Point[]) => [
 			ring.reduce((sum, point) => sum + point[0], 0) / 4,
 			ring.reduce((sum, point) => sum + point[2], 0) / 4,
@@ -177,7 +310,27 @@ class Rising extends Mesher {
 		const [inner, sill] = [inset(high), inset(low)]
 		for (let i = 0; i < 4; i++) {
 			const j = (i + 1) % 4
-			this.face([low[j]!, low[i]!, high[i]!, high[j]!], color)
+			if (this.raw === 'adobe' && footed) {
+				const rise = high[i]![1] - low[i]![1]
+				const at = (corner: number, y: number): Point => {
+					const [from, to] = [low[corner]!, high[corner]!]
+					const t = Math.min(1, y / rise)
+					return [
+						mix(from[0], to[0], t),
+						mix(from[1], to[1], t),
+						mix(from[2], to[2], t),
+					]
+				}
+				for (const [course, from, to] of [
+					['stone', 0, FOOTING],
+					['timber', FOOTING, FOOTING + PLATE],
+					['adobe', FOOTING + PLATE, rise],
+				] as const)
+					if (from < rise)
+						this.laid(course, () => {
+							this.face([at(j, from), at(i, from), at(i, to), at(j, to)], color)
+						})
+			} else this.face([low[j]!, low[i]!, high[i]!, high[j]!], color)
 			this.face([high[j]!, high[i]!, inner[i]!, inner[j]!], color)
 			this.face([sill[i]!, sill[j]!, inner[j]!, inner[i]!], color)
 		}
@@ -192,11 +345,17 @@ class Rising extends Mesher {
 	/** Pots, mats and the like come with whoever moves in. */
 	private missing(at: Point) {
 		const [x, y, z] = this.toWorld(at)
-		return y >= this.cutAt(x, z) || (this.raw === 'adobe' && y <= this.plaster)
+		return y >= this.cutAt(x, z) || (!RUBBLY.has(this.raw) && y <= this.painted)
 	}
 
 	override lathe(at: Point, rings: Ring[], color: string, sides?: number) {
-		if (!this.missing(at)) super.lathe(at, rings, color, sides)
+		if (this.missing(at)) return
+		const [x, y, z] = this.toWorld(at)
+		// Round walls are built with the rest; what is smaller is a vessel.
+		if (y <= this.painted && Math.max(...rings.map(([r]) => r)) < 2) return
+		this.paint(y, x + z, color, (tone) => {
+			super.lathe(at, rings, tone, sides)
+		})
 	}
 
 	override add(
@@ -402,10 +561,11 @@ function stores(
 	m: Mesher,
 	length: number,
 	left: number,
-	adobe: boolean,
+	raw: Raw,
 	big: number,
 	rand: () => number,
 ) {
+	const block = raw === 'tezontle' ? 'basalt' : raw
 	const pick = (list: string[]) => list[Math.floor(rand() * list.length)]!
 	const piles = [
 		// Adobes stood in stacks to dry, or blocks cut at the quarry.
@@ -414,11 +574,11 @@ function stores(
 			for (let row = 0; row < rows; row++)
 				for (let i = 0; i < 3; i++) {
 					if (row === rows - 1 && rand() < 0.4) continue
-					m.made(adobe ? 'adobe' : 'stone', () => {
+					m.made(COURSES[block].surface, () => {
 						m.box(
 							[x + (i - 1) * 0.52 * big, row * 0.24 * big, 0],
 							[0.48 * big, 0.22 * big, 0.95 * big],
-							pick(TONES[adobe ? 'adobe' : 'stone']),
+							pick(COURSES[block].tones),
 							{ angle: (rand() - 0.5) * 0.08 },
 						)
 					})
@@ -439,7 +599,7 @@ function stores(
 						[s, s * 0.8],
 						[s * 0.7, s * 0.6],
 						s * 0.7,
-						pick(TONES.stone),
+						pick(COURSES[raw === 'tezontle' ? raw : 'stone'].tones),
 						{ angle: rand() * 3 },
 					)
 				})
@@ -484,17 +644,51 @@ function stores(
 		)
 }
 
+/**
+ * Trunks 8 to 16 cm thick, bark and all, driven side by side into the lake
+ * bed. Rows already down show only their heads; the last ones still stand.
+ */
+function stakes(
+	m: Mesher,
+	w: number,
+	d: number,
+	driven: number,
+	rand: () => number,
+) {
+	const gap = Math.max(0.9, Math.sqrt((w * d) / 1100))
+	const [rows, count] = [Math.floor(w / gap), Math.floor(d / gap)]
+	const front = driven * rows
+	for (let row = 0; row < Math.min(rows, front); row++)
+		for (let i = 0; i < count; i++) {
+			const x = (row + 0.5 + (rand() - 0.5) * 0.5) * gap - w / 2
+			const z = (i + 0.5 + (rand() - 0.5) * 0.5) * gap - d / 2
+			const tall =
+				front - row < 3 && driven < 1
+					? 0.8 + rand() * 2.6
+					: 0.12 + rand() * 0.16
+			pole(
+				m,
+				[x, 0, z],
+				[x + (rand() - 0.5) * 0.08, tall, z],
+				0.04 + rand() * 0.04,
+				POLES[Math.floor(rand() * POLES.length)]!,
+			)
+		}
+}
+
 /** Everything round the walls that leaves with the masons. */
 function drawYard(building: Building, yard: Yard, reached: number) {
 	const m = new Mesher()
 	const { w, d, height, built } = yard
 	const rand = random(building.id + 7)
-	const rubble = RUBBLE.has(building.kind)
-	const front = building.kind === 'temple' || building.kind === 'landmark'
+	const raw = rawOf(building.kind)
+	const front = PILED.has(building.kind)
+	const cleared = clearedAt(building.kind)
 	const [hw, hd] = [w / 2 + 0.9, d / 2 + 0.9]
 	m.made('earth', () => {
-		m.box([0, -0.4, 0], [hw * 2, 0.46, hd * 2], SOIL)
+		m.box([0, -0.4, 0], [hw * 2, 0.46, hd * 2], front ? MUD : SOIL)
 	})
+	if (front && built < cleared) stakes(m, w, d, built / cleared, rand)
 	if (built < 0.3) {
 		const corners: Point[] = [
 			[-hw, 0, -hd],
@@ -514,17 +708,17 @@ function drawYard(building: Building, yard: Yard, reached: number) {
 		if (front) {
 			// Beside the ramp; the masons keep the other half.
 			m.at(-w / 2 - 1.6 * big, 0, -d * 0.31, -Math.PI / 2, () => {
-				stores(m, d * 0.36, left, false, big, rand)
+				stores(m, d * 0.36, left, raw, big, rand)
 			})
 		} else
 			m.at(0, 0, d / 2 + 2.4, 0, () => {
-				stores(m, w, left, !rubble, 1, rand)
+				stores(m, w, left, raw, 1, rand)
 			})
 	}
-	if (built < CLEARED) return m.build()
+	if (built < cleared) return m.build()
 	if (front) {
 		if (built < 0.95) ramp(m, yard, reached, rand)
-	} else if (height > 2.4) scaffold(m, yard, reached, rand)
+	} else if (height > 2.4 && raw !== 'daub') scaffold(m, yard, reached, rand)
 	return m.build()
 }
 
@@ -576,12 +770,23 @@ export function drawSite(
 		heights.set(key, height)
 	}
 	const done = (stage + 0.5) / (landmark ? 28 : 14)
+	const cleared = clearedAt(kind)
+	const bare = PILED.has(kind) ? 0 : 0.3
+	const raised = share(cleared, WALLED, done)
 	const reached =
-		done < CLEARED ? 0.3 : mix(0.5, height * 1.2, share(CLEARED, WALLED, done))
+		done < cleared
+			? bare
+			: mix(
+					0.5,
+					height * 1.2,
+					// Most of a pyramid lies in its lowest courses.
+					PILED.has(kind) ? 1 - Math.sqrt(1 - raised) : raised,
+				)
 	const shell = new Rising(
-		RUBBLE.has(kind) ? 'stone' : 'adobe',
+		rawOf(kind),
 		reached,
-		done < WALLED ? Infinity : height * (1 - share(WALLED, 1, done)),
+		done < WALLED ? Infinity : height * (1 - share(WALLED, PAINTED, done)),
+		done < PAINTED ? Infinity : height * (1 - share(PAINTED, 1, done)),
 	)
 	draw(shell)
 	const body = new Mesh(shell.build(), material)

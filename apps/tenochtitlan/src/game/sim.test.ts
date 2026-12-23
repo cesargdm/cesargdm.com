@@ -3,7 +3,7 @@ import { describe, expect, test } from 'bun:test'
 import { buildCity } from '@city/city'
 
 import { omenAt } from './chronicle'
-import { BUILDINGS, unitRule } from './rules'
+import { BUILDINGS, buildDays, unitRule, workDays } from './rules'
 import type { GameBuilding } from './rules'
 import { Game, newState, upgrade, VERSION } from './sim'
 import type { State } from './sim'
@@ -55,6 +55,18 @@ describe('the game', () => {
 		days(game, 200)
 		days(loaded, 200)
 		expect(loaded.state).toEqual(copy(game.state))
+	})
+
+	test('the bigger the building, the longer it takes to raise', () => {
+		const homes = (['hut', 'house', 'compound', 'noble'] as const).map(
+			buildDays,
+		)
+		const stages = [1, 2, 3, 4, 5, 6, 7].map((stage) =>
+			workDays('templo-mayor', stage),
+		)
+		const ladder = [...homes, buildDays('temple'), workDays('moctezuma', 1)]
+		for (const days of [ladder, stages])
+			expect(days).toEqual([...new Set(days)].toSorted((a, b) => a - b))
 	})
 
 	test('hands leave a shop whose stores are full for one with work to do', () => {

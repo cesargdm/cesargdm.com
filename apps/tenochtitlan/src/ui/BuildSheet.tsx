@@ -2,7 +2,14 @@ import { Image, Pressable, ScrollView, StyleSheet, View } from 'react-native'
 
 import { GAME_COPY } from '../game/copy'
 import type { Use } from '../game/land'
-import { GAME_BUILDINGS, OPENS, rule, WORK_IDS, workRule } from '../game/rules'
+import {
+	buildDays,
+	GAME_BUILDINGS,
+	OPENS,
+	rule,
+	WORK_IDS,
+	workRule,
+} from '../game/rules'
 import type { GameBuilding, Work } from '../game/rules'
 import type { Lesson } from '../game/tutorial'
 
@@ -148,7 +155,12 @@ function Building({
 						{opening(chapter, locale)}
 					</Say>
 				) : (
-					<Cost cost={cost} game={game} locale={locale} />
+					<>
+						<Cost cost={cost} game={game} locale={locale} />
+						<Say as="small" color={COLOR.faint}>
+							{fill(copy.ui.days, { n: buildDays(kind) })}
+						</Say>
+					</>
 				)}
 				{makes ? (
 					<View style={s.makes}>
@@ -216,7 +228,7 @@ function Works({ game, locale, act, flyTo, lesson }: Props) {
 		),
 		lesson,
 	).map((id) => {
-		const { stages = 1, serves, days, prestige, chapter: from } = workRule(id)
+		const { stages = 1, serves, prestige, chapter: from } = workRule(id)
 		const { stage = 0, progress } = works[id] ?? {}
 		const refusal = game.checkWork(id)
 		const at = [...game.plan.world.buildings.values()].find(
@@ -239,7 +251,8 @@ function Works({ game, locale, act, flyTo, lesson }: Props) {
 					<>
 						<Cost cost={game.workCost(id)} game={game} locale={locale} />
 						<Say as="small" color={COLOR.faint} lines={1}>
-							{fill(copy.ui.days, { n: days })} · {copy.ui.prestige} +{prestige}
+							{fill(copy.ui.days, { n: game.daysLeft(id) })} ·{' '}
+							{copy.ui.prestige} +{prestige}
 							{serves ? ` · ${copy.needs[serves.need]}` : ''}
 						</Say>
 					</>

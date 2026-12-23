@@ -1,6 +1,7 @@
 import { LANDMARKS } from '@city/data'
 import { HOUSE_NOTES } from '@city/house-notes'
 import { NAHUATL_KINDS } from '@city/nahuatl'
+import { phaseOf } from '@city/works'
 import type { Building } from '@city/world'
 import { Fragment, useState } from 'react'
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native'
@@ -22,6 +23,7 @@ import {
 	UNIT_IDS,
 	unitRule,
 	WANTS,
+	WORK_IDS,
 } from '../game/rules'
 import type { Good, Need, Tech } from '../game/rules'
 import { YEAR } from '../game/sim'
@@ -704,7 +706,7 @@ function ProvinceCard({
 }
 
 function Envoys({ game, locale, act, id }: EnvoyProps) {
-	const { ui } = GAME_COPY[locale]
+	const { ui, phases } = GAME_COPY[locale]
 	const { embassy: sent, prestige: renown, day } = game.state
 	if (sent)
 		return (
@@ -820,6 +822,27 @@ export function GoodsPanel({ game, locale }: Pick<Desk, 'game' | 'locale'>) {
 const Nahuatl = ({ word }: { word: string | undefined }) =>
 	word ? <Say color={COLOR.faint}>{word}</Say> : null
 
+function Progress({
+	locale,
+	kind,
+	built,
+	days,
+}: Pick<Desk, 'locale'> & {
+	kind: Building['kind']
+	built: number
+	days: number
+}) {
+	const { ui, phases } = GAME_COPY[locale]
+	return (
+		<>
+			<Line name={fill(ui.days, { n: days })}>
+				<Bar value={built} label={ui.underway} />
+			</Line>
+			<Say color={COLOR.faint}>{phases[phaseOf(kind, built)]}</Say>
+		</>
+	)
+}
+
 export function Inspector({
 	game,
 	locale,
@@ -832,10 +855,20 @@ export function Inspector({
 	const placed = game.byWorld(building.id)
 	if (!placed) {
 		const mark = LANDMARKS.find((item) => item.id === building.landmark)
+		const id = WORK_IDS.find((work) => work === mark?.id)
+		const progress = id && game.state.works[id]?.progress
 		if (mark)
 			return (
 				<>
 					<Say as="title">{mark.name[locale]}</Say>
+					{progress === undefined ? null : (
+						<Progress
+							locale={locale}
+							kind="landmark"
+							built={progress}
+							days={game.daysLeft(id!)}
+						/>
+					)}
 					<Say>{mark.description[locale]}</Say>
 				</>
 			)
@@ -869,7 +902,14 @@ export function Inspector({
 		<>
 			<Say as="title">{kindName(kind, locale)}</Say>
 			<Nahuatl word={NAHUATL_KINDS[kind]} />
-			{built < 1 ? gauge(copy.ui.underway, built) : null}
+			{built < 1 ? (
+				<Progress
+					locale={locale}
+					kind={kind}
+					built={built}
+					days={game.daysToBuild(placed)}
+				/>
+			) : null}
 			{fire ? <Say color={COLOR.red}>{copy.ui.onFire}</Say> : null}
 			{sick ? (
 				<Say>

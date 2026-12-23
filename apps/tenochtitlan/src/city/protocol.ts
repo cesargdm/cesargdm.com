@@ -7,6 +7,8 @@ import type { Building, Rect, WorldChange } from '@city/world'
 import type { GameBuilding, Unit } from '../game/rules'
 import type { State } from '../game/sim'
 
+import type { Area } from './area'
+
 /** A flat patch of colour, seen through whatever stands on it. */
 export type Tile = Rect & { y: number; color: string }
 export type Ghost = Rect & { kind: GameBuilding; y: number; allowed: boolean }
@@ -33,8 +35,13 @@ export type Drawing = Partial<{
 	ranks: Rank[]
 }>
 
-/** The hour, how hard it rains and how high the camera stands. */
-export type Air = { hour: number; rain: number; height: number }
+/** The hour, how hard it rains, how high the camera stands and by what. */
+export type Air = {
+	hour: number
+	rain: number
+	height: number
+	by?: { area: Area; near: number }
+}
 
 /** What the app tells the page that draws the city. */
 export type Order =
@@ -42,8 +49,8 @@ export type Order =
 	| { type: 'show'; locale: Locale; state?: State }
 	| { type: 'world'; change: WorldChange }
 	| { type: 'draw'; drawing: Drawing }
-	/** Asks where a point of the screen lies, whenever that changes. */
-	| { type: 'aim'; at: { x: number; y: number } | null }
+	/** Where a plan is wanted, until a finger drags it elsewhere. */
+	| { type: 'aim'; at: { x: number; z: number } | 'middle' | null }
 	| { type: 'fly'; view: View }
 	/** Brings what lies at one point of the screen to another. */
 	| { type: 'slide'; from: [number, number]; to: [number, number] }

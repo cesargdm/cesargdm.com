@@ -44,6 +44,8 @@ import { LANDMARK_MODELS } from './landmarks'
 import { createLeaves, createMatte, createSurfaces } from './materials'
 import { createRain } from './rain'
 import { createResolution } from './resolution'
+import { createTouch } from './touch'
+import type { Carry } from './touch'
 import { AIR, weatherAt } from './weather'
 import type { Spell, Weather } from './weather'
 
@@ -120,6 +122,8 @@ export async function createScene(
 		onPick: (pick: Pick) => void
 		/** A click of the right button, which a drag would turn into a turn. */
 		onOrder?: (pick: Pick) => void
+		/** What a finger put on this spot carries along, if anything. */
+		onGrab?: (ground: Vector3) => Carry | undefined
 		/** Runs before each frame is drawn. */
 		onFrame?: (seconds: number) => void
 		/** Height at the top that labels keep clear of. */
@@ -270,6 +274,8 @@ export async function createScene(
 	controls.maxDistance = 11_000
 	controls.maxPolarAngle = MathUtils.degToRad(87.5)
 	controls.zoomToCursor = true
+	// Fingers have controls of their own.
+	controls.touches = {}
 
 	const place = (view: View, eye: Vector3, target: Vector3) => {
 		target.set(view.x, Math.max(1.5, heightAt(view.x, view.z)), view.z)
@@ -291,6 +297,7 @@ export async function createScene(
 		| { t: number; eye: [Vector3, Vector3]; target: [Vector3, Vector3] }
 		| undefined
 	const flyTo = (view: View) => {
+		touch.stop()
 		const eye = new Vector3()
 		const target = new Vector3()
 		place(view, eye, target)
@@ -332,6 +339,7 @@ export async function createScene(
 		const end = spot(...to)
 		if (!delta || !end) return
 		delta.sub(end)
+		touch.stop()
 		const { position } = camera
 		const { target } = controls
 		flight = {
@@ -410,9 +418,10 @@ export async function createScene(
 		'pointerdown',
 		(event) => {
 			flight = undefined
-			down = event.isPrimary
-				? { x: event.clientX, y: event.clientY }
-				: undefined
+			down =
+				event.pointerType === 'touch'
+					? undefined
+					: { x: event.clientX, y: event.clientY }
 		},
 		listen,
 	)
@@ -439,6 +448,18 @@ export async function createScene(
 		},
 		{ ...listen, passive: true },
 	)
+
+	const touch = createTouch(canvas, camera, controls.target, {
+		still: options.still,
+		minDistance: controls.minDistance,
+		maxDistance: controls.maxDistance,
+		minPitch: Math.PI / 2 - controls.maxPolarAngle,
+		onTap(x, y) {
+			options.onPick(pick(x, y))
+		},
+		onGrab: options.onGrab,
+		signal: events.signal,
+	})
 
 	const keys = new Set<string>()
 	canvas.addEventListener(
@@ -560,7 +581,7 @@ export async function createScene(
 			camera.position.lerpVectors(...flight.eye, ease)
 			controls.target.lerpVectors(...flight.target, ease)
 			if (flight.t === 1) flight = undefined
-		}
+		} else touch.update(seconds)
 		steer(seconds)
 		controls.target.x = MathUtils.clamp(controls.target.x, -RANGE, RANGE)
 		controls.target.z = MathUtils.clamp(controls.target.z, -RANGE, RANGE)

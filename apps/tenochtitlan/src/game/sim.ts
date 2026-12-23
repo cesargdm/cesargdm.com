@@ -35,6 +35,7 @@ import { PROVINCE_IDS, provinceRule } from './provinces'
 import type { Province } from './provinces'
 import {
 	APPETITE,
+	buildDays,
 	BUILDINGS,
 	CALM,
 	CARE_DAYS,
@@ -59,6 +60,7 @@ import {
 	UPKEEP,
 	WANTS,
 	WORK_IDS,
+	workDays,
 	workRule,
 } from './rules'
 import type {
@@ -1442,12 +1444,37 @@ export class Game {
 		}
 	}
 
+	private get underway() {
+		return entries(this.state.works).filter(
+			([, work]) => work.progress !== undefined,
+		)
+	}
+	/** Days' worth of work done in a day on each great work. */
+	private get workPace() {
+		return (
+			((this.has('masonry') ? 1.3 : 1) * ROTA[this.state.rota]!.pace) /
+			Math.sqrt(Math.max(1, this.underway.length))
+		)
+	}
+	/** Days until a work is done, at the pace of today. */
+	daysLeft(id: Work) {
+		const { stage = 0, progress = 0 } = this.state.works[id] ?? {}
+		return Math.ceil(((1 - progress) * workDays(id, stage)) / this.workPace)
+	}
+
+	/** Days until a building stands. */
+	daysToBuild({ kind, built }: Pick<Placed, 'kind' | 'built'>) {
+		return Math.ceil((1 - built) * buildDays(kind))
+	}
+
 	private construct() {
 		const { state } = this
 		for (const building of state.buildings)
 			if (building.built < 1) {
-				const { w, d } = BUILDINGS[building.kind]
-				building.built = Math.min(1, building.built + 1 / (16 + (w * d) / 9))
+				building.built = Math.min(
+					1,
+					building.built + 1 / buildDays(building.kind),
+				)
 				const id = this.placed.get(building.id)!
 				if (building.built === 1) {
 					this.world.update(id, { built: undefined } as object)
@@ -1455,16 +1482,12 @@ export class Game {
 				} else if (state.day % 3 === 0)
 					this.world.update(id, { built: building.built })
 			}
-		const going = entries(state.works).filter(
-			([, work]) => work.progress !== undefined,
-		)
-		for (const [id, work] of going) {
-			const rule = workRule(id)
-			const pace =
-				((this.has('masonry') ? 1.3 : 1) * ROTA[state.rota]!.pace) /
-				Math.sqrt(going.length) /
-				rule.days
-			work.progress = Math.min(1, work.progress! + pace)
+		const pace = this.workPace
+		for (const [id, work] of this.underway) {
+			work.progress = Math.min(
+				1,
+				work.progress! + pace / workDays(id, work.stage),
+			)
 			if (work.progress < 1) {
 				const standing = this.standing.get(id)
 				if (standing !== undefined && state.day % 4 === 0)
@@ -1473,7 +1496,7 @@ export class Game {
 			}
 			work.stage++
 			delete work.progress
-			state.prestige += rule.prestige
+			state.prestige += workRule(id).prestige
 			this.raise(id, work)
 			const site = this.site(id)
 			this.tell('work', id, site && [site.x, site.z])

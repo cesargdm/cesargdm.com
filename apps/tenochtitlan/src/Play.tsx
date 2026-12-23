@@ -1,7 +1,7 @@
 import { buildCity } from '@city/city'
 import { groupBy } from '@city/group'
 import type { Portrait } from '@city/life'
-import type { Building, Rect } from '@city/world'
+import type { Building } from '@city/world'
 import * as Haptics from 'expo-haptics'
 import { useKeepAwake } from 'expo-keep-awake'
 import { useEffect, useEffectEvent, useReducer, useRef, useState } from 'react'
@@ -21,6 +21,7 @@ import { omenAt } from './game/chronicle'
 import { GAME_COPY } from './game/copy'
 import type { Menu } from './game/copy'
 import { FIELD_LOT } from './game/land'
+import { nearestSite, siteAt } from './game/placing'
 import { provinceRule } from './game/provinces'
 import { BUILDINGS, CHAPTERS, GOODS, rule, unitRule } from './game/rules'
 import type { GameBuilding } from './game/rules'
@@ -120,61 +121,6 @@ type Open =
 	| { type: 'person'; person: Portrait; next?: string }
 	| { type: 'tool'; tool: Tool }
 
-/** Steps out from the point aimed at, nearest first. */
-const STRIDES = [-12, -9, -6, -4, -2, 0, 2, 4, 6, 9, 12]
-const NUDGES = STRIDES.flatMap((dx) =>
-	STRIDES.map((dz) => [dx, dz] as const),
-).toSorted((a, b) => Math.hypot(...a) - Math.hypot(...b))
-
-/** The free site nearest to a point, or why there is none. */
-function siteAt(
-	game: Game,
-	kind: GameBuilding,
-	x: number,
-	z: number,
-	angle: number,
-): { rect: Rect; refusal: Refusal | undefined } {
-	const { w, d } = BUILDINGS[kind]
-	const at = { x: Math.round(x), z: Math.round(z), w, d, angle }
-	for (const [dx, dz] of NUDGES) {
-		const rect = { ...at, x: at.x + dx, z: at.z + dz }
-		const refusal = game.check(kind, rect)
-		if (!refusal || refusal === 'cost') return { rect, refusal }
-		if (refusal === 'chapter') break
-	}
-	return { rect: at, refusal: game.check(kind, at) }
-}
-
-/** The nearest site a building may take on the land held, searched coarsely. */
-function nearestSite(
-	game: Game,
-	kind: GameBuilding,
-	x: number,
-	z: number,
-	angle: number,
-): [x: number, z: number] | undefined {
-	const { w, d } = BUILDINGS[kind]
-	const far = (a: number, b: number) => Math.hypot(a - x, b - z)
-	const blocks = [...game.land.claimed.keys()]
-		.map((index) => game.plan.blocks[index]!)
-		.map((b) => ({ b, gap: far((b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2) }))
-		.toSorted((a, b) => a.gap - b.gap)
-	// ponytail: only the nearest blocks, or a full city would hold up the frame.
-	for (const { b } of blocks.slice(0, 30)) {
-		const spots: [x: number, z: number][] = []
-		for (let i = Math.ceil(b.x0) + 5; i < b.x1; i += 5)
-			for (let j = Math.ceil(b.z0) + 5; j < b.z1; j += 5) spots.push([i, j])
-		const found = spots
-			.toSorted((p, q) => far(...p) - far(...q))
-			.find(([i, j]) => {
-				const no = game.check(kind, { x: i, z: j, w, d, angle })
-				return !no || no === 'cost'
-			})
-		if (found) return found
-	}
-	return undefined
-}
-
 function tilesOf(
 	game: Game,
 	tool: Tool | undefined,
@@ -250,7 +196,8 @@ export default function Play({
 	const [paused, setPaused] = useState(false)
 	const [open, setOpen] = useState<Open>()
 	const [tab, setTab] = useState<BuildTab>('homes')
-	const [angle, setAngle] = useState(0)
+	/** The way the player turned the plan; without it, it turns to fit. */
+	const [angle, setAngle] = useState<number>()
 	const [details, setDetails] = useState(false)
 	const [tint, setTint] = useState<Tint>('')
 	const [picked, setChosen] = useState<number[]>([])
@@ -302,6 +249,8 @@ export default function Play({
 		setRefusal(undefined)
 		setDetails(false)
 		seeking.current = next?.type === 'tool'
+		setAngle(undefined)
+		setAim(undefined)
 		if (next?.type === 'tool') setChosen([])
 		if (next?.type === 'person' && !state.tutor?.met) game?.teach('met')
 		send({
@@ -314,10 +263,7 @@ export default function Play({
 		})
 		send({
 			type: 'aim',
-			at:
-				next?.type === 'tool'
-					? { x: screen.width / 2, y: screen.height * 0.45 }
-					: null,
+			at: next?.type === 'tool' ? 'middle' : null,
 		})
 	}
 	const showMenu = (menu: Menu) => {
@@ -365,7 +311,8 @@ export default function Play({
 			const no =
 				tool.type === 'claim'
 					? game.claim(block, tool.use)
-					: site && game.build(tool.kind, site.rect.x, site.rect.z, angle)
+					: site &&
+						game.build(tool.kind, site.rect.x, site.rect.z, site.rect.angle)
 			if (!no) {
 				play('build')
 				void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium)
@@ -442,8 +389,10 @@ export default function Play({
 				if (tool.type !== 'build') return
 				const no = siteAt(game, tool.kind, x, z, angle).refusal
 				if (!no || no === 'cost' || no === 'chapter') return
-				const found = nearestSite(game, tool.kind, x, z, angle)
-				if (found) flyTo(found, 120)
+				const found = nearestSite(game, tool.kind, x, z)
+				if (!found) return
+				flyTo(found, 120)
+				send({ type: 'aim', at: { x: found[0], z: found[1] } })
 				break
 			}
 			case 'rank': {
@@ -462,8 +411,9 @@ export default function Play({
 			}
 			case 'pick': {
 				if (!game) return
-				if (tool) send({ type: 'aim', at: report.screen })
-				else if (chosen.length && !open) {
+				if (tool) {
+					if (report.point) send({ type: 'aim', at: report.point })
+				} else if (chosen.length && !open) {
 					if (report.point) order(game, chosen, report.point.x, report.point.z)
 				} else {
 					const { person, building } = report
@@ -1064,7 +1014,7 @@ export default function Play({
 							label={copy.ui.turn}
 							size={52}
 							onPress={() => {
-								setAngle(angle + Math.PI / 2)
+								setAngle((site?.rect.angle ?? 0) + Math.PI / 2)
 							}}
 						/>
 					) : null}
