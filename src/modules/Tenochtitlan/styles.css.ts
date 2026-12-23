@@ -21,23 +21,105 @@ export const frame = style({
 	marginBottom: vars.space.xxlarge,
 	backgroundColor: '#8fb0c4',
 	color: INK,
-	selectors: { '&[data-failed]': { height: 260, minHeight: 0 } },
 	'@media': {
 		[SHORT]: { height: 'calc(100svh - 48px)', minHeight: 260 },
 	},
 })
 
-export const canvas = style({
+const fill = style({
+	position: 'absolute',
+	inset: 0,
 	display: 'block',
 	width: '100%',
 	height: '100%',
-	touchAction: 'none',
-	cursor: 'grab',
-	':active': { cursor: 'grabbing' },
-	':focus-visible': {
-		outline: `2px solid ${vars.colors.primary}`,
-		outlineOffset: '-2px',
+})
+
+export const poster = style([fill, { objectFit: 'cover' }])
+
+export const canvas = style([
+	fill,
+	{
+		opacity: 0,
+		transition: 'opacity 900ms ease',
+		// The page scrolls past until the visitor asks to look round.
+		pointerEvents: 'none',
+		selectors: {
+			'&[data-shown]': { opacity: 1 },
+			'&[data-live]': { pointerEvents: 'auto' },
+		},
+		cursor: 'grab',
+		':active': { cursor: 'grabbing' },
+		':focus-visible': {
+			outline: `2px solid ${vars.colors.primary}`,
+			outlineOffset: '-2px',
+		},
 	},
+])
+
+export const title = style({
+	position: 'absolute',
+	inset: 0,
+	display: 'flex',
+	flexDirection: 'column',
+	justifyContent: 'flex-end',
+	alignItems: 'flex-start',
+	gap: vars.space.medium,
+	padding: `${vars.space.xxlarge} ${RIGHT} ${vars.space.xxlarge} ${LEFT}`,
+	backgroundImage:
+		'linear-gradient(to top, rgba(16, 12, 8, 0.78), rgba(16, 12, 8, 0.3) 38%, transparent 62%)',
+	transition: 'opacity 400ms ease',
+	selectors: {
+		'&[data-away]': {
+			opacity: 0,
+			visibility: 'hidden',
+			// Only on the way out: what is still hidden cannot take the focus back.
+			transition: 'opacity 400ms ease, visibility 400ms',
+		},
+	},
+})
+globalStyle(`${title} h1`, {
+	fontSize: 'clamp(2.75rem, 10vw, 7rem)',
+	fontWeight: vars.fontWeight.bold,
+	lineHeight: 1,
+	letterSpacing: '-0.03em',
+	color: INK,
+})
+globalStyle(`${title} p`, {
+	maxWidth: '34ch',
+	fontSize: vars.fontSize.medium,
+	color: INK,
+})
+
+export const explore = style({
+	minHeight: 48,
+	marginTop: vars.space.small,
+	padding: `0 ${vars.space.xlarge}`,
+	borderRadius: vars.borderRadius.full,
+	backgroundColor: INK,
+	color: '#1c1813',
+	fontWeight: vars.fontWeight.bold,
+	cursor: 'pointer',
+	// A click anywhere on the view will do.
+	'::after': { content: '', position: 'absolute', inset: 0 },
+	// The site's press-in would shrink that area to the button in mid-click.
+	':active': { transform: 'none' },
+	':focus-visible': { outline: `3px solid ${INK}`, outlineOffset: 3 },
+})
+
+export const leave = style({
+	position: 'absolute',
+	top: `calc(${vars.sizes.navBar} + ${vars.space.large})`,
+	left: LEFT,
+	display: 'flex',
+	alignItems: 'center',
+	gap: vars.space.small,
+	minHeight: 44,
+	padding: `0 ${vars.space.large}`,
+	borderRadius: vars.borderRadius.full,
+	backgroundColor: GLASS,
+	color: INK,
+	fontSize: vars.fontSize.small,
+	cursor: 'pointer',
 })
 
 export const labels = style({
@@ -146,17 +228,6 @@ export const touch = style({
 	'@media': { '(pointer: coarse)': { display: 'block' } },
 })
 
-export const status = style({
-	position: 'absolute',
-	inset: 0,
-	display: 'grid',
-	placeItems: 'center',
-	padding: vars.space.xlarge,
-	textAlign: 'center',
-	color: '#1c1813',
-	pointerEvents: 'none',
-})
-
 export const panel = style({
 	position: 'absolute',
 	top: `calc(${vars.sizes.navBar} + ${vars.space.large})`,
@@ -256,12 +327,8 @@ export const sourceList = style({
 	listStyle: 'none',
 })
 
-export const shots = style({
-	display: 'grid',
-	gap: vars.space.medium,
+export const shot = style({
 	marginTop: vars.space.large,
-})
-globalStyle(`${shots} img`, {
 	width: '100%',
 	height: 'auto',
 	borderRadius: vars.borderRadius.large,

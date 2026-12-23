@@ -4,10 +4,8 @@ import { GAME_COPY } from '@/modules/Tenochtitlan/game'
 import {
 	catalog,
 	evidence,
-	frame,
-	shots,
+	shot,
 	sourceList,
-	status,
 	text,
 } from '@/modules/Tenochtitlan/styles.css'
 
@@ -48,7 +46,7 @@ const jsonLd = buildWebAppJsonLd({
 	name: copy.title,
 	description: copy.description,
 	canonical: meta.canonical,
-	applicationCategory: 'EducationalApplication',
+	applicationCategory: 'GameApplication',
 	breadcrumbs: [
 		{ name: t('nav.about'), path: `/${locale}` },
 		{ name: t('projects.title'), path: `/${locale}/projects` },
@@ -58,34 +56,28 @@ const jsonLd = buildWebAppJsonLd({
 ---
 
 <Layout locale={locale} meta={meta} jsonLd={jsonLd} wide>
-	<Tenochtitlan client:only="react" locale={locale}>
-		<div slot="fallback" class={frame}>
-			<p class={status}>{copy.loading}</p>
-		</div>
-	</Tenochtitlan>
+	<Tenochtitlan client:load locale={locale} />
 
 	<div class={text}>
-		<h1>{copy.title}</h1>
 		<p>{copy.description}</p>
 		<noscript>
 			<p>{copy.noscript}</p>
 		</noscript>
 
-		<h2>{game.title}</h2>
-		{game.paragraphs.map((paragraph) => (
-			<p>{paragraph}</p>
-		))}
-		<div class={shots}>
-			{game.shots.map(({ file, alt }) => (
+		{game.parts.map(({ title, text: paragraph, file, alt }) => (
+			<section>
+				<h2>{title}</h2>
+				<p>{paragraph}</p>
 				<img
+					class={shot}
 					src={`/images/tenochtitlan/${file}.webp`}
 					alt={alt}
 					width={1400}
 					height={644}
 					loading="lazy"
 				/>
-			))}
-		</div>
+			</section>
+		))}
 
 		<h2>{copy.about}</h2>
 		{copy.method.map((paragraph) => (

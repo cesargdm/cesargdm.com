@@ -6,7 +6,14 @@ import { DRIVES } from '@tenochtitlan/life'
 import type { Portrait } from '@tenochtitlan/life'
 import { doingNow, LIFE_COPY, tradeOf } from '@tenochtitlan/life-copy'
 import { NAHUATL_KINDS } from '@tenochtitlan/nahuatl'
-import { CITY, LABELS, PLACES, START_HOUR, viewOf } from '@tenochtitlan/places'
+import {
+	CITY,
+	LABELS,
+	PLACES,
+	START_HOUR,
+	TOUR,
+	viewOf,
+} from '@tenochtitlan/places'
 import type { Place, View } from '@tenochtitlan/places'
 import type { TenochtitlanScene } from '@tenochtitlan/scene'
 import { loadAssets } from '@tenochtitlan/scene/assets'
@@ -16,6 +23,7 @@ import { useEffect, useRef, useState } from 'react'
 import Slider from '@/components/Slider'
 import type { Locale } from '@/lib/i18n'
 
+import { GAME_COPY } from './game'
 import * as s from './styles.css'
 
 const STREET: View = { x: -330, z: 13, distance: 75, heading: 90, pitch: 7 }
@@ -25,17 +33,20 @@ const VIEWS: Record<string, View> = { city: CITY, street: STREET, lake: LAKE }
 /** Where the steam baths stood is not known, so no one here can reach one. */
 const SHOWN = DRIVES.filter((drive) => drive !== 'dirt')
 
-/** The city of 1519 to look round. */
+/** The city of the game seen from the air, to look round once asked to. */
 export default function Tenochtitlan({ locale }: { locale: Locale }) {
 	const copy = TENOCHTITLAN_COPY[locale]
 	const life = LIFE_COPY[locale]
+	const game = GAME_COPY[locale]
 	const canvas = useRef<HTMLCanvasElement>(null)
+	const explore = useRef<HTMLButtonElement>(null)
 	const panel = useRef<HTMLElement>(null)
 	const labels = useRef(new Map<string, HTMLElement>())
 	const scene = useRef<TenochtitlanScene>(undefined)
 	const [status, setStatus] = useState<'loading' | 'ready' | 'error' | 'lost'>(
 		'loading',
 	)
+	const [exploring, setExploring] = useState(false)
 	const [hour, setHour] = useState(START_HOUR)
 	const [rain, setRain] = useState(false)
 	const [place, setPlace] = useState<Place>()
@@ -131,6 +142,17 @@ export default function Tenochtitlan({ locale }: { locale: Locale }) {
 		}
 	}, [])
 
+	const live = exploring && status === 'ready'
+	useEffect(() => {
+		if (status === 'ready') scene.current?.tour(live ? undefined : TOUR)
+	}, [status, live])
+	useEffect(() => {
+		if (!live) return
+		const button = explore.current
+		canvas.current?.focus({ preventScroll: true })
+		return () => button?.focus({ preventScroll: true })
+	}, [live])
+
 	const opened = Boolean(place ?? building ?? person)
 	useEffect(() => {
 		if (!opened) return
@@ -183,25 +205,50 @@ export default function Tenochtitlan({ locale }: { locale: Locale }) {
 		scene.current?.follow(undefined)
 	}
 
+	const leave = () => {
+		close()
+		setExploring(false)
+	}
+
 	const minutes = Math.floor(hour * 60)
 	const clock = `${Math.floor(minutes / 60)}:${String(minutes % 60).padStart(2, '0')}`
 
 	return (
-		// oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- Escape closes the panel from anywhere in the view
+		// oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- Escape closes the panel, then the view, from anywhere in it
 		<section
 			className={s.frame}
 			aria-label={copy.canvas}
-			data-failed={status === 'error' || undefined}
 			onKeyDown={(event) => {
-				if (event.key === 'Escape') close()
+				if (event.key !== 'Escape') return
+				if (opened) close()
+				else leave()
 			}}
 		>
+			<picture>
+				<source
+					media="(max-aspect-ratio: 1)"
+					srcSet="/images/tenochtitlan/aerial-tall.webp"
+				/>
+				<img
+					className={s.poster}
+					src="/images/tenochtitlan/aerial.webp"
+					alt=""
+					fetchPriority="high"
+				/>
+			</picture>
 			{/* oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- the keyboard moves the camera */}
-			<canvas ref={canvas} className={s.canvas} tabIndex={0} title={copy.help}>
+			<canvas
+				ref={canvas}
+				className={s.canvas}
+				data-shown={status === 'ready' || undefined}
+				data-live={live || undefined}
+				tabIndex={live ? 0 : -1}
+				title={live ? copy.help : undefined}
+			>
 				{copy.canvas}
 			</canvas>
 
-			<div className={s.labels} hidden={status !== 'ready'}>
+			<div className={s.labels} hidden={!live}>
 				{LABELS.map(({ id }) => {
 					const ref = (element: HTMLElement | null) => {
 						if (element) labels.current.set(id, element)
@@ -228,7 +275,34 @@ export default function Tenochtitlan({ locale }: { locale: Locale }) {
 				})}
 			</div>
 
-			{status === 'ready' ? (
+			<div className={s.title} inert={live} data-away={live || undefined}>
+				<h1>{copy.title}</h1>
+				<p>{game.tagline}</p>
+				{status === 'error' || status === 'lost' ? (
+					<output>{copy[status]}</output>
+				) : (
+					<button
+						ref={explore}
+						type="button"
+						className={s.explore}
+						aria-busy={exploring && !live}
+						onClick={() => {
+							setExploring(true)
+						}}
+					>
+						{exploring && !live ? copy.loading : copy.explore}
+					</button>
+				)}
+			</div>
+
+			{live ? (
+				<button type="button" className={s.leave} onClick={leave}>
+					<IconX size={16} aria-hidden />
+					{copy.leave}
+				</button>
+			) : null}
+
+			{live ? (
 				<div className={s.controls}>
 					<select
 						aria-label={copy.places}
@@ -284,9 +358,7 @@ export default function Tenochtitlan({ locale }: { locale: Locale }) {
 					<p className={s.help}>{copy.help}</p>
 					<p className={s.touch}>{copy.touch}</p>
 				</div>
-			) : (
-				<output className={s.status}>{copy[status]}</output>
-			)}
+			) : null}
 
 			{opened ? (
 				<aside
