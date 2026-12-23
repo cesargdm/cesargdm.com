@@ -39,7 +39,7 @@ const TOOLS: Record<Locale, Tool[]> = {
 			path: TOOL_PATHS.tenochtitlan.en,
 			title: 'Tenochtitlan in 3D',
 			description:
-				'The Mexica capital in November 1519, at true scale and on its real coordinates: temples, canals, chinampas and causeways on Lake Texcoco. Explore it, or play from its founding in 1325.',
+				'The Mexica capital in November 1519, at true scale and on its real coordinates: temples, canals, chinampas and causeways on Lake Texcoco. Explore it, and read about the city-building game made from it.',
 		},
 		{
 			path: TOOL_PATHS.coffeeAtlas.en,
@@ -83,7 +83,7 @@ const TOOLS: Record<Locale, Tool[]> = {
 			path: TOOL_PATHS.tenochtitlan.es,
 			title: 'Tenochtitlan en 3D',
 			description:
-				'La capital mexica en noviembre de 1519, a escala real y en sus coordenadas: templos, canales, chinampas y calzadas sobre el lago de Texcoco. Recórrela, o juega desde su fundación en 1325.',
+				'La capital mexica en noviembre de 1519, a escala real y en sus coordenadas: templos, canales, chinampas y calzadas sobre el lago de Texcoco. Recórrela y conoce el juego de construir la ciudad que salió de ella.',
 		},
 		{
 			path: TOOL_PATHS.coffeeAtlas.es,

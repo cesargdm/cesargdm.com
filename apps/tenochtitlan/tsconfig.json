@@ -1,0 +1,13 @@
+{
+	"extends": "expo/tsconfig.base",
+	"compilerOptions": {
+		"strict": true,
+		"noUncheckedIndexedAccess": true,
+		"types": ["bun"],
+		"paths": {
+			"@city/*": ["../../packages/tenochtitlan/*"],
+			"three": ["./node_modules/@types/three"],
+			"three/*": ["./node_modules/@types/three/*"]
+		}
+	}
+}

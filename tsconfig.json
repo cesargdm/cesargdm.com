@@ -8,9 +8,10 @@
 		// report every `@/` import as a missing module. Since TS 4.1 `paths` are
 		// resolved relative to this file, so it was never needed.
 		"paths": {
-			"@/*": ["./src/*"]
+			"@/*": ["./src/*"],
+			"@tenochtitlan/*": ["./packages/tenochtitlan/*"]
 		}
 	},
 	"include": [".astro/types.d.ts", "**/*"],
-	"exclude": ["node_modules", "dist", ".vercel", ".wrangler"]
+	"exclude": ["apps", "node_modules", "dist", ".vercel", ".wrangler"]
 }

@@ -1,18 +1,23 @@
 ---
 import Tenochtitlan from '@/modules/Tenochtitlan'
+import { GAME_COPY } from '@/modules/Tenochtitlan/game'
 import {
 	catalog,
 	evidence,
+	frame,
+	shots,
 	sourceList,
+	status,
 	text,
 } from '@/modules/Tenochtitlan/styles.css'
 
+import { BASE_URL } from '@/lib/constants'
 import type { Locale } from '@/lib/i18n'
 import { LOCALES } from '@/lib/i18n'
 import { buildWebAppJsonLd } from '@/lib/json-ld'
 import { getMetadata } from '@/lib/metadata'
-import { TENOCHTITLAN_COPY } from '@/lib/tenochtitlan/copy'
-import { LANDMARKS, ROUTE_LABELS, SOURCES } from '@/lib/tenochtitlan/data'
+import { TENOCHTITLAN_COPY } from '@tenochtitlan/copy'
+import { LANDMARKS, ROUTE_LABELS, SOURCES } from '@tenochtitlan/data'
 import { TOOL_PATHS } from '@/lib/tools'
 import { getTranslate } from '@/lib/translate'
 
@@ -26,6 +31,7 @@ export function getStaticPaths() {
 
 const locale = Astro.params.locale as Locale
 const copy = TENOCHTITLAN_COPY[locale]
+const game = GAME_COPY[locale]
 const t = getTranslate(locale)
 const path = `/projects/${TOOL_PATHS.tenochtitlan[locale]}`
 
@@ -34,6 +40,7 @@ const meta = getMetadata({
 	title: `${copy.title} — ${t('projects.title')}`,
 	description: copy.description,
 	canonicalPath: path,
+	images: [`${BASE_URL}/images/tenochtitlan/share.jpg`],
 })
 
 const jsonLd = buildWebAppJsonLd({
@@ -50,24 +57,12 @@ const jsonLd = buildWebAppJsonLd({
 })
 ---
 
-<Layout
-	locale={locale}
-	meta={meta}
-	jsonLd={jsonLd}
-	wide
-	app={{
-		name: 'Tenochtitlan',
-		manifest: `/${locale}${path}.webmanifest`,
-		icon: '/tenochtitlan/icon-180.png',
-	}}
->
-	<script is:inline>
-		document.documentElement.toggleAttribute(
-			'data-app',
-			new URLSearchParams(location.search).has('app'),
-		)
-	</script>
-	<Tenochtitlan client:only="react" locale={locale} />
+<Layout locale={locale} meta={meta} jsonLd={jsonLd} wide>
+	<Tenochtitlan client:only="react" locale={locale}>
+		<div slot="fallback" class={frame}>
+			<p class={status}>{copy.loading}</p>
+		</div>
+	</Tenochtitlan>
 
 	<div class={text}>
 		<h1>{copy.title}</h1>
@@ -75,6 +70,22 @@ const jsonLd = buildWebAppJsonLd({
 		<noscript>
 			<p>{copy.noscript}</p>
 		</noscript>
+
+		<h2>{game.title}</h2>
+		{game.paragraphs.map((paragraph) => (
+			<p>{paragraph}</p>
+		))}
+		<div class={shots}>
+			{game.shots.map(({ file, alt }) => (
+				<img
+					src={`/images/tenochtitlan/${file}.webp`}
+					alt={alt}
+					width={1400}
+					height={644}
+					loading="lazy"
+				/>
+			))}
+		</div>
 
 		<h2>{copy.about}</h2>
 		{copy.method.map((paragraph) => (

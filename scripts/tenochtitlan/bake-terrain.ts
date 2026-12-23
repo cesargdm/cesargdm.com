@@ -10,16 +10,16 @@ import { mkdir } from 'node:fs/promises'
 
 import sharp from 'sharp'
 
-import type { LatLon, Vec2 } from '../../src/lib/tenochtitlan/geo'
+import type { LatLon, Vec2 } from '../../packages/tenochtitlan/geo'
 import {
 	inPolygon,
 	LAKE_ELEVATION,
 	project,
 	unproject,
-} from '../../src/lib/tenochtitlan/geo'
-import { LAKE_SHORE } from '../../src/lib/tenochtitlan/lakes'
-import type { TerrainPatch } from '../../src/lib/tenochtitlan/terrain'
-import { encodeHeights, TERRAIN } from '../../src/lib/tenochtitlan/terrain'
+} from '../../packages/tenochtitlan/geo'
+import { LAKE_SHORE } from '../../packages/tenochtitlan/lakes'
+import type { TerrainPatch } from '../../packages/tenochtitlan/terrain'
+import { encodeHeights, TERRAIN } from '../../packages/tenochtitlan/terrain'
 
 const cache = process.argv[2] ?? '.tmp/dem'
 await mkdir(cache, { recursive: true })
@@ -71,7 +71,7 @@ async function elevation(z: number, [lat, lon]: LatLon) {
 	return (a * (1 - fx) + b * fx) * (1 - fy) + (c * (1 - fx) + d * fx) * fy
 }
 
-async function bake(patch: TerrainPatch) {
+async function bake(name: string, patch: TerrainPatch) {
 	const { size, half, center, zoom } = patch
 	const raw = new Float32Array(size * size)
 	const wet = new Uint8Array(size * size)
@@ -120,7 +120,7 @@ async function bake(patch: TerrainPatch) {
 			out[at] = Math.max(1.2, raw[at]! * keep + smooth * (1 - keep))
 		}
 	const packed = Bun.gzipSync(encodeHeights(out, size), { level: 9 })
-	await Bun.write(`public${patch.url}`, packed)
+	await Bun.write(`public/tenochtitlan/${name}.bin`, packed)
 }
 
-for (const patch of Object.values(TERRAIN)) await bake(patch)
+for (const [name, patch] of Object.entries(TERRAIN)) await bake(name, patch)

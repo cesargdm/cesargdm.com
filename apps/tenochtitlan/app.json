@@ -1,0 +1,74 @@
+{
+	"expo": {
+		"name": "Tenochtitlan",
+		"slug": "tenochtitlan",
+		"version": "1.0.0",
+		"orientation": "landscape",
+		"userInterfaceStyle": "dark",
+		"scheme": "tenochtitlan",
+		"owner": "cesargdm",
+		"icon": "./assets/icon.png",
+		"backgroundColor": "#1c1813",
+		"ios": {
+			"bundleIdentifier": "com.cesargdm.tenochtitlan",
+			"supportsTablet": true,
+			"config": {
+				"usesNonExemptEncryption": false
+			},
+			"infoPlist": {
+				"LSApplicationCategoryType": "public.app-category.strategy-games",
+				"CFBundleAllowMixedLocalizations": true,
+				"UIRequiresFullScreen": true,
+				"UISupportedInterfaceOrientations~ipad": [
+					"UIInterfaceOrientationLandscapeLeft",
+					"UIInterfaceOrientationLandscapeRight"
+				]
+			}
+		},
+		"locales": {
+			"en": "./assets/locales/en.json",
+			"es": "./assets/locales/es.json"
+		},
+		"plugins": [
+			"expo-asset",
+			"expo-localization",
+			"expo-iap",
+			[
+				"expo-audio",
+				{
+					"microphonePermission": false,
+					"recordAudioAndroid": false
+				}
+			],
+			[
+				"expo-splash-screen",
+				{
+					"image": "./assets/icon.png",
+					"imageWidth": 120,
+					"backgroundColor": "#1c1813"
+				}
+			]
+		],
+		"experiments": {
+			"tsconfigPaths": false
+		},
+		"extra": {
+			"eas": {
+				"projectId": "432ee291-8747-4418-8931-6da53bc1837e"
+			}
+		},
+		"android": {
+			"package": "com.cesargdm.tenochtitlan",
+			"adaptiveIcon": {
+				"foregroundImage": "./assets/icon-android.png",
+				"backgroundColor": "#1c1813"
+			},
+			"blockedPermissions": [
+				"android.permission.RECORD_AUDIO",
+				"android.permission.SYSTEM_ALERT_WINDOW",
+				"android.permission.READ_EXTERNAL_STORAGE",
+				"android.permission.WRITE_EXTERNAL_STORAGE"
+			]
+		}
+	}
+}

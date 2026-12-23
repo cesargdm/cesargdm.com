@@ -1,85 +1,365 @@
-import { lazy, Suspense, useEffect, useRef, useState } from 'react'
+import { IconX } from '@tabler/icons-react'
+import { TENOCHTITLAN_COPY } from '@tenochtitlan/copy'
+import { SOURCES, TOWNS } from '@tenochtitlan/data'
+import { HOUSE_NOTES } from '@tenochtitlan/house-notes'
+import { DRIVES } from '@tenochtitlan/life'
+import type { Portrait } from '@tenochtitlan/life'
+import { doingNow, LIFE_COPY, tradeOf } from '@tenochtitlan/life-copy'
+import { NAHUATL_KINDS } from '@tenochtitlan/nahuatl'
+import { CITY, LABELS, PLACES, START_HOUR, viewOf } from '@tenochtitlan/places'
+import type { Place, View } from '@tenochtitlan/places'
+import type { TenochtitlanScene } from '@tenochtitlan/scene'
+import { loadAssets } from '@tenochtitlan/scene/assets'
+import type { Building } from '@tenochtitlan/world'
+import { useEffect, useRef, useState } from 'react'
 
+import Slider from '@/components/Slider'
 import type { Locale } from '@/lib/i18n'
-import type { State } from '@/lib/tenochtitlan/game/sim'
 
-import Preview from './Preview'
+import * as s from './styles.css'
 
-const Start = lazy(async () => import('./play/Start'))
-const Play = lazy(async () => import('./play'))
+const STREET: View = { x: -330, z: 13, distance: 75, heading: 90, pitch: 7 }
+const LAKE: View = { x: 600, z: 900, distance: 7200, heading: 118, pitch: 11 }
+const VIEWS: Record<string, View> = { city: CITY, street: STREET, lake: LAKE }
 
-/** The city of 1519 to look round, or a game of building it. */
+/** Where the steam baths stood is not known, so no one here can reach one. */
+const SHOWN = DRIVES.filter((drive) => drive !== 'dirt')
+
+/** The city of 1519 to look round. */
 export default function Tenochtitlan({ locale }: { locale: Locale }) {
-	const root = useRef<HTMLDivElement>(null)
-	const [choosing, setChoosing] = useState(false)
-	const [game, setGame] = useState<State>()
+	const copy = TENOCHTITLAN_COPY[locale]
+	const life = LIFE_COPY[locale]
+	const canvas = useRef<HTMLCanvasElement>(null)
+	const panel = useRef<HTMLElement>(null)
+	const labels = useRef(new Map<string, HTMLElement>())
+	const scene = useRef<TenochtitlanScene>(undefined)
+	const [status, setStatus] = useState<'loading' | 'ready' | 'error' | 'lost'>(
+		'loading',
+	)
+	const [hour, setHour] = useState(START_HOUR)
+	const [rain, setRain] = useState(false)
+	const [place, setPlace] = useState<Place>()
+	const [building, setBuilding] = useState<Building>()
+	const [person, setPerson] = useState<Portrait>()
 
-	// Phones without the full screen API still get the whole window.
-	const enter = async () => {
-		try {
-			await root.current?.requestFullscreen?.()
-			// Where it exists, Escape puts a tool down instead of leaving full screen.
-			const { keyboard } = navigator as {
-				keyboard?: { lock?: (keys: string[]) => Promise<void> }
-			}
-			await keyboard?.lock?.(['Escape'])
-			const { orientation } = screen as {
-				orientation?: { lock?: (to: string) => Promise<void> }
-			}
-			await orientation?.lock?.('landscape')
-		} catch {
-			// The game plays the same in the window.
-		}
-	}
-	const playing = Boolean(game)
 	useEffect(() => {
-		if (!playing) return
-		document.documentElement.style.overflow = 'hidden'
+		const controller = new AbortController()
+		const { signal } = controller
+		canvas.current?.addEventListener(
+			'webglcontextlost',
+			() => {
+				setStatus('lost')
+			},
+			{ signal },
+		)
+		canvas.current?.addEventListener(
+			'webglcontextrestored',
+			() => {
+				setStatus('ready')
+			},
+			{ signal },
+		)
+		void (async () => {
+			try {
+				const [{ createScene }, { buildCity }, assets] = await Promise.all([
+					import('@tenochtitlan/scene'),
+					import('@tenochtitlan/city'),
+					loadAssets(async (name) => {
+						const response = await fetch(`/tenochtitlan/${name}`, { signal })
+						if (!response.ok) throw new Error(`${name}: ${response.status}`)
+						return response
+					}),
+				])
+				if (signal.aborted || !canvas.current) return
+				const created = await createScene(canvas.current, buildCity(), {
+					hour: START_HOUR,
+					view: CITY,
+					// The site's floating navigation.
+					headroom: 64,
+					still: matchMedia('(prefers-reduced-motion: reduce)').matches,
+					labels: LABELS.flatMap((label) => {
+						const element = labels.current.get(label.id)
+						return element
+							? [{ ...label, major: label.major ?? false, element }]
+							: []
+					}),
+					life: {
+						year: 1519,
+						serves: ({ kind, landmark }) =>
+							landmark === 'market'
+								? { need: 'market', radius: 190 }
+								: kind === 'temple'
+									? { need: 'faith', radius: 280 }
+									: undefined,
+						peddlers: true,
+					},
+					onHour: setHour,
+					onPick({ building: found, person: met }) {
+						const picked = met ? undefined : found
+						setPerson(met)
+						scene.current?.follow(met?.id)
+						scene.current?.select(picked)
+						setBuilding(picked)
+						setPlace(PLACES.find((item) => item.id === picked?.landmark))
+					},
+					debug: import.meta.env.DEV,
+					assets,
+					carver: new Worker(
+						new URL(
+							'../../../packages/tenochtitlan/scene/carver.worker.ts',
+							import.meta.url,
+						),
+						{ type: 'module' },
+					),
+				})
+				if (signal.aborted) {
+					created.dispose()
+					return
+				}
+				scene.current = created
+				setStatus('ready')
+			} catch (error) {
+				if (signal.aborted) return
+				console.error('Tenochtitlan view failed', error)
+				setStatus('error')
+			}
+		})()
 		return () => {
-			document.documentElement.style.overflow = ''
+			controller.abort()
+			scene.current?.dispose()
+			scene.current = undefined
 		}
-	}, [playing])
+	}, [])
+
+	const opened = Boolean(place ?? building ?? person)
+	useEffect(() => {
+		if (!opened) return
+		const opener = document.activeElement
+		const view = canvas.current
+		// The arrow keys go on choosing in the list of places.
+		if (opener instanceof HTMLSelectElement) return
+		const shown = panel.current
+		shown?.focus({ preventScroll: true })
+		return () => {
+			if (
+				!shown?.contains(document.activeElement) &&
+				document.activeElement !== document.body
+			)
+				return
+			const back =
+				opener instanceof HTMLElement && opener !== document.body
+					? opener
+					: view
+			back?.focus({ preventScroll: true })
+		}
+	}, [opened])
+
+	const personId = person?.id
+	useEffect(() => {
+		if (!personId) return
+		const timer = setInterval(() => {
+			const now = scene.current?.person(personId)
+			if (now) setPerson(now)
+		}, 500)
+		return () => {
+			clearInterval(timer)
+		}
+	}, [personId])
+
+	const open = (next: Place) => {
+		close()
+		setPlace(next)
+		scene.current?.flyTo(viewOf(next))
+	}
+	const show = (view: View) => {
+		close()
+		scene.current?.flyTo(view)
+	}
+	const close = () => {
+		setPlace(undefined)
+		setBuilding(undefined)
+		setPerson(undefined)
+		scene.current?.select(undefined)
+		scene.current?.follow(undefined)
+	}
+
+	const minutes = Math.floor(hour * 60)
+	const clock = `${Math.floor(minutes / 60)}:${String(minutes % 60).padStart(2, '0')}`
 
 	return (
-		<div ref={root}>
-			<Suspense>
-				{game ? (
-					<Play
-						locale={locale}
-						state={game}
-						onFullscreen={() => {
-							if (document.fullscreenElement) void document.exitFullscreen()
-							else void enter()
+		// oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- Escape closes the panel from anywhere in the view
+		<section
+			className={s.frame}
+			aria-label={copy.canvas}
+			data-failed={status === 'error' || undefined}
+			onKeyDown={(event) => {
+				if (event.key === 'Escape') close()
+			}}
+		>
+			{/* oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- the keyboard moves the camera */}
+			<canvas ref={canvas} className={s.canvas} tabIndex={0} title={copy.help}>
+				{copy.canvas}
+			</canvas>
+
+			<div className={s.labels} hidden={status !== 'ready'}>
+				{LABELS.map(({ id }) => {
+					const ref = (element: HTMLElement | null) => {
+						if (element) labels.current.set(id, element)
+						else labels.current.delete(id)
+					}
+					const target = PLACES.find((item) => item.id === id)
+					return target ? (
+						<button
+							key={id}
+							ref={ref}
+							type="button"
+							className={s.label}
+							onClick={() => {
+								open(target)
+							}}
+						>
+							{target.name[locale]}
+						</button>
+					) : (
+						<span key={id} ref={ref} className={s.town}>
+							{TOWNS.find((town) => `town-${town.id}` === id)?.name}
+						</span>
+					)
+				})}
+			</div>
+
+			{status === 'ready' ? (
+				<div className={s.controls}>
+					<select
+						aria-label={copy.places}
+						className={s.select}
+						value={place?.id ?? ''}
+						onChange={(event) => {
+							const { value } = event.currentTarget
+							const next = PLACES.find((item) => item.id === value)
+							if (next) open(next)
+							else if (value) show(VIEWS[value] ?? CITY)
 						}}
-						onLeave={() => {
-							if (document.fullscreenElement) void document.exitFullscreen()
-							setGame(undefined)
-						}}
-					/>
-				) : (
-					<Preview
-						locale={locale}
-						onPlay={() => {
-							setChoosing(true)
-						}}
-					/>
-				)}
-			</Suspense>
-			<Suspense>
-				{choosing ? (
-					<Start
-						locale={locale}
-						onStart={(state) => {
-							void enter()
-							setChoosing(false)
-							setGame(state)
-						}}
-						onClose={() => {
-							setChoosing(false)
-						}}
-					/>
-				) : null}
-			</Suspense>
-		</div>
+					>
+						<option value="" disabled>
+							{copy.places}
+						</option>
+						<option value="city">{copy.city}</option>
+						<option value="street">{copy.street}</option>
+						<option value="lake">{copy.lake}</option>
+						{PLACES.map((item) => (
+							<option key={item.id} value={item.id}>
+								{item.name[locale]}
+							</option>
+						))}
+					</select>
+					<label className={s.hour}>
+						<span className={s.clock}>{clock}</span>
+						<Slider
+							aria-label={copy.hour}
+							aria-valuetext={clock}
+							min={0}
+							max={23.9}
+							step={0.1}
+							value={hour}
+							onChange={(event) => {
+								const next = event.currentTarget.valueAsNumber
+								setHour(next)
+								scene.current?.setHour(next)
+							}}
+						/>
+					</label>
+					<label className={s.rain}>
+						<input
+							type="checkbox"
+							checked={rain}
+							onChange={(event) => {
+								const { checked } = event.currentTarget
+								setRain(checked)
+								scene.current?.setDate(undefined, checked ? 'storm' : undefined)
+							}}
+						/>
+						{copy.rain}
+					</label>
+					<p className={s.help}>{copy.help}</p>
+					<p className={s.touch}>{copy.touch}</p>
+				</div>
+			) : (
+				<output className={s.status}>{copy[status]}</output>
+			)}
+
+			{opened ? (
+				<aside
+					ref={panel}
+					className={s.panel}
+					tabIndex={-1}
+					aria-labelledby="tenochtitlan-panel"
+				>
+					<button
+						type="button"
+						className={s.close}
+						aria-label={copy.close}
+						onClick={close}
+					>
+						<IconX size={18} />
+					</button>
+					{place ? (
+						<>
+							<h2 id="tenochtitlan-panel">{place.name[locale]}</h2>
+							<p className={s.evidence}>{copy.evidence[place.evidence]}</p>
+							<p>{place.description[locale]}</p>
+							<ul className={s.sources}>
+								{place.sources.map((id) => (
+									<li key={id}>
+										<a href={SOURCES[id].url}>{SOURCES[id].title}</a>
+									</li>
+								))}
+							</ul>
+						</>
+					) : null}
+					{person ? (
+						<>
+							<h2 id="tenochtitlan-panel">{person.name}</h2>
+							<p>
+								{tradeOf(locale, person)}, {life.years(person.age)}
+							</p>
+							<p>
+								{doingNow(locale, person)}. {life.reasons[person.reason]}.
+							</p>
+							<dl className={s.drives}>
+								{SHOWN.map((drive) => (
+									<div key={drive}>
+										<dt>{life.wellbeing[drive]}</dt>
+										<dd>
+											<meter
+												aria-label={life.wellbeing[drive]}
+												value={1 - person.drives[drive]}
+												high={0.7}
+												low={0.35}
+												optimum={1}
+											/>
+										</dd>
+									</div>
+								))}
+							</dl>
+							<p className={s.evidence}>{copy.imagined}</p>
+						</>
+					) : null}
+					{!place && building && building.kind !== 'landmark' ? (
+						<>
+							<h2 id="tenochtitlan-panel">{copy.kinds[building.kind]}</h2>
+							{NAHUATL_KINDS[building.kind] ? (
+								<p lang="nci">{NAHUATL_KINDS[building.kind]}</p>
+							) : null}
+							<p>{copy.districts[building.district]}</p>
+							<p>{HOUSE_NOTES[building.kind][locale]}</p>
+							<p className={s.evidence}>
+								{copy.evidence.conjectural}. {copy.generated}
+							</p>
+						</>
+					) : null}
+				</aside>
+			) : null}
+		</section>
 	)
 }

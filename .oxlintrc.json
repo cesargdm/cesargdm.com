@@ -18,6 +18,7 @@
 	},
 	"ignorePatterns": [
 		"node_modules",
+		"apps",
 		"dist",
 		"build",
 		"coverage",
