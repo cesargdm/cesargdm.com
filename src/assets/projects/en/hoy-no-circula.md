@@ -1,8 +1,9 @@
 ---
-title: Hoy No Circula
-description: A companion app for Mexico City's driving restriction — a pure rule engine shared by phone and edge, contingency status parsed from government press releases, and reminders that arrive the night before.
+title: Hoy No Circula CDMX & Edomex
+description: Driving-restriction checker for Mexico City and Estado de México.
 date: 2026-07
 url: https://hoynocircula.cesargdm.com
+listHref: https://hoynocircula.cesargdm.com
 highlight:
   logoUrl: 'https://hoynocircula.cesargdm.com/icon.png'
   color: '#FFAD00'
@@ -19,9 +20,9 @@ tags: [expo, react-native, cloudflare-workers, trpc, d1]
 
 ![Hoy No Circula weekday driving restriction calendar by plate digit and color](/images/hoy-no-circula--screenshot_calendar.webp)
 
-The whole program lives in one 448-line file of pure functions with no side effects, shared by the app and the Worker so both can never disagree. It covers the parts other apps skip. Hologram 2 is off every Saturday; hologram 1 is off on the first and third Saturday for odd plates and the second and fourth for even ones, which means a fifth Saturday leaves every hologram 1 plate free. Foreign plates are restricted every Saturday regardless of hologram, and on the weekdays their digit is _not_ restricted they still carry a morning-only window of 05:00–11:00. Disabled and antique plates are exempt even during a contingency, and so is hologram E — the electric and hybrid exemption that survives every phase.
+The whole program lives in one 493-line file of pure functions with no side effects, shared by the app and the Worker so both can never disagree. It covers the parts other apps skip. Hologram 2 is off every Saturday; hologram 1 is off on the first and third Saturday for odd plates and the second and fourth for even ones, which means a fifth Saturday leaves every hologram 1 plate free. Foreign plates are restricted every Saturday regardless of hologram, and on the weekdays their digit is _not_ restricted they still carry a morning-only window of 05:00–11:00. Disabled and antique plates are exempt even during a contingency, and so is hologram E — the electric and hybrid exemption that survives every phase.
 
-That coverage came from reading the competition's one-star reviews before writing any of it. The recurring complaints were a driver who couldn't register a disabled plate, another who couldn't register an antique one, and a calendar that disagreed with reality often enough to need a second app to check it. The engine is backed by 137 cases in a single test file, which is the first thing to run when a rule changes.
+That coverage came from reading the competition's one-star reviews before writing any of it. The recurring complaints were a driver who couldn't register a disabled plate, another who couldn't register an antique one, and a calendar that disagreed with reality often enough to need a second app to check it. The engine is backed by 140 rule cases (179 tests total across rules, verification windows and date parsing), which is the first thing to run when a rule changes.
 
 ## A contingency arrives as a press release
 

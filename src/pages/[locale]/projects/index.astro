@@ -2,6 +2,7 @@
 import { IconBrandGithub, IconStar } from '@tabler/icons-react'
 
 import { getContrastingInk } from '@/lib/contrast'
+import { text } from '@/lib/frontmatter'
 import { getHumanReadableDate, toIsoDate } from '@/lib/date'
 import type { Locale } from '@/lib/i18n'
 import { LOCALES } from '@/lib/i18n'
@@ -77,12 +78,15 @@ const jsonLd = buildCollectionPageJsonLd({
 				? getContrastingInk(highlight.color)
 				: undefined
 
+			const listHref = text(entry.data.listHref)
+			const cardHref = listHref || `/${locale}/projects/${entry.slug}`
+
 			return (
 				<li class={highlight ? highlightedEntryItem : entryItem}>
 					<a
 						style={{ backgroundColor: highlight?.color, color: ink }}
 						class={projectEntryLink}
-						href={`/${locale}/projects/${entry.slug}`}
+						href={cardHref}
 					>
 						{typeof highlight === 'object' ? (
 							<img
