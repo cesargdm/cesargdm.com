@@ -316,8 +316,8 @@ globalStyle(`${text} a`, { color: vars.colors.primary })
 
 export const catalog = style({
 	display: 'grid',
-	gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 260px), 1fr))',
-	gap: `0 ${vars.space.xlarge}`,
+	gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 340px), 1fr))',
+	gap: vars.space.xlarge,
 	fontSize: vars.fontSize.small,
 })
 
