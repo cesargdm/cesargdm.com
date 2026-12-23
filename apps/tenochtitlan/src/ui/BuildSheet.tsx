@@ -85,7 +85,7 @@ export default function BuildSheet({
 
 const WIDTH = 152
 
-/** Pictures of the models stand side by side, in the order of the rules. */
+/** Pictures of the models, in rows of six and in the order of the rules. */
 export function Preview({
 	kind,
 	width,
@@ -93,14 +93,16 @@ export function Preview({
 	kind: GameBuilding
 	width: number
 }) {
+	const at = GAME_BUILDINGS.indexOf(kind)
 	return (
 		<View style={{ width, height: width / 2, overflow: 'hidden' }}>
 			<Image
 				source={require('../../assets/buildings.webp')}
 				style={{
-					width: width * GAME_BUILDINGS.length,
-					height: width / 2,
-					marginLeft: -width * GAME_BUILDINGS.indexOf(kind),
+					width: width * 6,
+					height: (width / 2) * 5,
+					marginLeft: -width * (at % 6),
+					marginTop: (-width / 2) * Math.floor(at / 6),
 				}}
 			/>
 		</View>

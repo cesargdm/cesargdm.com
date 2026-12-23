@@ -756,10 +756,12 @@ export function GoodsPanel({ game, locale }: Pick<Desk, 'game' | 'locale'>) {
 					>
 						<Icon id={good} size={18} color={COLOR.gold} />
 						<Say style={s.grow}>
-							{copy.stocks[good]}{' '}
-							<Say as="small" color={COLOR.faint}>
-								{NAHUATL_GOODS[good]}
-							</Say>
+							{copy.stocks[good]}
+							{NAHUATL_GOODS[good] && (
+								<Say as="small" color={COLOR.faint}>
+									{` ${NAHUATL_GOODS[good]}`}
+								</Say>
+							)}
 						</Say>
 						<Say as="strong">{amount(game.state.stocks[good])}</Say>
 						<Say as="small" color={COLOR.faint} style={s.rate}>

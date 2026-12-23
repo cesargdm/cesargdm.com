@@ -398,7 +398,7 @@ describe('the game', () => {
 		expect(game.people).toBeGreaterThan(10)
 	})
 
-	test('a game saved by the first build goes on, its annals not told twice', () => {
+	test('games saved by earlier builds go on, their annals not told twice', () => {
 		const game = start()
 		const { tutor: _, ...old } = copy(game.state)
 		const saved = upgrade({
@@ -408,6 +408,8 @@ describe('the game', () => {
 		})
 		expect(saved?.version).toBe(VERSION)
 		expect(saved?.events).toEqual(['1382-locusts', '1-flood', '1382-flood'])
+		const later = upgrade({ ...game.state, events: ['1-1382-locusts'] })
+		expect(later?.events).toEqual(['1382-locusts'])
 		expect(upgrade({ ...old, version: 1 })).toBeUndefined()
 	})
 

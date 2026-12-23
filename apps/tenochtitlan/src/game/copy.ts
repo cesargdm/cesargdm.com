@@ -309,7 +309,7 @@ export const GAME_COPY: Record<Locale, GameCopy> = {
 			trade: 'Trade routes',
 			empire: 'Provinces',
 			army: 'Army',
-			city: 'City council',
+			city: 'Council',
 		},
 		stocks: {
 			cacao: 'Cacao',
@@ -1069,7 +1069,7 @@ export const GAME_COPY: Record<Locale, GameCopy> = {
 			trade: 'Rutas de comercio',
 			empire: 'Provincias',
 			army: 'Ejército',
-			city: 'Consejo de la ciudad',
+			city: 'Consejo',
 		},
 		stocks: {
 			cacao: 'Cacao',

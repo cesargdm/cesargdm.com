@@ -85,12 +85,11 @@ export const VERSION = 3
 
 /** Brings a saved game up to date; undefined when it cannot be played. */
 export function upgrade(state: State | null): State | undefined {
-	if (state?.version === VERSION) return state
-	if (state?.version !== 2) return undefined
+	if (state?.version !== 2 && state?.version !== VERSION) return undefined
 	return {
 		...state,
 		version: VERSION,
-		tutor: { off: true },
+		...(state.version === 2 && { tutor: { off: true } }),
 		// The annals of a year used to be marked once for each reign.
 		events: state.events.map((key) => key.replace(/^\d-(?=\d{4}-)/, '')),
 	}
