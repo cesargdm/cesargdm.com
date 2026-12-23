@@ -1,4 +1,5 @@
 import type { Locale } from '@city/locale'
+import type { Phase } from '@city/works'
 
 import type { Condition, Petition, Seat, Terms } from './council'
 import type { Feast, God } from './gods'
@@ -89,6 +90,8 @@ type GameCopy = {
 	gods: Record<God, { name: string; about: string }>
 	feasts: Record<Feast, string>
 	ailments: Record<Ailment, { name: string; cure: string }>
+	/** What the builders are at. */
+	phases: Record<Phase, string>
 	/** Words round the numbers, `{n}` and `{x}` filled in. */
 	ui: Record<
 		| 'pause'
@@ -903,6 +906,17 @@ export const GAME_COPY: Record<Locale, GameCopy> = {
 				cure: 'Sent by Xipe Totec, they say. The sick vow to wear his skin at his feast.',
 			},
 		},
+		phases: {
+			stakes: 'Driving stakes into the lake bed',
+			footing: 'Laying stone footings',
+			core: 'Filling the core with lake clay and tezontle',
+			adobe: 'Raising adobe walls',
+			daub: 'Weaving canes and daubing them with mud',
+			thatch: 'Thatching the roof',
+			plaster: 'Plastering with lime',
+			paint: 'Painting the walls',
+			soil: 'Working the soil',
+		},
 		ui: {
 			pause: 'Pause',
 			speed: 'Speed',
@@ -933,7 +947,7 @@ export const GAME_COPY: Record<Locale, GameCopy> = {
 			onFire: 'On fire',
 			sick: 'Sickness',
 			place: 'Click to build · X turns · Esc stops',
-			placeTouch: 'Tap ground, then ✓',
+			placeTouch: 'Drag it into place, then ✓',
 			claim: 'Claim',
 			claimHint: 'Choose a golden block next to your land.',
 			cancel: 'Cancel',
@@ -1688,6 +1702,17 @@ export const GAME_COPY: Record<Locale, GameCopy> = {
 				cure: 'Dicen que las manda Xipe Tótec. El enfermo promete vestir su piel en la fiesta.',
 			},
 		},
+		phases: {
+			stakes: 'Clavan estacas en el lecho del lago',
+			footing: 'Ponen cimientos de piedra',
+			core: 'Rellenan el núcleo con lodo del lago y tezontle',
+			adobe: 'Levantan muros de adobe',
+			daub: 'Tejen carrizos y los cubren de lodo',
+			thatch: 'Techan con zacate',
+			plaster: 'Enlucen con cal',
+			paint: 'Pintan los muros',
+			soil: 'Preparan la tierra',
+		},
 		ui: {
 			pause: 'Pausa',
 			speed: 'Velocidad',
@@ -1718,7 +1743,7 @@ export const GAME_COPY: Record<Locale, GameCopy> = {
 			onFire: 'En llamas',
 			sick: 'Enfermedad',
 			place: 'Clic para construir · X gira · Esc termina',
-			placeTouch: 'Toca el suelo y luego ✓',
+			placeTouch: 'Arrástralo a su lugar y luego ✓',
 			claim: 'Ganar',
 			claimHint: 'Elige una manzana dorada junto a tu tierra.',
 			cancel: 'Cancelar',

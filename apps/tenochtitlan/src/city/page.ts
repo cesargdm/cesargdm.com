@@ -7,16 +7,19 @@ import type { View } from '@city/places'
 import { createScene } from '@city/scene'
 import type { Label, Pick, TenochtitlanScene } from '@city/scene'
 import { loadAssets } from '@city/scene/assets'
+import { contains } from '@city/world'
 import type { Building, World, WorldChange } from '@city/world'
 import { Vector3 } from 'three'
+import type { Camera } from 'three'
 
 import { rule } from '../game/rules'
 import type { GameBuilding } from '../game/rules'
 import { Game } from '../game/sim'
 import type { State } from '../game/sim'
 
+import { areaAt } from './area'
 import { createOverlay } from './overlay'
-import type { Drawing, Order, Rank, Report } from './protocol'
+import type { Drawing, Ghost, Order, Rank, Report } from './protocol'
 
 declare const FILES: Record<string, string>
 declare const CARVER: string
@@ -65,7 +68,11 @@ async function open(locale: Locale, state: State | undefined) {
 	let overlay: ReturnType<typeof createOverlay> | undefined
 	let closed = false
 	let drifting = !state && !still
-	let aim: { x: number; y: number } | null = null
+	/** The spot of the city a building or block is wanted at. */
+	let aim: { x: number; z: number } | undefined
+	/** Whether the view was moved by hand since. */
+	let touched = false
+	let ghost: Ghost | null = null
 	let aimed = ''
 	let following: string | undefined
 	let watched = 0
@@ -120,10 +127,32 @@ async function open(locale: Locale, state: State | undefined) {
 			}
 	}
 
+	/** Whether the plan lies under a spot, or near enough for a finger. */
+	const onGhost = (x: number, z: number) => {
+		if (!ghost || !scene) return false
+		const { position } = scene.stage.camera
+		const spare = Math.hypot(position.x - x, position.y, position.z - z) * 0.035
+		const { w, d } = ghost
+		return contains({ ...ghost, w: w + spare * 2, d: d + spare * 2 }, x, z)
+	}
+	/** The spot in the middle of what the tool bar leaves free. */
+	const middle = () =>
+		scene?.spot(canvas.clientWidth / 2, canvas.clientHeight * 0.45) ?? undefined
+	const seen = new Vector3()
+	/** Follows the camera only when it leaves the spot behind. */
+	const keepAim = (camera: Camera) => {
+		if (!aim || !touched) return
+		seen.set(aim.x, 1.5, aim.z).project(camera)
+		if (seen.z < 1 && Math.max(Math.abs(seen.x), Math.abs(seen.y)) < 0.96)
+			return
+		aim = middle()
+	}
+
 	const from = new Vector3()
 	const up = new Vector3(0, 1, 0)
 	canvas.onpointerdown = () => {
 		drifting = false
+		touched = true
 	}
 	const made = await createScene(
 		canvas,
@@ -143,7 +172,19 @@ async function open(locale: Locale, state: State | undefined) {
 				peddlers: !state,
 				most: 420,
 			},
+			onGrab({ x, z }) {
+				if (!ghost || !onGhost(x, z)) return
+				const dx = ghost.x - x
+				const dz = ghost.z - z
+				return (at) => {
+					// The view stands still: a plan at its edge is there on purpose.
+					touched = false
+					aim = { x: at.x + dx, z: at.z + dz }
+				}
+			},
 			onPick({ point, building, person }: Pick) {
+				// A tap on the plan itself leaves it where it is.
+				if (point && onGhost(point.x, point.z)) return
 				report({
 					type: 'pick',
 					point: point && { x: point.x, z: point.z },
@@ -166,7 +207,10 @@ async function open(locale: Locale, state: State | undefined) {
 				heard -= seconds
 				if (heard < 0) {
 					heard = 1
-					report({ type: 'air', ...scene.air })
+					const { air } = scene
+					const [x, z] = scene.centre
+					const by = areaAt(world, x, z, air.height)
+					report({ type: 'air', ...air, ...(by && { by }) })
 				}
 				watched -= seconds
 				if (following && watched < 0) {
@@ -174,10 +218,10 @@ async function open(locale: Locale, state: State | undefined) {
 					const person = scene.person(following)
 					if (person) report({ type: 'person', person })
 				}
+				keepAim(scene.stage.camera)
 				if (!aim) return
-				const point = scene.spot(aim.x, aim.y)
-				const next = point && { x: Math.round(point.x), z: Math.round(point.z) }
-				if (!next || `${next.x},${next.z}` === aimed) return
+				const next = { x: Math.round(aim.x), z: Math.round(aim.z) }
+				if (`${next.x},${next.z}` === aimed) return
 				aimed = `${next.x},${next.z}`
 				report({ type: 'aim', ...next })
 			},
@@ -207,7 +251,8 @@ async function open(locale: Locale, state: State | undefined) {
 					break
 				}
 				case 'aim': {
-					aim = order.at
+					aim = order.at === 'middle' ? middle() : (order.at ?? undefined)
+					touched = false
 					aimed = ''
 					break
 				}
@@ -246,9 +291,12 @@ async function open(locale: Locale, state: State | undefined) {
 		},
 	}
 
-	function draw({ tiles, ghost, ring, fires, ranks: next }: Drawing) {
+	function draw({ tiles, ghost: site, ring, fires, ranks: next }: Drawing) {
 		if (tiles) overlay?.setTiles(tiles)
-		if (ghost !== undefined) overlay?.setGhost(ghost)
+		if (site !== undefined) {
+			ghost = site
+			overlay?.setGhost(site)
+		}
 		if (ring !== undefined) overlay?.setRing(ring)
 		if (fires) overlay?.setFires(fires)
 		if (next) {

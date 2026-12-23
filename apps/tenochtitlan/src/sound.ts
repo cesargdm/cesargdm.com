@@ -3,6 +3,7 @@ import { createAudioPlayer, setAudioModeAsync } from 'expo-audio'
 import type { AudioPlayer } from 'expo-audio'
 import { AppState } from 'react-native'
 
+import type { Area } from './city/area'
 import type { Air } from './city/protocol'
 import type { News } from './game/sim'
 import { readSilent, readUnsung, writeSilent, writeUnsung } from './store'
@@ -83,7 +84,28 @@ const AMBIENCE = {
 	rain: require('../assets/sounds/air-rain.m4a'),
 	town: require('../assets/sounds/air-town.m4a'),
 }
-type Place = keyof typeof AMBIENCE
+const AREAS: Record<Area, number> = {
+	temple: require('../assets/sounds/near-temple.m4a'),
+	market: require('../assets/sounds/near-market.m4a'),
+	stone: require('../assets/sounds/near-stone.m4a'),
+	wood: require('../assets/sounds/near-wood.m4a'),
+	clay: require('../assets/sounds/near-clay.m4a'),
+	loom: require('../assets/sounds/near-loom.m4a'),
+	birds: require('../assets/sounds/near-birds.m4a'),
+	water: require('../assets/sounds/near-water.m4a'),
+	song: require('../assets/sounds/near-song.m4a'),
+	ball: require('../assets/sounds/near-ball.m4a'),
+	site: require('../assets/sounds/near-site.m4a'),
+}
+const LOOPS = { ...AMBIENCE, ...AREAS }
+type Place = keyof typeof LOOPS
+/** The hours each place is heard in, dawn to dusk unless told otherwise. */
+const HOURS: Partial<Record<Area, readonly [from: number, to: number]>> = {
+	temple: [0, 24],
+	water: [0, 24],
+	// Boys and girls went to sing at sunset, until the night was well on.
+	song: [9, 23],
+}
 
 /** What is heard of a building when it is touched. */
 const SITE_CUES: Partial<Record<Building['kind'], Cue>> = {
@@ -195,23 +217,35 @@ function songsOf(): readonly Song[] {
 	return air && isNight(air.hour) ? ['night'] : ['day', 'market']
 }
 
+/** How loud the place nearby is at this hour, 0 to 1. */
+function hum(by: Air['by']) {
+	if (!by || !air) return 0
+	const [from, to] = HOURS[by.area] ?? [6, 19]
+	return air.hour >= from && air.hour < to ? by.near ** 0.7 : 0
+}
+
 function loudness(place: Place) {
 	if (!air) return 0
-	const { hour, rain, height } = air
+	const { hour, rain, height, by } = air
 	const near = Math.min(1, Math.max(0.15, 1.2 - height / 400))
 	const dry = 1 - 0.7 * rain
+	// The city draws back behind the place the ear is at.
+	const open = dry * (1 - 0.65 * hum(by))
 	switch (place) {
 		case 'lake': {
-			return isNight(hour) ? 0 : 0.6 * dry
+			return isNight(hour) ? 0 : 0.6 * open
 		}
 		case 'night': {
-			return isNight(hour) ? 0.7 * dry : 0
+			return isNight(hour) ? 0.7 * open : 0
 		}
 		case 'rain': {
 			return rain > 0.01 ? 0.9 * rain : 0
 		}
 		case 'town': {
-			return hour > 6 && hour < 20 ? 0.8 * near * dry : 0
+			return hour > 6 && hour < 20 ? 0.8 * near * open : 0
+		}
+		default: {
+			return by?.area === place ? hum(by) * dry : 0
 		}
 	}
 }
@@ -227,19 +261,19 @@ function turn(voice: Voice, to: number, seconds: number) {
 
 function mix() {
 	if (AppState.currentState !== 'active') return
-	for (const place of Object.keys(AMBIENCE) as Place[]) {
+	for (const place of Object.keys(LOOPS) as Place[]) {
 		const to = mute ? 0 : loudness(place)
 		let voice = places.get(place)
 		if (!voice) {
 			if (!to) continue
-			voice = { player: createAudioPlayer(AMBIENCE[place]), volume: 0 }
+			voice = { player: createAudioPlayer(LOOPS[place]), volume: 0 }
 			voice.player.loop = true
 			voice.player.volume = 0
 			places.set(place, voice)
 		}
 		if (to && !voice.volume) voice.player.play()
 		const sounded = voice.volume > 0
-		turn(voice, to, 4)
+		turn(voice, to, place in AREAS ? 2 : 4)
 		if (sounded && !voice.volume) voice.player.pause()
 	}
 	if (!mute && air && air.rain > 0.6 && Math.random() < TICK / 25)

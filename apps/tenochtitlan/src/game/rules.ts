@@ -323,6 +323,46 @@ export type GameBuilding = keyof typeof BUILDINGS
 export const GAME_BUILDINGS = Object.keys(BUILDINGS) as GameBuilding[]
 export const rule = (kind: GameBuilding): BuildingRule => BUILDINGS[kind]
 
+/**
+ * Days a job takes. Ten times the bulk takes two and a half times as long, as
+ * a larger site gives more hands room to work. No source tells how long any
+ * building took; the bulk is reckoned from its measures.
+ */
+const daysFor = (bulk: number) => Math.round(3.5 * bulk ** 0.4)
+/** Cubic metres of earth, stone, adobe and timber in each building. */
+const BULK: Record<GameBuilding, number> = {
+	hut: 25,
+	house: 45,
+	compound: 320,
+	noble: 800,
+	farm: 120,
+	fishery: 60,
+	saltworks: 100,
+	granary: 110,
+	woodyard: 90,
+	stoneyard: 110,
+	magueyes: 40,
+	potter: 110,
+	weaver: 130,
+	armoury: 230,
+	amantla: 220,
+	tianquiztli: 160,
+	pochteca: 320,
+	temple: 1900,
+	fountain: 40,
+	temazcal: 70,
+	cuicacalli: 480,
+	garden: 60,
+	teccalli: 420,
+	watchtower: 150,
+	telpochcalli: 420,
+	shipyard: 160,
+	ahuehuete: 5,
+	brazier: 12,
+	statue: 30,
+}
+export const buildDays = (kind: GameBuilding) => daysFor(BULK[kind])
+
 /** What a household of each class expects before it is content. */
 export const WANTS: Record<
 	SocialClass,
@@ -404,8 +444,8 @@ export const TEMPLE_STAGES = [0.24, 0.4, 0.52, 0.66, 0.78, 0.9, 1]
 
 export type WorkRule = {
 	cost: Amounts
-	/** Days of work, for each stage. */
-	days: number
+	/** Cubic metres of earth, stone, adobe and timber, all stages together. */
+	bulk: number
 	/** Chapter that opens it, counted from 0. */
 	chapter: number
 	stages?: number
@@ -427,7 +467,7 @@ export type WorkRule = {
 export const WORKS = {
 	'templo-mayor': {
 		cost: { cacao: 160, timber: 24, stone: 70, lime: 14 },
-		days: 60,
+		bulk: 106_000,
 		chapter: 0,
 		stages: 7,
 		serves: { need: 'faith', radius: 420 },
@@ -437,21 +477,21 @@ export const WORKS = {
 	},
 	tlacopan: {
 		cost: { cacao: 420, timber: 90, stone: 120 },
-		days: 110,
+		bulk: 60_000,
 		chapter: 1,
 		lays: 'tlacopan',
 		prestige: 15,
 	},
 	tepeyac: {
 		cost: { cacao: 380, timber: 80, stone: 110 },
-		days: 100,
+		bulk: 50_000,
 		chapter: 1,
 		lays: 'tepeyac',
 		prestige: 15,
 	},
 	calmecac: {
 		cost: { cacao: 320, timber: 40, stone: 70, lime: 14 },
-		days: 80,
+		bulk: 9700,
 		chapter: 1,
 		serves: { need: 'learning', radius: 420 },
 		jobs: { class: 'pipiltin', count: 8 },
@@ -460,7 +500,7 @@ export const WORKS = {
 	},
 	ehecatl: {
 		cost: { cacao: 280, timber: 20, stone: 80, lime: 16 },
-		days: 70,
+		bulk: 10_000,
 		chapter: 1,
 		serves: { need: 'faith', radius: 320 },
 		favour: 2,
@@ -469,21 +509,21 @@ export const WORKS = {
 	},
 	ballcourt: {
 		cost: { cacao: 300, timber: 10, stone: 90, lime: 18 },
-		days: 70,
+		bulk: 5000,
 		chapter: 1,
 		serves: { need: 'leisure', radius: 460 },
 		prestige: 10,
 	},
 	iztapalapa: {
 		cost: { cacao: 700, timber: 150, stone: 220 },
-		days: 150,
+		bulk: 130_000,
 		chapter: 2,
 		lays: 'iztapalapa',
 		prestige: 20,
 	},
 	eagles: {
 		cost: { cacao: 700, timber: 60, stone: 130, lime: 26, finery: 10 },
-		days: 90,
+		bulk: 5000,
 		chapter: 2,
 		jobs: { class: 'pipiltin', count: 6 },
 		trains: 3,
@@ -491,7 +531,7 @@ export const WORKS = {
 	},
 	tezcatlipoca: {
 		cost: { cacao: 900, timber: 40, stone: 220, lime: 44 },
-		days: 120,
+		bulk: 15_500,
 		chapter: 2,
 		serves: { need: 'faith', radius: 380 },
 		favour: 3,
@@ -500,7 +540,7 @@ export const WORKS = {
 	},
 	dike: {
 		cost: { cacao: 900, timber: 260, stone: 260 },
-		days: 180,
+		bulk: 200_000,
 		chapter: 3,
 		tech: 'hydraulics',
 		lays: 'dike',
@@ -508,7 +548,7 @@ export const WORKS = {
 	},
 	aqueduct: {
 		cost: { cacao: 1000, timber: 120, stone: 320, lime: 64 },
-		days: 180,
+		bulk: 60_000,
 		chapter: 3,
 		tech: 'hydraulics',
 		needs: ['tlacopan'],
@@ -516,7 +556,7 @@ export const WORKS = {
 	},
 	cuauhxicalco: {
 		cost: { cacao: 400, stone: 90, lime: 18 },
-		days: 60,
+		bulk: 750,
 		chapter: 3,
 		favour: 2,
 		gods: ['huitzilopochtli'],
@@ -524,14 +564,14 @@ export const WORKS = {
 	},
 	tzompantli: {
 		cost: { cacao: 300, timber: 70, stone: 40, lime: 8 },
-		days: 60,
+		bulk: 900,
 		chapter: 3,
 		serves: { need: 'order', radius: 420 },
 		prestige: 8,
 	},
 	'sun-temple': {
 		cost: { cacao: 900, timber: 40, stone: 220, lime: 44 },
-		days: 120,
+		bulk: 21_700,
 		chapter: 3,
 		favour: 3,
 		gods: ['huitzilopochtli'],
@@ -540,7 +580,7 @@ export const WORKS = {
 	},
 	'red-temple-north': {
 		cost: { cacao: 350, stone: 70, lime: 14 },
-		days: 50,
+		bulk: 400,
 		chapter: 3,
 		serves: { need: 'faith', radius: 260 },
 		favour: 1,
@@ -548,7 +588,7 @@ export const WORKS = {
 	},
 	'red-temple-south': {
 		cost: { cacao: 350, stone: 70, lime: 14 },
-		days: 50,
+		bulk: 400,
 		chapter: 3,
 		serves: { need: 'faith', radius: 260 },
 		favour: 1,
@@ -556,7 +596,7 @@ export const WORKS = {
 	},
 	axayacatl: {
 		cost: { cacao: 2200, timber: 200, stone: 420, lime: 84, finery: 30 },
-		days: 200,
+		bulk: 53_000,
 		chapter: 4,
 		serves: { need: 'order', radius: 700 },
 		jobs: { class: 'pipiltin', count: 12 },
@@ -564,7 +604,7 @@ export const WORKS = {
 	},
 	market: {
 		cost: { cacao: 1500, timber: 120, stone: 200, lime: 40 },
-		days: 140,
+		bulk: 32_000,
 		chapter: 4,
 		serves: { need: 'market', radius: 900 },
 		jobs: { class: 'macehualtin', count: 30 },
@@ -573,7 +613,7 @@ export const WORKS = {
 	},
 	'tlatelolco-temple': {
 		cost: { cacao: 1800, timber: 120, stone: 480, lime: 96 },
-		days: 200,
+		bulk: 80_000,
 		chapter: 4,
 		serves: { need: 'faith', radius: 600 },
 		favour: 4,
@@ -582,7 +622,7 @@ export const WORKS = {
 	},
 	acachinanco: {
 		cost: { cacao: 700, timber: 60, stone: 180, lime: 36 },
-		days: 100,
+		bulk: 6700,
 		chapter: 4,
 		needs: ['iztapalapa'],
 		trains: 2,
@@ -590,7 +630,7 @@ export const WORKS = {
 	},
 	moctezuma: {
 		cost: { cacao: 3600, timber: 300, stone: 700, lime: 140, finery: 80 },
-		days: 260,
+		bulk: 104_000,
 		chapter: 5,
 		serves: { need: 'order', radius: 900 },
 		jobs: { class: 'pipiltin', count: 20 },
@@ -599,7 +639,7 @@ export const WORKS = {
 	},
 	totocalli: {
 		cost: { cacao: 2200, timber: 200, stone: 260, lime: 52, feathers: 60 },
-		days: 180,
+		bulk: 37_000,
 		chapter: 5,
 		serves: { need: 'garden', radius: 900 },
 		jobs: { class: 'tolteca', count: 12 },
@@ -607,7 +647,7 @@ export const WORKS = {
 	},
 	tozpalatl: {
 		cost: { cacao: 220, stone: 50, lime: 10 },
-		days: 40,
+		bulk: 475,
 		chapter: 1,
 		serves: { need: 'water', radius: 360 },
 		favour: 1,
@@ -616,7 +656,7 @@ export const WORKS = {
 	},
 	teotlalpan: {
 		cost: { cacao: 380, timber: 20, stone: 60, lime: 12 },
-		days: 50,
+		bulk: 2000,
 		chapter: 3,
 		serves: { need: 'garden', radius: 420 },
 		favour: 1,
@@ -624,7 +664,7 @@ export const WORKS = {
 	},
 	tlacochcalco: {
 		cost: { cacao: 700, timber: 90, stone: 120, lime: 24 },
-		days: 80,
+		bulk: 2900,
 		chapter: 3,
 		serves: { need: 'order', radius: 360 },
 		trains: 2,
@@ -632,7 +672,7 @@ export const WORKS = {
 	},
 	yopico: {
 		cost: { cacao: 800, timber: 40, stone: 200, lime: 40 },
-		days: 100,
+		bulk: 8400,
 		chapter: 4,
 		favour: 3,
 		gods: ['xipe'],
@@ -640,14 +680,14 @@ export const WORKS = {
 	},
 	coacalco: {
 		cost: { cacao: 1200, timber: 60, stone: 200, lime: 40, finery: 20 },
-		days: 110,
+		bulk: 5100,
 		chapter: 4,
 		favour: 2,
 		prestige: 20,
 	},
 	'serpent-temple': {
 		cost: { cacao: 700, timber: 30, stone: 160, lime: 32 },
-		days: 80,
+		bulk: 3400,
 		chapter: 4,
 		serves: { need: 'faith', radius: 360 },
 		favour: 2,
@@ -661,6 +701,13 @@ type RawWork = Omit<WorkRule, 'needs' | 'tech'> & {
 export type Work = keyof typeof WORKS
 export const WORK_IDS = Object.keys(WORKS) as Work[]
 export const workRule = (id: Work) => WORKS[id] as WorkRule
+/** Each king's temple swallowed the last, so only what it added counts. */
+export function workDays(id: Work, stage: number) {
+	const { bulk, stages = 1 } = workRule(id)
+	if (stages === 1) return daysFor(bulk)
+	const size = (at: number) => (TEMPLE_STAGES[at] ?? 0) ** 3
+	return daysFor(bulk * (size(stage) - size(stage - 1)))
+}
 
 type RawTech = {
 	/** Points of learning. */
