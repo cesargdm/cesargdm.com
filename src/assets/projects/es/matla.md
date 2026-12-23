@@ -1,0 +1,33 @@
+---
+title: Matla
+description: Propuesta ciudadana de transporte para el Valle de Toluca, con 94 líneas eléctricas probadas en una simulación de un millón de viajes al día.
+date: 2026-12
+url: https://transportedetoluca.cesargdm.com
+tags: [civic-tech, simulation, python, typescript, maplibre, threejs]
+---
+
+# Matla
+
+[Matla](https://transportedetoluca.cesargdm.com) es una propuesta para rehacer el transporte público del Valle de Toluca: 94 líneas eléctricas en 16 municipios, una tarjeta y un pasaje de $13 con transbordos. Es un proyecto ciudadano, no oficial.
+
+![Mapa de las 94 líneas de Matla, con las cinco troncales en color](/images/matla--red.webp)
+
+## Una simulación, no un dibujo
+
+Los viajes se reconstruyen con el Censo 2020 y el DENUE del INEGI, las calles de OpenStreetMap y los derroteros oficiales. Un martes son 1,064,685 viajes, y la misma gente recorre la red de hoy y la propuesta.
+
+- El gasto promedio por viaje baja de $19.82 a $13.
+- La hora pico se cubre con unos 2,900 autobuses, contra una estimación de 4,900 a 7,200 de hoy.
+- El tiempo de viaje casi no cambia y se transborda más. El sitio lo dice igual de claro.
+
+## Qué incluye
+
+- [Un laboratorio](https://transportedetoluca.cesargdm.com/laboratorio/) que vuelve a simular la red en el navegador, en un Web Worker, cada vez que mueves un control.
+- [El caso económico](https://transportedetoluca.cesargdm.com/caso/), con costos, ahorro y sensibilidad.
+- [El diseño](https://transportedetoluca.cesargdm.com/diseno/) de calles, estaciones, autobuses y tarjeta.
+- [Una app](https://transportedetoluca.cesargdm.com/app/) de muestra que calcula rutas con los datos de la red.
+- [El plan](https://transportedetoluca.cesargdm.com/plan/), que empieza con diez líneas y metas para seguir o detenerse.
+
+![El laboratorio de Matla con controles de tráfico, salidas y carriles sobre el mapa del Valle](/images/matla--laboratorio.webp)
+
+La historia completa está en [el blog](/es/blog/simular-el-transporte-de-toluca).
