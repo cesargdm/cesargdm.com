@@ -8,7 +8,7 @@ import type { Feast, God } from '../game/gods'
 import { provinceRule } from '../game/provinces'
 import type { Province } from '../game/provinces'
 import { CHAPTERS, rule } from '../game/rules'
-import type { GameBuilding, Goal, Tech, Unit, Work } from '../game/rules'
+import type { GameBuilding, Goal, Good, Tech, Unit, Work } from '../game/rules'
 import type { Ailment, News } from '../game/sim'
 
 export const fill = (text: string, values: Record<string, string | number>) =>
@@ -99,4 +99,22 @@ export function goalText(goal: Goal, locale: Locale) {
 			return copy.ui[goal.type]
 		}
 	}
+}
+
+/** Only words found in a dictionary of Classical Nahuatl (nahuatl.wired-humanities.org). */
+export const NAHUATL_GOODS: Partial<Record<Good | 'cacao', string>> = {
+	cacao: 'cacahuatl',
+	maize: 'tlaolli',
+	fish: 'michin',
+	salt: 'iztatl',
+	stone: 'tetl',
+	lime: 'tenextli',
+	maguey: 'metl',
+	obsidian: 'itztli',
+	cotton: 'ichcatl',
+	cloth: 'tilmatli',
+	pottery: 'comitl',
+	finery: 'amantecayotl',
+	copal: 'copalli',
+	weapons: 'yaotlatquitl',
 }

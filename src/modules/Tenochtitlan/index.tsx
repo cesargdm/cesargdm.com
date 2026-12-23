@@ -5,6 +5,7 @@ import { HOUSE_NOTES } from '@tenochtitlan/house-notes'
 import { DRIVES } from '@tenochtitlan/life'
 import type { Portrait } from '@tenochtitlan/life'
 import { doingNow, LIFE_COPY, tradeOf } from '@tenochtitlan/life-copy'
+import { NAHUATL_KINDS } from '@tenochtitlan/nahuatl'
 import { CITY, LABELS, PLACES, START_HOUR, viewOf } from '@tenochtitlan/places'
 import type { Place, View } from '@tenochtitlan/places'
 import type { TenochtitlanScene } from '@tenochtitlan/scene'
@@ -347,6 +348,9 @@ export default function Tenochtitlan({ locale }: { locale: Locale }) {
 					{!place && building && building.kind !== 'landmark' ? (
 						<>
 							<h2 id="tenochtitlan-panel">{copy.kinds[building.kind]}</h2>
+							{NAHUATL_KINDS[building.kind] ? (
+								<p lang="nci">{NAHUATL_KINDS[building.kind]}</p>
+							) : null}
 							<p>{copy.districts[building.district]}</p>
 							<p>{HOUSE_NOTES[building.kind][locale]}</p>
 							<p className={s.evidence}>

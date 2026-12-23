@@ -278,8 +278,11 @@ const RULERS: [from: number, name: string][] = [
 	[1486, 'Ahuitzotl'],
 	[1502, 'Motecuhzoma Xocoyotzin'],
 ]
-export const rulerOf = (year: number) =>
-	RULERS.findLast(([from]) => year >= from)?.[1] ?? 'Tenoch'
+/** Acamapichtli was the first tlatoani; Tenoch led without the title. */
+export function rulerOf(year: number) {
+	const name = RULERS.findLast(([from]) => year >= from)?.[1] ?? 'Tenoch'
+	return name === 'Tenoch' ? name : `Tlatoani ${name}`
+}
 
 export const GAME_COPY: Record<Locale, GameCopy> = {
 	en: {
@@ -386,14 +389,20 @@ export const GAME_COPY: Record<Locale, GameCopy> = {
 		techs: {
 			nets: { name: 'Fine nets', about: 'Fishing and salt yield 30% more' },
 			kilns: { name: 'Better kilns', about: 'Potters make 40% more' },
-			calendar: { name: 'Count of days', about: 'Temples win 25% more favour' },
+			calendar: {
+				name: 'Tonalpohualli, the count of days',
+				about: 'Temples win 25% more favour',
+			},
 			slings: { name: 'Spear and shield', about: 'Opens spearmen' },
 			stewards: { name: 'Stewards', about: 'Ward tribute brings 20% more' },
 			armour: {
-				name: 'Quilted armour',
+				name: 'Ichcahuipilli, quilted armour',
 				about: 'Squads last longer; opens eagle and jaguar warriors',
 			},
-			atlatl: { name: 'Dart throwers', about: 'Squads hit 20% harder' },
+			atlatl: {
+				name: 'Atlatl, the dart thrower',
+				about: 'Squads hit 20% harder',
+			},
 			law: { name: 'Courts of law', about: 'Unrest grows a third slower' },
 			shorn: { name: 'The shorn ones', about: 'Opens the cuachicque' },
 			garrisons: { name: 'Garrisons', about: 'Provinces grow more loyal' },
@@ -506,7 +515,8 @@ export const GAME_COPY: Record<Locale, GameCopy> = {
 			rats: 'Rats eat the seed and the stores',
 			quake: 'The earth shakes and houses fall',
 			eclipse: 'The sun is eaten. People cry out in fear',
-			newfire: 'The New Fire is lit on Huixachtecatl. The years are bound',
+			newfire:
+				'Xiuhmolpilli: the New Fire is lit on Huixachtecatl and the years are bound',
 			dike: 'The dike holds back the flood',
 			rains: 'The fields bear again',
 			due: 'Azcapotzalco will ask for maize and fish within three months',
@@ -964,7 +974,7 @@ export const GAME_COPY: Record<Locale, GameCopy> = {
 			held: 'Pays tribute',
 			rebel: 'In revolt',
 			free: 'Independent',
-			flower: 'Flower war: fought for captives, never held',
+			flower: 'Xochiyaoyotl, flower war: fought for captives, never held',
 			loyalty: 'Loyalty',
 			light: 'Light tribute',
 			heavy: 'Double tribute',
@@ -1147,7 +1157,7 @@ export const GAME_COPY: Record<Locale, GameCopy> = {
 				about: 'Los alfareros hacen 40% más',
 			},
 			calendar: {
-				name: 'Cuenta de los días',
+				name: 'Tonalpohualli, la cuenta de los días',
 				about: 'Los templos ganan 25% más favor',
 			},
 			slings: { name: 'Lanza y escudo', about: 'Abre los lanceros' },
@@ -1156,10 +1166,13 @@ export const GAME_COPY: Record<Locale, GameCopy> = {
 				about: 'El tributo de los barrios da 20% más',
 			},
 			armour: {
-				name: 'Ichcahuipilli',
+				name: 'Ichcahuipilli, armadura acolchada',
 				about: 'Los escuadrones aguantan más; abre guerreros águila y jaguar',
 			},
-			atlatl: { name: 'Átlatl', about: 'Los escuadrones pegan 20% más' },
+			atlatl: {
+				name: 'Átlatl, el lanzadardos',
+				about: 'Los escuadrones pegan 20% más',
+			},
 			law: {
 				name: 'Tribunales',
 				about: 'El descontento crece un tercio más lento',
@@ -1282,7 +1295,7 @@ export const GAME_COPY: Record<Locale, GameCopy> = {
 			quake: 'Tiembla la tierra y caen casas',
 			eclipse: 'Se comen al sol. La gente grita de miedo',
 			newfire:
-				'Se enciende el Fuego Nuevo en el Huixachtécatl. Se atan los años',
+				'Xiuhmolpilli: se enciende el Fuego Nuevo en el Huixachtécatl y se atan los años',
 			dike: 'El albarradón detiene la inundación',
 			rains: 'Los campos vuelven a dar',
 			due: 'Azcapotzalco pedirá maíz y pescado en menos de tres meses',
@@ -1744,7 +1757,7 @@ export const GAME_COPY: Record<Locale, GameCopy> = {
 			held: 'Paga tributo',
 			rebel: 'En rebeldía',
 			free: 'Independiente',
-			flower: 'Guerra florida: por cautivos, no se conquista',
+			flower: 'Xochiyaoyotl, guerra florida: por cautivos, no se conquista',
 			loyalty: 'Lealtad',
 			light: 'Tributo ligero',
 			heavy: 'Tributo doble',

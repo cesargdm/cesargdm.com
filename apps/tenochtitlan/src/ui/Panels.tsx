@@ -1,5 +1,6 @@
 import { LANDMARKS } from '@city/data'
 import { HOUSE_NOTES } from '@city/house-notes'
+import { NAHUATL_KINDS } from '@city/nahuatl'
 import type { Building } from '@city/world'
 import { Fragment, useState } from 'react'
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native'
@@ -53,6 +54,7 @@ import {
 	fill,
 	goalText,
 	kindName,
+	NAHUATL_GOODS,
 	newsText,
 	opening,
 	signed,
@@ -219,7 +221,7 @@ export function CityPanel({
 
 			<Heading>{copy.ui.people}</Heading>
 			{CLASSES.map((kind) => (
-				<Line key={kind} name={copy.classes[kind]}>
+				<Line key={kind} name={`${copy.classes[kind]} (${kind})`}>
 					{`${amount(game.peopleOf(kind))} · ${copy.ui.hands} ${amount(workers[kind].have)} · ${copy.ui.jobs} ${amount(workers[kind].need)}`}
 				</Line>
 			))}
@@ -753,7 +755,12 @@ export function GoodsPanel({ game, locale }: Pick<Desk, 'game' | 'locale'>) {
 						style={s.goodRow}
 					>
 						<Icon id={good} size={18} color={COLOR.gold} />
-						<Say style={s.grow}>{copy.stocks[good]}</Say>
+						<Say style={s.grow}>
+							{copy.stocks[good]}{' '}
+							<Say as="small" color={COLOR.faint}>
+								{NAHUATL_GOODS[good]}
+							</Say>
+						</Say>
 						<Say as="strong">{amount(game.state.stocks[good])}</Say>
 						<Say as="small" color={COLOR.faint} style={s.rate}>
 							{signed(game.rates[good])}
@@ -808,6 +815,9 @@ export function GoodsPanel({ game, locale }: Pick<Desk, 'game' | 'locale'>) {
 	)
 }
 
+const Nahuatl = ({ word }: { word: string | undefined }) =>
+	word ? <Say color={COLOR.faint}>{word}</Say> : null
+
 export function Inspector({
 	game,
 	locale,
@@ -830,6 +840,7 @@ export function Inspector({
 		return building.kind === 'landmark' ? null : (
 			<>
 				<Say as="title">{kindName(building.kind, locale)}</Say>
+				<Nahuatl word={NAHUATL_KINDS[building.kind]} />
 				<Say>{HOUSE_NOTES[building.kind][locale]}</Say>
 			</>
 		)
@@ -855,6 +866,7 @@ export function Inspector({
 	return (
 		<>
 			<Say as="title">{kindName(kind, locale)}</Say>
+			<Nahuatl word={NAHUATL_KINDS[kind]} />
 			{built < 1 ? gauge(copy.ui.underway, built) : null}
 			{fire ? <Say color={COLOR.red}>{copy.ui.onFire}</Say> : null}
 			{sick ? (

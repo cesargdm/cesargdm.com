@@ -2,7 +2,7 @@ import { TENOCHTITLAN_COPY } from '@city/copy'
 import { LANDMARKS } from '@city/data'
 import { DRIVES } from '@city/life'
 import type { Portrait } from '@city/life'
-import { doingNow, LIFE_COPY, tradeOf } from '@city/life-copy'
+import { birthday, doingNow, LIFE_COPY, tradeOf } from '@city/life-copy'
 import type { Locale } from '@city/locale'
 import { useState } from 'react'
 import { StyleSheet, View } from 'react-native'
@@ -20,12 +20,11 @@ type Props = { person: Portrait; locale: Locale }
 
 function Who({ person, locale }: Props) {
 	const copy = LIFE_COPY[locale]
-	const [count, sign] = person.sign
 	return (
 		<>
 			<Say color={COLOR.faint}>
 				{tradeOf(locale, person)}, {copy.years(person.age)}.{' '}
-				{copy.sign(count, copy.signs[sign]!)}.
+				{birthday(locale, person)}.
 			</Say>
 			<Say>
 				{doingNow(locale, person)}. {copy.reasons[person.reason]}.
