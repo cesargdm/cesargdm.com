@@ -8,7 +8,7 @@ translationKey: toluca-transit-simulation
 
 # I simulated all of Toluca Valley's transit
 
-The Toluca Valley, west of Mexico City, has 622 bus routes run by 31 companies. On one stretch next to the bus terminal, 245 of them share the same street. Nobody publishes how many buses are running, where they stop or when they come.
+The Toluca Valley, west of Mexico City, has 622 bus routes run by 31 companies. On one stretch next to the bus terminal, 245 of them share the same street. There is no public count of how many buses are running, where they stop or when they come.
 
 I wanted to know whether a different network would work better, with numbers instead of opinions. The result is [Matla](https://transportedetoluca.cesargdm.com) (in Spanish), a citizen proposal with 94 electric lines, one card and a 13-peso fare that includes transfers. It is not an official project.
 
