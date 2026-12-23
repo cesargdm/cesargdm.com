@@ -20,6 +20,16 @@ export const CITY: View = {
 	heading: 118,
 	pitch: 13,
 }
+/** An aerial round of the city, over its great places and gardens. */
+export const TOUR: View[] = [
+	CITY,
+	{ x: -20, z: 0, distance: 260, heading: 62, pitch: 18 },
+	{ x: 0, z: 240, distance: 430, heading: 24, pitch: 24 },
+	{ x: -760, z: 160, distance: 560, heading: -8, pitch: 20 },
+	{ x: -660, z: -1700, distance: 400, heading: 38, pitch: 20 },
+	{ x: -300, z: -900, distance: 900, heading: 104, pitch: 18 },
+	{ x: -60, z: 700, distance: 760, heading: 150, pitch: 17 },
+]
 export const START_HOUR = 16.5
 
 export const PLACES = [

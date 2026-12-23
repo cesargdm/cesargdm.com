@@ -5,6 +5,8 @@ import type { BuildingKind, District } from './world'
 type Copy = {
 	title: string
 	description: string
+	explore: string
+	leave: string
 	loading: string
 	error: string
 	lost: string
@@ -33,9 +35,11 @@ type Copy = {
 
 export const TENOCHTITLAN_COPY: Record<Locale, Copy> = {
 	en: {
-		title: 'Tenochtitlan in 3D',
+		title: 'Tenochtitlan',
 		description:
-			'The Mexica capital in November 1519, at true scale and on its real coordinates: temples, canals, chinampas and causeways on Lake Texcoco. Explore it on foot or from the air.',
+			'A city-building game about the Mexica capital, from a muddy island in 1325 to the great city of 1519, at true scale and on its real coordinates.',
+		explore: 'Explore the city',
+		leave: 'Exit',
 		loading: 'Building the city…',
 		error: 'The 3D view could not start. The places are listed below.',
 		lost: 'The 3D view stopped. Reload the page to see it again.',
@@ -98,7 +102,7 @@ export const TENOCHTITLAN_COPY: Record<Locale, Copy> = {
 		generated: 'Placed by a rule, not a find.',
 		imagined:
 			'An invented person, drawn from typical lives, with a name from Nahua censuses.',
-		about: 'What is known and what is guessed',
+		about: 'The real city behind the game',
 		method: [
 			'Relief, distances and orientation are real. The city’s grid is turned 7.5° from north, as the streets of the Centro Histórico still are, and the sun follows its path of 8 November 1519.',
 			'The island’s edge follows Jiménez Martínez (2020), who gives it 9.4 km²; other estimates reach 13.6 km². The lake shore is traced through its documented towns.',
@@ -108,9 +112,11 @@ export const TENOCHTITLAN_COPY: Record<Locale, Copy> = {
 			'Streets © OpenStreetMap contributors (ODbL). Relief: Mapzen Terrain Tiles (SRTM, INEGI and others).',
 	},
 	es: {
-		title: 'Tenochtitlan en 3D',
+		title: 'Tenochtitlan',
 		description:
-			'La capital mexica en noviembre de 1519, a escala real y en sus coordenadas: templos, canales, chinampas y calzadas sobre el lago de Texcoco. Recórrela a pie o desde el aire.',
+			'Un juego de construir la capital mexica, del islote lodoso de 1325 a la gran ciudad de 1519, a escala real y en sus coordenadas.',
+		explore: 'Explorar la ciudad',
+		leave: 'Salir',
 		loading: 'Construyendo la ciudad…',
 		error: 'No se pudo iniciar la vista 3D. Los lugares están listados abajo.',
 		lost: 'La vista 3D se detuvo. Recarga la página para verla de nuevo.',
@@ -175,7 +181,7 @@ export const TENOCHTITLAN_COPY: Record<Locale, Copy> = {
 		generated: 'Colocado por una regla, no por un hallazgo.',
 		imagined:
 			'Una persona inventada a partir de vidas típicas, con nombre de los censos nahuas.',
-		about: 'Qué se sabe y qué se supone',
+		about: 'La ciudad real detrás del juego',
 		method: [
 			'El relieve, las distancias y la orientación son reales. La traza está girada 7.5° respecto al norte, como siguen las calles del Centro Histórico, y el sol sigue su recorrido del 8 de noviembre de 1519.',
 			'El borde de la isla sigue a Jiménez Martínez (2020), que le da 9.4 km²; otras estimaciones llegan a 13.6 km². La orilla del lago se trazó por sus pueblos documentados.',

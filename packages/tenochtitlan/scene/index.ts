@@ -3,6 +3,7 @@ import {
 	BasicShadowMap,
 	BoxGeometry,
 	ConeGeometry,
+	CubicInterpolant,
 	EdgesGeometry,
 	Frustum,
 	LineBasicMaterial,
@@ -18,6 +19,7 @@ import {
 	Vector2,
 	Vector3,
 	WebGLRenderer,
+	WrapAroundEnding,
 } from 'three'
 import type { FogExp2 } from 'three'
 import { MapControls } from 'three/addons/controls/MapControls.js'
@@ -96,6 +98,10 @@ const LIGHT_REST = 0.08
 
 /** Seconds at least between two changes of the light. */
 const LIGHT_PAUSE = 0.4
+/** Seconds from one view of a tour to the next. */
+const LEG = 15
+/** Seconds a tour takes to pick up the camera from wherever it is. */
+const JOIN = 4
 /** 8 November 1519. */
 const ENTRY = 2_276_184
 
@@ -312,6 +318,37 @@ export async function createScene(
 			target: [controls.target.clone(), target],
 		}
 	}
+
+	/** Where a tour is after so many seconds, going round its views for ever. */
+	const route = (views: View[]) => {
+		const stops = [...views, views[0]!]
+		const way = new CubicInterpolant(
+			Float32Array.from(stops, (_, i) => i * LEG),
+			new Float32Array(
+				stops.flatMap((v) => [v.x, v.z, v.distance, v.heading, v.pitch]),
+			),
+			5,
+		)
+		way.settings = {
+			endingStart: WrapAroundEnding,
+			endingEnd: WrapAroundEnding,
+		}
+		return (seconds: number): View => {
+			const [x, z, distance, heading, pitch] = way.evaluate(
+				seconds % (views.length * LEG),
+			) as unknown as [number, number, number, number, number]
+			return { x, z, distance, heading, pitch }
+		}
+	}
+	let toured = 0
+	let tour:
+		| {
+				at: ReturnType<typeof route>
+				joined: number
+				from: [eye: Vector3, target: Vector3]
+				to: [eye: Vector3, target: Vector3]
+		  }
+		| undefined
 
 	const events = new AbortController()
 	const listen = { signal: events.signal }
@@ -581,6 +618,13 @@ export async function createScene(
 			camera.position.lerpVectors(...flight.eye, ease)
 			controls.target.lerpVectors(...flight.target, ease)
 			if (flight.t === 1) flight = undefined
+		} else if (tour) {
+			toured += seconds
+			tour.joined = Math.min(1, tour.joined + seconds / JOIN)
+			place(tour.at(toured), ...tour.to)
+			const ease = MathUtils.smootherstep(tour.joined, 0, 1)
+			camera.position.lerpVectors(tour.from[0], tour.to[0], ease)
+			controls.target.lerpVectors(tour.from[1], tour.to[1], ease)
 		} else touch.update(seconds)
 		steer(seconds)
 		controls.target.x = MathUtils.clamp(controls.target.x, -RANGE, RANGE)
@@ -726,6 +770,20 @@ export async function createScene(
 		},
 		select,
 		flyTo,
+		/** Flies round the views until told to stop, going on where it left off. */
+		tour(views: View[] | undefined) {
+			flight = undefined
+			touch.stop()
+			tour =
+				views && !options.still
+					? {
+							at: route(views),
+							joined: 0,
+							from: [camera.position.clone(), controls.target.clone()],
+							to: [new Vector3(), new Vector3()],
+						}
+					: undefined
+		},
 		slide,
 		setHour(hour: number) {
 			life.setHour(hour)
