@@ -8,6 +8,7 @@ export const APP_COPY: Record<
 	{
 		loading: string
 		by: string
+		privacy: string
 		settings: string
 		cancelOrder: string
 		order: string
@@ -36,6 +37,7 @@ export const APP_COPY: Record<
 	en: {
 		loading: 'Raising the city…',
 		by: 'The city of the Mexica, 1325 to 1519',
+		privacy: 'Privacy',
 		settings: 'Menu',
 		cancelOrder: 'Done',
 		order: 'Tap the ground to move, or an enemy to attack',
@@ -92,6 +94,7 @@ export const APP_COPY: Record<
 	es: {
 		loading: 'Levantando la ciudad…',
 		by: 'La ciudad de los mexicas, de 1325 a 1519',
+		privacy: 'Privacidad',
 		settings: 'Menú',
 		cancelOrder: 'Listo',
 		order: 'Toca el suelo para mover, o a un enemigo para atacar',
