@@ -1,0 +1,73 @@
+---
+title: I simulated all of Toluca Valley's transit
+date: 2026-12-23
+extract: A million trips a day, 622 bus routes and a new network of 94 electric lines. What gets better, what gets worse, and why I would start with ten.
+technical: true
+translationKey: toluca-transit-simulation
+---
+
+# I simulated all of Toluca Valley's transit
+
+The Toluca Valley, west of Mexico City, has 622 bus routes run by 31 companies. On one stretch next to the bus terminal, 245 of them share the same street. Nobody publishes how many buses are running, where they stop or when they come.
+
+I wanted to know whether a different network would work better, with numbers instead of opinions. The result is [Matla](https://transportedetoluca.cesargdm.com) (in Spanish), a citizen proposal with 94 electric lines, one card and a 13-peso fare that includes transfers. It is not an official project.
+
+![Night map of the Toluca Valley with today's 622 bus routes crowding toward downtown](/images/matla--hoy.webp)
+
+## Where the trips come from
+
+There is no recent public survey of where people in the Valley travel, so I rebuilt it:
+
+- The **2020 Census** says how many people live in each area, how they get to work or school and how long it takes.
+- **DENUE**, INEGI's business directory, says where the jobs, schools, markets and hospitals are.
+- **OpenStreetMap** provides the streets.
+- The **official route traces** say where today's buses go.
+
+With that I simulate all seven days of the week. A Tuesday has 1,064,685 trips. Each person walks, waits, boards if there is room and transfers if it pays off. The same people run through both networks.
+
+## What changes
+
+- The average trip costs 13 pesos instead of 19.82. Across all riders that is about **2.4 billion pesos a year**.
+- About 2,900 buses are enough at peak. I estimate between 4,900 and 7,200 today.
+- Waiting drops from 9.2 to 7 minutes.
+- People who don't fit on the first bus go from 6.8% to 2.7%.
+
+## What doesn't change, or gets worse
+
+The door-to-door trip drops from 52 to 50.3 minutes. That's it. People also transfer more, walk about two extra minutes at peak, and fewer of them have a stop within 500 meters.
+
+The network isn't magic. Its advantage is making the same trips with far less money and diesel.
+
+## The buses were stopping on bridges
+
+In the first version I placed stops by distance along each line. Then I asked something I should have asked earlier: can a bus actually stop there?
+
+Often it couldn't. Out of 7,914 positions, 346 were on bridges, ramps or expressways with no pedestrian access. And local stops were 422 meters apart, when the [Mexican standard](https://www.dof.gob.mx/nota_detalle.php?codigo=5723137) asks for 300 or less.
+
+I compared them with open data from Guadalajara, Mexico City, Mérida, Santiago and Bogotá, placed them all again and reran the simulation. They are now 275 meters apart, almost the same as Guadalajara. What's left is something no map has: measuring each sidewalk.
+
+## The train already does the hard part
+
+El Insurgente, the interurban train, reaches Mexico City's Observatorio station and carries about [51,000 people a day](https://elvalle.com.mx/2026/11/17/enfrentan-usuarios-de-el-insurgente-15-dias-sin-escaleras-electricas/), but it has only four stations in the Valley. The missing piece is getting to them. In Matla the train is the express, and a trunk line follows the same axis with stops every 500 or 600 meters.
+
+This isn't perfect either: Zinacantepec depends on a single line, and in Lerma slightly fewer people reach the station within half an hour. Those are the first things I would adjust.
+
+## Why I would start with ten lines
+
+Building the whole network costs about 65 billion pesos and returns 64 cents per peso. The outlying lines make sense as a public service, not as a business.
+
+The ten most efficient lines, on the other hand, cost 4.9 billion and return 1.21 per peso. With 36 lines it still breaks even, at 1.01. So the plan is a ten-line pilot, with targets published before it starts and permission to stop if they aren't met.
+
+## Change it yourself
+
+The full simulation runs offline. For the site I built a lighter version that reassigns the million trips in your browser in under a second. In [the lab](https://transportedetoluca.cesargdm.com/laboratorio/) you can remove the bus lanes, add traffic or close a line and see what happens.
+
+![The Matla lab, with traffic, frequency and lane controls over a map of the Valley](/images/matla--laboratorio.webp)
+
+## What I still don't know
+
+- How many buses run today. My figure is an estimate.
+- How many trips to Mexico City would load these lines. I didn't simulate them.
+- Whether today's operators would agree. Nothing starts without them.
+
+The first two get answered by counting on the street. The third, by sitting down with the operators. If you work on this, or ride the bus every day and see something wrong, [write to me](/en/contact). [The Matla site](https://transportedetoluca.cesargdm.com/plan/#descargas) has everything to download, in Spanish, with versions for government, companies and riders.
