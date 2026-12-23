@@ -1,8 +1,9 @@
 ---
-title: Hoy No Circula
-description: A companion app for Mexico City's driving restriction — a pure rule engine shared by phone and edge, contingency status parsed from government press releases, and reminders that arrive the night before.
+title: Hoy No Circula CDMX & Edomex
+description: Driving-restriction checker for Mexico City and Estado de México.
 date: 2026-07
 url: https://hoynocircula.cesargdm.com
+listHref: https://hoynocircula.cesargdm.com
 highlight:
   logoUrl: 'https://hoynocircula.cesargdm.com/icon.png'
   color: '#FFAD00'

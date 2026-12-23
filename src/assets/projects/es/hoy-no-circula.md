@@ -1,8 +1,9 @@
 ---
-title: Hoy No Circula
-description: Una app para el programa de restricción vehicular del Valle de México — un motor de reglas puro compartido entre teléfono y edge, contingencias leídas de los boletines de gobierno y recordatorios que llegan la noche anterior.
+title: Hoy No Circula CDMX y Edomex
+description: Consulta de restricción vehicular para la Ciudad de México y el Estado de México.
 date: 2026-07
 url: https://hoynocircula.cesargdm.com
+listHref: https://hoynocircula.cesargdm.com
 highlight:
   logoUrl: 'https://hoynocircula.cesargdm.com/icon.png'
   color: '#FFAD00'
