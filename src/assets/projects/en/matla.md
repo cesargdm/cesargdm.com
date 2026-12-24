@@ -16,7 +16,7 @@ tags: [civic-tech, simulation, python, typescript, maplibre, threejs]
 
 Trips are rebuilt from INEGI's 2020 Census and business directory, OpenStreetMap streets and the official route traces. A Tuesday has 1,061,761 trips, and the same people travel through both today's network and the proposed one.
 
-- Average spending per trip drops from 19.82 to 13 pesos.
+- Average spending per trip drops from 19.81 to 13 pesos.
 - Peak hour needs about 3,000 buses. Nobody has counted today's fleet: operators [report 2,400](https://diarioportal.com/economia-y-trabajo/tarifazo-o-paro-de-transporte-publico-amagan-al-gem-y-a-usuarios) and the simulation estimates 4,800 to 7,200.
 - Travel time barely changes and people transfer more. The site says so just as clearly.
 
@@ -27,6 +27,7 @@ Trips are rebuilt from INEGI's 2020 Census and business directory, OpenStreetMap
 - [The design](https://transportedetoluca.cesargdm.com/diseno/) of streets, stations, buses and card.
 - [A sample app](https://transportedetoluca.cesargdm.com/app/) that plans routes with the network's data.
 - [The plan](https://transportedetoluca.cesargdm.com/plan/), which starts with ten lines and targets to continue or stop.
+- [The methodology](https://transportedetoluca.cesargdm.com/metodologia/) and [the code](https://github.com/cesargdm/cesargdm.com/tree/main/apps/matla) to repeat the simulation.
 
 ![The Matla lab, with traffic, frequency and lane controls over a map of the Valley](/images/matla--laboratorio.webp)
 

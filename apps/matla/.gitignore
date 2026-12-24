@@ -1,0 +1,5 @@
+sim/data
+sim/out
+.venv
+__pycache__
+public
