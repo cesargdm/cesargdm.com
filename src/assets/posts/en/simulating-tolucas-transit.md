@@ -61,7 +61,7 @@ The fix cost money on paper. The full network went from 65 to 68 billion pesos, 
 
 El Insurgente, the interurban train, reaches Mexico City's Observatorio station and carries about [51,000 people a day](https://elvalle.com.mx/2026/11/17/enfrentan-usuarios-de-el-insurgente-15-dias-sin-escaleras-electricas/), but it has only four stations in the Valley. The missing piece is getting to them. In Matla the train is the express, and a trunk line follows the same axis with stops roughly every 445 meters.
 
-This isn't perfect either: Zinacantepec depends on a single line, and in Metepec and Lerma slightly fewer people reach the station within half an hour. Those are the first things I would adjust.
+This isn't perfect either: Zinacantepec depends on a single line, and in Metepec the number of people who reach the station within half an hour barely grows. Those are the first things I would adjust.
 
 ## Why I would start with ten lines
 

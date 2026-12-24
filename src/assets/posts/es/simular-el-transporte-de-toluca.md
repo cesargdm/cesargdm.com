@@ -61,7 +61,7 @@ El arreglo salió caro en papel. La red completa subió de 65,000 a 68,000 millo
 
 El Insurgente llega hasta Observatorio y mueve a unas [51,000 personas al día](https://elvalle.com.mx/2026/11/17/enfrentan-usuarios-de-el-insurgente-15-dias-sin-escaleras-electricas/), pero solo tiene cuatro estaciones en el Valle. Lo que falta es llegar a ellas. En Matla, el tren es el expreso y una troncal sigue el mismo eje con paradas cada 445 metros, más o menos.
 
-Tampoco quedó perfecto: Zinacantepec depende de una sola línea, y en Metepec y Lerma baja un poco la gente que llega en media hora. Sería lo primero que ajustaría.
+Tampoco quedó perfecto: Zinacantepec depende de una sola línea, y en Metepec casi no crece la gente que llega en media hora. Sería lo primero que ajustaría.
 
 ## Por qué empezaría con diez líneas
 

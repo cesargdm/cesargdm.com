@@ -1,4 +1,4 @@
-"""Qué tan cerca queda El Insurgente: minutos en transporte público a la estación más próxima, hoy y con Matla."""
+"""Qué tan cerca queda El Insurgente: minutos en autobús a la estación más próxima, hoy y con Matla."""
 
 import sys, json, pickle, importlib
 from net import *
@@ -7,7 +7,7 @@ from roads import TR
 if len(sys.argv) > 1:
     if sys.argv[1] == "base":
         b = importlib.import_module("05_baseline")
-        L = b.mk(b.SPEED, b.HEAD)
+        L = [l for l in b.mk(b.SPEED, b.HEAD) if not str(l.id).startswith("TREN")]
     else:
         L = [
             Line(l["id"] + s, l["g"][d]["sxy"], l["g"][d]["st"], l["h"])
