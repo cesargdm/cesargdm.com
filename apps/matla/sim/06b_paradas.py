@@ -380,6 +380,7 @@ if __name__ == "__main__":
             g.update(sd=sd, sxy=p, st=np.interp(sd, g["cum"], g["t"]), sitio=ix)
             del g["car"]
     # los 24 km/h del carril suponen una estación cada 600 m: cada parada adicional cuesta 20 s
+    # también se cobra en la avenida troncal sin carril, donde VB ya incluye paradas: perjudica a Matla en 0.2 % del recorrido y 4 autobuses de 2,014
     for l in net:
         for g in l["g"]:
             c = EN_CARRIL(en(g, g["sd"]), rumbos(g, g["sd"]))
