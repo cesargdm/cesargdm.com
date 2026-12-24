@@ -2,7 +2,7 @@
 
 import sys
 
-B = [float(x) for x in sys.argv[1:4]] or [0.25, 0.5, 0.25]
+B = [float(x) for x in sys.argv[1:4]] or [0.6, 0.9, 0.6]
 import pandas as pd, geopandas as gpd, numpy as np, json
 from common import *
 
@@ -46,7 +46,8 @@ for k, t, mu, en in (
     q["tm"] = q[t].map(TM)
     q["w"] = q.FACTOR
     m = q.groupby("modo").w.sum()
-    v = q[q.tm.notna()]
+    # tiempos solo de quien viaja dentro del Valle, que es lo que el modelo simula
+    v = q[q.tm.notna() & q[en].fillna(15).eq(15) & q[mu].isin(MUNS)]
     tm = v.groupby("modo").apply(lambda g: np.average(g.tm, weights=g.w))
     pub = v[v.modo == "publico"]
     long = pub[pub.tm >= 45].w.sum() / pub.w.sum()

@@ -10,10 +10,12 @@ from roads import TR, INV
 
 PUB = HERE.parent / "public/data"
 sim = json.load(open(OUT / "sim.json"))
-base = json.load(open(OUT / "sim_base.json"))
+hoy = lambda cada, d: json.load(open(OUT / f"hoy_{cada}_{d}.json"))
+base = hoy(12, 1)
 censo = json.load(open(OUT / "censo.json"))
 bl = json.load(open(OUT / "baseline.json"))
-net = pickle.load(open(OUT / "design.pkl", "rb"))["net"]
+DS = pickle.load(open(OUT / "design.pkl", "rb"))
+net, sitios = DS["net"], DS["sitios"]
 par = np.load(OUT / "paradas.npz")["1"]
 HUB = dict(
     zina="Zinacantepec",
@@ -54,7 +56,7 @@ def nm(s):
         .replace("de Díaz González", "")
         .replace("de Las", "de las")
         .replace("Oxtotitlan", "Oxtotitlán")
-        .strip()
+        .strip(" )")
     )
     return {
         "C.U.": "Ciudad Universitaria",
@@ -208,22 +210,47 @@ U = dict(
     energia=2.6,
     conductor=130,
     admin=0.15,
-    reserva=0.08,
+    reserva=0.15,
+    jornada=1.4,
     brt_km=88,
     parada=0.12,
+    estacion=1.5,
     cargador_patio=1.1,
-    vel=19.5,
 )
-from shapely.ops import unary_union
+from troncales import corredor
 
-corr = unary_union([shapely.LineString(g["xy"]).buffer(45) for l in net[:5] for g in l["g"]])
-ckm = corr.area / 90 / 1000
-stops = json.load(open(OUT / "paradas.json"))["modulos"]
+ckm = corredor(net).area / 90 / 1000
+ANGOSTO = sum(np.diff(g["cum"])[~g["ex"]].sum() for l in net[:5] for g in l["g"])
+ANGOSTO = float(ANGOSTO / sum(g["cum"][-1] for l in net[:5] for g in l["g"]))
+# posiciones de atraque con los intervalos simulados: 30 s por autobús en estación prepagada, 40 s en la acera, saturación de 40 %
+bh = np.zeros((len(sitios), 24))
+for l in net:
+    f = 60 / np.array(sim["dias"]["martes"]["interv"][l["id"]])
+    for g in l["g"]:
+        np.add.at(bh, g["sitio"], f)
+bh = bh[:, 5:22].max(1)
+tr_ = np.array([x["t"] for x in sitios])
+mod = np.maximum(1, np.ceil(bh * np.where(tr_, 30, 40) / 3600 / 0.4)).astype(int)
+for x, m in zip(sitios, mod):
+    x["mod"] = int(m)
+pickle.dump(DS, open(OUT / "design.pkl", "wb"))
+PA = json.load(open(OUT / "paradas.json"))
+PA.update(
+    modulos=int(mod[~tr_].sum()),
+    mod_est=int(mod[tr_].sum()),
+    dobles=int((mod > 1).sum()),
+    triples=int((mod > 2).sum()),
+    excedidas=int((mod > 3).sum()),
+    max_bh=float(bh.max()),
+    max_mod=int(mod.max()),
+)
+json.dump(PA, open(OUT / "paradas.json", "w"))
+stops = PA["modulos"]
 buses = {v: int(np.ceil(fl[v] * (1 + U["reserva"]))) for v in fl}
 cap_ = dict(
     unidades=sum(buses[v] * U["bus"][v] for v in buses),
     corredores=ckm * U["brt_km"],
-    paradas=stops * U["parada"],
+    paradas=stops * U["parada"],  # las estaciones van dentro del costo por km de carril
     patios=sum(buses.values()) * U["cargador_patio"],
     control=1500.0,
 )
@@ -231,7 +258,7 @@ cap_["proyecto"] = 0.08 * sum(cap_[k] for k in ("corredores", "paradas", "patios
 W = 52 * 1e-6
 kmT = sum(sumkm.values())
 op = dict(
-    conductores=kmT / U["vel"] * 1.15 * U["conductor"] * W,
+    conductores=sum(x["horas"] for x in wk) * U["jornada"] * U["conductor"] * W,
     energia=sum(sumkm[v] * U["kwh"][v] for v in sumkm) * U["energia"] * W,
     mantenimiento=sum(sumkm[v] * U["mant"][v] for v in sumkm) * W,
 )
@@ -251,6 +278,8 @@ co = dict(
     opex_total=opx,
     viajes=viajes,
     corredor_km=ckm,
+    angosto=ANGOSTO,
+    horas_anual=sum(x["horas"] for x in wk) * 52,
     paradas=stops,
     costo_op_viaje=opx * 1e6 / viajes,
     costo_total_viaje=(opx + fleetann) * 1e6 / viajes,
@@ -264,7 +293,10 @@ co = dict(
 
 
 def fase(ls):
-    f = {v: int(np.ceil(1.08 * max(sum(x["flota"][d] for x in ls if x["veh"] == v) for d in days))) for v in cap_unit}
+    f = {
+        v: int(np.ceil((1 + U["reserva"]) * max(sum(x["flota"][d] for x in ls if x["veh"] == v) for d in days)))
+        for v in cap_unit
+    }
     return dict(
         lineas=len(ls), buses=f, unidades=sum(f[v] * U["bus"][v] for v in f), asc=sum(x["asc"]["martes"][0] for x in ls)
     )
@@ -290,6 +322,9 @@ keep = (
     "viajes",
     "ascensos",
     "min",
+    "min_todos",
+    "min_franja",
+    "horas",
     "mediana",
     "espera",
     "transb",
@@ -313,6 +348,12 @@ json.dump(
             for d, v in days.items()
         },
         base=base,
+        base_semana=[{k: x[k] for k in ("viajes", "apie", "min_todos")} for x in (hoy(12, d) for d in range(7))],
+        base_cada={
+            c: dict(min_todos=x["min_todos"], TRAB=x["motivo"]["TRAB"]["min"], ESC=x["motivo"]["ESC"]["min"])
+            for c in (5, 8, 10)
+            for x in [hoy(c, 1)]
+        },
         pico=sim["pico"],
         censo=censo,
         actual=dict(

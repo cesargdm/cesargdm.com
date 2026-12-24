@@ -279,6 +279,7 @@ def texto(s):
         re.sub(r"\bDe (La|Las|Los|El|Mayo)\b", lambda m: "de " + (m[1] if m[1] == "Mayo" else m[1].lower()), s)
         .replace("HIdalgo", "Hidalgo")
         .replace("Atamirano", "Altamirano")
+        .replace(" Pasando", "")
     )
 
 
@@ -380,6 +381,7 @@ if __name__ == "__main__":
             g.update(sd=sd, sxy=p, st=np.interp(sd, g["cum"], g["t"]), sitio=ix)
             del g["car"]
     # los 24 km/h del carril suponen una estación cada 600 m: cada parada adicional cuesta 20 s
+    # también se cobra en la avenida troncal sin carril, donde VB ya incluye paradas: perjudica a Matla en 0.2 % del recorrido y 4 autobuses de 2,014
     for l in net:
         for g in l["g"]:
             c = EN_CARRIL(en(g, g["sd"]), rumbos(g, g["sd"]))
@@ -419,7 +421,7 @@ if __name__ == "__main__":
         else:
             lat.append(1e9)
     lat = np.array(lat)
-    isla = t & (lat <= 25) & (dist <= 60)
+    isla = t & (lat <= 25) & (dist <= 60) & carriles([g for l in net[:5] for g in l["g"]], True)(P, U)
     for i, x in enumerate(S):
         x.update(n=ns[i], mod=int(mod[i]), isla=bool(isla[i]), lineas=sorted({y[0] for y in uso[i]}))
     for k, mx in (("M", 600), ("B", 300)):
