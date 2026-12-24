@@ -55,3 +55,19 @@ jobs:
         run: bun install
       - name: 🏗️ Build Site
         run: bun run build
+
+  matla:
+    name: Matla
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: apps/matla
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v1
+        with:
+          bun-version: 1.5.0
+      - run: bun install --frozen-lockfile
+      - run: bun run build
+      - run: bun test

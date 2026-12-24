@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://transportedetoluca.cesargdm.com/sitemap.xml

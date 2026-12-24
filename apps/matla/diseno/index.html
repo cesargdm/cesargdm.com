@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="es-MX">
+<head>
+<!--cabeza El diseño de Matla: paradas, calles y autobuses|Estaciones sobre calles reales de Toluca, paradas con medidas de norma, autobuses en 3D y la identidad de la red.|/diseno/-->
+<link rel="stylesheet" href="/src/paginas.css">
+</head>
+<body>
+<!--nav-->
+<main id="contenido">
+<section class="hoja cabeza">
+  <h1>Así se vería tu calle</h1>
+  <p class="intro">Tomamos fotos de calles de aquí y les pusimos las estaciones. Mueve el control para comparar. Son ilustraciones, no planos: las medidas y el lugar exacto se definen en la calle.</p>
+  <div class="renders">{{renders()}}</div>
+</section>
+
+<section class="hoja" id="calle">
+  <h2>El autobús necesita su propio carril</h2>
+  <p class="intro">Las troncales llevan carril exclusivo donde la calle tiene dos carriles o más por sentido, {{pc(1-C.angosto)}} de su recorrido. En el resto la calle no da y el autobús va con los autos, así que ahí también se atora.</p>
+  {{G.franjas('corte-avenida','Avenida de 33 metros con estación al centro. A cada lado hay un carril verde para Matla, dos carriles de autos, árboles y banqueta.',716,[0,88,165,345,487,682,925,1120,1270,1445,1527,1600],[[3.5,'Banqueta'],[1.2,'Árboles'],[3.2,'Auto'],[3.2,'Auto'],[3.5,'Carril Matla'],[4,'Estación'],[3.5,'Carril Matla'],[3.2,'Auto'],[3.2,'Auto'],[1.2,'Árboles'],[3.5,'Banqueta']])}}
+  <p class="pie">Avenida con estación, 33.2 m de ancho en total. Es más angosta que las secciones con carril central de la norma, de 40 a 48 m, así que solo cabe donde se puedan quitar carriles de autos o banqueta sobrante. La imagen ilustra el orden de los carriles; las medidas que valen son las escritas. Solo en {{pc(P.isla/P.estaciones)}} de las estaciones hay carril exclusivo y la ida pasa tan cerca de la vuelta que podrían compartir andén central; falta medir si cabe. En las demás, cada sentido para de su lado o en la calle paralela.</p>
+  <h3 class="sub2">En las calles angostas, el autobús para sin salirse del carril</h3>
+  {{G.franjas('corte-angosta','Calle local de 13.6 metros con banqueta, ciclovía azul, un carril por sentido y una parada con techo en la banqueta derecha.',764,[0,302,500,905,1312,1600],[[2.6,'Banqueta'],[1.8,'Bici'],[3.3,'Autos'],[3.3,'Autobús y autos'],[2.6,'Banqueta con parada']])}}
+  <p class="pie">Calle local, 13.6 m. La banqueta crece en la parada, así que nadie tiene que bajar al arroyo para subir. Aquí se dibuja la medida normal; con techo y banca necesita unos 3.3 m.</p>
+</section>
+
+<section class="hoja" id="paradas">
+  <h2>¿De verdad puede parar ahí?</h2>
+  <p class="intro">Al principio, no siempre. Una revisión con otros modelos de IA encontró fallas en nuestra propuesta, las comprobamos sobre el mapa y rehicimos las troncales y todas las paradas.</p>
+  <div class="cuatro">
+    <p><b class="num">{{n0(P.sitios)}}</b>paradas en total: {{n0(P.locales)}} en banqueta y {{n0(P.estaciones)}} de troncal. Cada sentido cuenta aparte.</p>
+    <p><b class="num">{{n0(P.en_puente_o_rampa)}} → 0</b>caían en puentes, rampas o vías rápidas sin acceso peatonal.</p>
+    <p><b class="num">{{n0(P.B.antes)}} → {{n0(P.B.ahora)}} m</b>entre paradas locales. La norma pide 300 o menos.</p>
+    <p><b class="num">{{n0(P.compartidas)}}</b>sirven a dos líneas o más, para cambiar de autobús sin caminar.</p>
+  </div>
+  <p class="prosa" style="margin-top:36px">Con las paradas nuevas volvimos a correr toda la simulación. Las cifras de este sitio ya las incluyen.</p>
+  <h3 class="sub2">Lo que estaba mal</h3>
+  <ul class="lista">
+    <li><b>Ida y vuelta separadas</b>Calculábamos cada sentido de las troncales por su cuenta y a veces iban por calles distintas. Ahora siguen el mismo corredor.</li>
+    <li><b>Paradas repetidas</b>Cada línea ponía las suyas, a veces a pocos metros de las de otra. Ahora las comparten.</li>
+    <li><b>Demasiados autobuses en un punto</b>En algunos puntos coincidían más autobuses de los que caben. Ahora hay espacio para uno, dos o tres a la vez. No alcanza en {{n0(P.excedidas)}} paradas, donde hay que repartir las líneas.</li>
+  </ul>
+  <h3 class="sub2">Lo comparamos con ciudades que ya lo hicieron</h3>
+  <div class="medio">{{G.doble((m) => G.rangos(ciudad, 300, 750, m))}}</div>
+  <p class="pie">Metros entre paradas de autobús. El punto es la mediana y la barra, la mitad central de los casos. Cálculo propio con los datos abiertos GTFS de cada red.</p>
+  <ul class="lista">
+    <li><b>Lo que ya cumple</b>{{pc1(P.B.cumple)}} de los tramos locales respeta los 300 metros de la <a href="https://www.dof.gob.mx/nota_detalle.php?codigo=5723137">NOM-004-SEDATU-2023</a>, y {{pc1(P.M.cumple)}} de los troncales, los 600 que permite entre estaciones con carril exclusivo.</li>
+    <li><b>Lo que no cumple</b>Donde la troncal no tiene carril, casi todas sus estaciones quedan a más de 300 metros. {{n0(P.B.largos)}} tramos locales rebasan el máximo por más de 100 metros. El más largo mide {{n1(P.B.max/1000)}} km. La mayoría cruza vías rápidas, puentes o pasos a desnivel. En los demás no hallamos en el mapa un lugar seguro, y hay que buscarlo en la calle.</li>
+    <li><b>Lo que falta resolver</b>{{pc(1-P.local_enfrente)}} de las paradas locales no tiene la de regreso a 100 metros.</li>
+    <li><b>Lo que falta medir en la calle</b>Cientos de paradas quedan junto a calles rápidas o sin banqueta registrada en el mapa. Falta el ancho real de cada banqueta, la pendiente, los árboles, los postes y las cocheras. Ningún mapa abierto trae eso completo.</li>
+  </ul>
+</section>
+
+<section class="hoja" id="medidas">
+  <h2>Dos tipos de parada, con medidas</h2>
+  <h3 class="sub2">Parada local</h3>
+  {{G.escena('parada-local','Parada local vista desde arriba. Un autobús de 12 metros se detiene junto a un andén con techo, banca, poste y una franja amarilla en el borde.',[[900,640,'Andén, 12 m'],[1040,372,'Techo, 7 m'],[455,552,'2 m al cruce'],[612,508,'Guía táctil'],[1240,350,'Poste'],[331,240,'Cruce'],[800,735,'1.8 m libres para pasar']],'M516 600L1284 542M393 505L516 496')}}
+  <p class="pie">Banqueta libre de 1.8 m, como pide la norma, además del techo y la banca. El autobús para 2 m después del cruce, o al menos 3 m antes, para no tapar a quien atraviesa.</p>
+  <h3 class="sub2">Estación troncal</h3>
+  {{G.escena('estacion-troncal','Estación troncal vista desde arriba. Dos autobuses articulados se detienen a cada lado de un andén central con techo de paneles solares, torniquetes y cruces peatonales en los extremos.',[[800,568,'Andén, 40 m para dos articulados'],[1420,345,'4 m de ancho'],[880,345,'Techo con paneles solares, 22 m'],[356,400,'Acceso'],[190,548,'Rampa'],[1515,405,'Carril Matla'],[260,700,'Carriles para autos']],'M255 618L1367 467M255 604v28M1367 453v28')}}
+  <p class="pie">Se paga antes de subir y el andén queda a la altura del piso del autobús. El articulado lleva puertas de los dos lados. Rampas en los dos extremos y cruce con semáforo.</p>
+  <div class="cuatro">
+    <p><b class="num">{{n0(P.M.ahora)}} m</b>entre estaciones troncales. La norma permite hasta 600.</p>
+    <p><b class="num">≤ 8 %</b>de pendiente en las rampas.</p>
+    <p><b>Guía táctil</b>desde el cruce hasta la puerta del autobús.</p>
+    <p><b>Luz de noche</b>y vista libre de lado a lado, sin rincones.</p>
+  </div>
+  <p class="pie" style="margin-top:28px">Las cuatro imágenes salen de un modelo 3D propio hecho con estas medidas y terminado con IA. Para construir hacen falta planos.</p>
+</section>
+
+{{FLOTA}}
+
+<section class="identidad"><div class="hoja"><h2>Matla viene de <i>matlatl</i>, red en náhuatl</h2>
+  <p class="intro">El valle fue tierra matlatzinca, el pueblo de las redes. Cuatro hilos de color forman el símbolo y su trama viste autobuses, paradas y tarjetas.</p>
+  <div class="piezas" id="piezas"></div></div></section>
+
+<section class="hoja" id="tarjetas">
+  <h2>La tarjeta también es de aquí</h2>
+  <p class="intro">Una para cada tipo de pasaje, y ediciones con motivos del Valle. La de abajo lleva los tapetes de Temoaya.</p>
+  <div class="mesa sub2"><div id="tarjeta" class="tarjeta3d"></div><div class="mini" role="group" aria-label="Diseño de la tarjeta" id="disenos"></div></div>
+</section>
+
+<section class="hoja" id="acceso">
+  <h2>Para que cualquiera pueda subir</h2>
+  <div class="dos-l">
+    <div><h3>Silla de ruedas y carriola</h3><p>Andén al nivel del piso en las estaciones y rampa plegable en los autobuses locales. Dos lugares reservados por unidad.</p></div>
+    <div><h3>Personas ciegas o con baja visión</h3><p>Guía táctil, anuncios de voz dentro y fuera del autobús, y letras de al menos 5 cm en los postes.</p></div>
+    <div><h3>Mujeres y niñas</h3><p>Paradas iluminadas y a la vista, cámaras, y descenso entre paradas por la noche cuando se pida.</p></div>
+    <div><h3>Personas mayores</h3><p>Bancas con respaldo, menos escalones y medio pasaje sin trámites cada año.</p></div>
+  </div>
+</section>
+</main>
+<!--pie-->
+<script type="module" src="/src/diseno.ts"></script>
+</body>
+</html>

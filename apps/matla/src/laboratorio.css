@@ -1,0 +1,393 @@
+@import 'maplibre-gl/dist/maplibre-gl.css';
+@import './base.css';
+html,
+body {
+	height: 100%;
+	overflow: hidden;
+}
+body.noche {
+	--tinta: #EAF0F8;
+	--suave: #9FB0C8;
+	--papel: #142036;
+	--gris: #1E2D49;
+	--verde: #3DD6A0;
+	--verde2: #143B3A;
+	--sombra: 0 6px 28px rgb(0 0 0/.45);
+	color-scheme: dark;
+}
+#mapa {
+	position: fixed !important;
+	inset: 0;
+}
+.tarjeta {
+	background: var(--papel);
+	border-radius: var(--r);
+	box-shadow: var(--sombra);
+}
+#panel {
+	position: fixed;
+	left: 16px;
+	top: 16px;
+	bottom: 150px;
+	width: 330px;
+	overflow: auto;
+	padding: 16px 18px;
+	z-index: 3;
+	overscroll-behavior: contain;
+}
+header {
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+}
+header .marca {
+	font-size: 22px;
+}
+header nav {
+	display: flex;
+	gap: 14px;
+	font-size: 13px;
+	color: var(--suave);
+}
+h1 {
+	font-size: 25px;
+	letter-spacing: -0.04em;
+	line-height: 1.1;
+	margin: 18px 0 4px;
+	font-weight: 780;
+}
+.sub {
+	margin: 0 0 14px;
+	color: var(--suave);
+	font-size: 14px;
+}
+.par {
+	display: grid;
+	grid-template-columns: 1fr 1fr;
+	background: var(--gris);
+	border-radius: 12px;
+	padding: 4px;
+}
+.par button {
+	padding: 8px;
+	border-radius: 9px;
+	font-weight: 650;
+	color: var(--suave);
+}
+.par button[aria-pressed='true'] {
+	background: var(--tinta);
+	color: var(--papel);
+}
+.casos {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+	margin: 12px 0 6px;
+}
+.casos button {
+	font-size: 12.5px;
+	padding: 5px 10px;
+	border-radius: 99px;
+	background: var(--gris);
+	color: var(--suave);
+}
+.casos button[aria-pressed='true'] {
+	background: var(--verde2);
+	color: var(--verde);
+	font-weight: 650;
+}
+#controles label {
+	display: block;
+	margin-top: 14px;
+	font-size: 14px;
+	font-weight: 600;
+}
+#controles span {
+	display: flex;
+	justify-content: space-between;
+}
+#controles output {
+	font-weight: 500;
+	color: var(--suave);
+}
+#controles input[type='range'] {
+	width: 100%;
+	accent-color: var(--verde);
+	margin: 6px 0 0;
+	height: 22px;
+}
+#controles .si {
+	display: flex;
+	gap: 10px;
+	align-items: center;
+}
+.si input {
+	width: 20px;
+	height: 20px;
+	accent-color: var(--verde);
+	margin: 0;
+}
+select {
+	font: inherit;
+	font-weight: 500;
+	width: 100%;
+	border: 0;
+	border-radius: 10px;
+	padding: 10px;
+	margin-top: 6px;
+	background: var(--gris);
+	color: inherit;
+}
+.sec {
+	margin-top: 16px;
+	width: 100%;
+	padding: 10px;
+	border-radius: 10px;
+	background: var(--gris);
+	font-size: 14px;
+	font-weight: 600;
+}
+details {
+	margin-top: 12px;
+	font-size: 13.5px;
+	color: var(--suave);
+}
+summary {
+	cursor: pointer;
+}
+details p {
+	margin: 6px 0 0;
+}
+#datos {
+	position: fixed;
+	right: 16px;
+	top: 16px;
+	width: 300px;
+	padding: 16px 18px;
+	z-index: 3;
+	transition: opacity 0.15s;
+}
+.calcula #datos dd {
+	opacity: 0.45;
+}
+#datos h2 {
+	font-size: 19px;
+	letter-spacing: -0.03em;
+	margin: 0 0 10px;
+	line-height: 1.2;
+}
+#datos h2 small {
+	display: block;
+	font-size: 13px;
+	font-weight: 400;
+	letter-spacing: 0;
+	color: var(--suave);
+	text-align: left !important;
+}
+#datos dl {
+	margin: 0;
+	display: grid;
+	gap: 2px;
+}
+#datos dl div {
+	display: grid;
+	grid-template-columns: 1fr auto;
+	gap: 0 10px;
+	align-items: baseline;
+	padding: 6px 0;
+}
+#datos dt {
+	font-size: 13.5px;
+	color: var(--suave);
+	grid-row: 1/3;
+}
+#datos dd {
+	margin: 0;
+	font-size: 19px;
+	font-weight: 720;
+	letter-spacing: -0.03em;
+	text-align: right;
+}
+#datos small {
+	font-size: 12.5px;
+	text-align: right;
+	font-weight: 600;
+	color: var(--suave);
+}
+#datos .mejor {
+	color: #00714f;
+}
+#datos .peor {
+	color: #b3300f;
+}
+.noche #datos .mejor {
+	color: #3dd6a0;
+}
+.noche #datos .peor {
+	color: #ff9a7a;
+}
+#abajo {
+	position: fixed;
+	left: 16px;
+	right: 16px;
+	bottom: 16px;
+	z-index: 4;
+	padding: 12px 20px 10px;
+	display: grid;
+	grid-template-columns: auto auto 1fr;
+	gap: 18px;
+	align-items: center;
+}
+#play {
+	width: 46px;
+	height: 46px;
+	border-radius: 50%;
+	background: var(--verde);
+	color: var(--papel);
+	display: grid;
+	place-items: center;
+}
+#play svg {
+	width: 20px;
+	height: 20px;
+	fill: currentColor;
+}
+#hora {
+	font-size: 31px;
+	letter-spacing: -0.045em;
+	font-weight: 760;
+	min-width: 88px;
+}
+.graf {
+	position: relative;
+	min-width: 0;
+	height: 98px;
+}
+.leyenda {
+	font-size: 12.5px;
+	color: var(--suave);
+	height: 20px;
+	overflow: hidden;
+	white-space: nowrap;
+	text-overflow: ellipsis;
+}
+.graf svg {
+	display: block;
+	width: 100%;
+	height: 60px;
+}
+.graf input {
+	position: absolute;
+	left: 0;
+	top: 20px;
+	width: 100%;
+	height: 60px;
+	margin: 0;
+	opacity: 0;
+	cursor: ew-resize;
+}
+#cur {
+	position: absolute;
+	top: 18px;
+	height: 64px;
+	width: 3px;
+	margin-left: -1.5px;
+	border-radius: 2px;
+	background: var(--tinta);
+	pointer-events: none;
+}
+.graf input:focus-visible + i {
+	outline: 3px solid #1769e0;
+	outline-offset: 3px;
+}
+.horas span {
+	position: absolute;
+	top: 82px;
+	font-size: 11px;
+	color: var(--suave);
+	translate: -50% 0;
+}
+.maplibregl-ctrl-bottom-right {
+	bottom: 148px;
+}
+@media (max-width: 900px) {
+	#mapa {
+		bottom: auto;
+		height: 38dvh;
+	}
+	html,
+	body {
+		overflow: auto;
+		height: auto;
+	}
+	#mapa {
+		position: sticky !important;
+		top: 0;
+		z-index: 0;
+	}
+	#panel,
+	#datos,
+	#abajo {
+		position: relative;
+		inset: auto;
+		width: auto;
+		margin: 0 10px 10px;
+		overflow: visible;
+	}
+	body {
+		display: flex;
+		flex-direction: column;
+		background: var(--gris);
+		min-height: 100dvh;
+	}
+	#abajo {
+		order: 1;
+		margin-top: -22px;
+		gap: 12px;
+		padding: 10px 14px;
+	}
+	#datos {
+		order: 2;
+	}
+	#panel {
+		order: 3;
+	}
+	#datos dl {
+		grid-template-columns: 1fr 1fr;
+		gap: 4px 18px;
+	}
+	#datos dl div {
+		display: block;
+	}
+	#datos dd,
+	#datos small {
+		text-align: left;
+	}
+	#datos small {
+		margin-left: 0;
+	}
+	#hora {
+		font-size: 24px;
+		min-width: 66px;
+	}
+	.leyenda {
+		white-space: normal;
+		height: 34px;
+		line-height: 1.3;
+	}
+	.graf {
+		height: 112px;
+	}
+	.graf input {
+		top: 34px;
+	}
+	#cur {
+		top: 32px;
+	}
+	.horas span {
+		top: 96px;
+	}
+	.maplibregl-ctrl-bottom-right {
+		bottom: 20px;
+	}
+}
