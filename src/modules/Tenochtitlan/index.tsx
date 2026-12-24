@@ -23,7 +23,7 @@ import { useEffect, useRef, useState } from 'react'
 import Slider from '@/components/Slider'
 import type { Locale } from '@/lib/i18n'
 
-import { GAME_COPY } from './game'
+import { GAME_COPY, PLAY_URL } from './game'
 import * as s from './styles.css'
 
 const STREET: View = { x: -330, z: 13, distance: 75, heading: 90, pitch: 7 }
@@ -278,6 +278,9 @@ export default function Tenochtitlan({ locale }: { locale: Locale }) {
 			<div className={s.title} inert={live} data-away={live || undefined}>
 				<h1>{copy.title}</h1>
 				<p>{game.tagline}</p>
+				<a className={s.play} href={`${PLAY_URL}&hl=${locale}`}>
+					{game.play}
+				</a>
 				{status === 'error' || status === 'lost' ? (
 					<output>{copy[status]}</output>
 				) : (

@@ -1,14 +1,19 @@
 import type { Locale } from '@/lib/i18n'
 
+export const PLAY_URL =
+	'https://play.google.com/store/apps/details?id=com.cesargdm.tenochtitlan'
+
 type GameCopy = {
 	tagline: string
+	play: string
 	parts: { title: string; text: string; file: string; alt: string }[]
 }
 
 export const GAME_COPY: Record<Locale, GameCopy> = {
 	en: {
 		tagline:
-			'Build the Mexica capital on a lake. Coming soon to iPhone, iPad and Android.',
+			'Build the Mexica capital on a lake. Out now on Android, coming soon to iPhone and iPad.',
+		play: 'Get it on Google Play',
 		parts: [
 			{
 				title: 'Win a city from the lake',
@@ -32,7 +37,8 @@ export const GAME_COPY: Record<Locale, GameCopy> = {
 	},
 	es: {
 		tagline:
-			'Construye la capital mexica sobre un lago. Muy pronto en iPhone, iPad y Android.',
+			'Construye la capital mexica sobre un lago. Ya está en Android y muy pronto en iPhone y iPad.',
+		play: 'Disponible en Google Play',
 		parts: [
 			{
 				title: 'Gánale una ciudad al lago',
