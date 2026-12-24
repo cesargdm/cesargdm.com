@@ -322,8 +322,11 @@ async function main() {
 			})
 			.join('')
 	}
+	let pedido = 0
 	const setDia = async (d: number) => {
+		const n = ++pedido
 		const c = await cargar(d)
+		if (n !== pedido && capa.c) return
 		if (sel?.k === 'bus') {
 			const { ln } = T[capa.c!.ld[sel.r]]
 			elegir(ln ? { k: 'linea', l: ln } : null)
