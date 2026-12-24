@@ -1,0 +1,54 @@
+[
+  {
+    "id": "lerdo",
+    "lugar": "Av. Lerdo de Tejada, Toluca",
+    "titulo": "Estación troncal en Lerdo",
+    "desc": "Los autobuses troncales paran junto al parque, en un carril propio y con una plataforma a la altura de la puerta.",
+    "foto": {
+      "titulo": "Av. Lerdo de Tejada (Toluca)",
+      "autor": "Juan Carlos Fonseca Mata",
+      "licencia": "CC BY-SA 4.0",
+      "url": "https://commons.wikimedia.org/wiki/File:Av._Lerdo_de_Tejada_(Toluca).jpg",
+      "url_licencia": "https://creativecommons.org/licenses/by-sa/4.0/deed.es"
+    }
+  },
+  {
+    "id": "zinacantepec",
+    "lugar": "Arco de Zinacantepec",
+    "titulo": "Estación al centro de la avenida",
+    "desc": "El camellón se vuelve un andén techado, con un carril exclusivo para el autobús de cada lado.",
+    "foto": {
+      "titulo": "Arco de Zinacantepec",
+      "autor": "Álvaro de la Paz Franco",
+      "licencia": "CC0",
+      "url": "https://commons.wikimedia.org/wiki/File:Arco_de_Zinacantepec.jpg",
+      "url_licencia": "https://creativecommons.org/publicdomain/zero/1.0/deed.es"
+    }
+  },
+  {
+    "id": "tren",
+    "lugar": "Estación Lerma de El Insurgente",
+    "titulo": "Transbordo con el tren",
+    "desc": "El autobús para junto a la estación Lerma, con techo y guía táctil en la banqueta.",
+    "foto": {
+      "titulo": "Tren México-Toluca El Insurgente - 23",
+      "autor": "ProtoplasmaKid",
+      "licencia": "CC BY-SA 4.0",
+      "url": "https://commons.wikimedia.org/wiki/File:Tren_M%C3%A9xico-Toluca_El_Insurgente_-_23.jpg",
+      "url_licencia": "https://creativecommons.org/licenses/by-sa/4.0/deed.es"
+    }
+  },
+  {
+    "id": "centro",
+    "lugar": "Calle Benito Juárez, centro de Toluca",
+    "titulo": "Parada en una calle del centro",
+    "desc": "Una parada pequeña con techo, banca y guía táctil cabe en la banqueta de una calle angosta.",
+    "foto": {
+      "titulo": "BenitoJuarezStToluca",
+      "autor": "AlejandroLinaresGarcia",
+      "licencia": "CC BY-SA 4.0",
+      "url": "https://commons.wikimedia.org/wiki/File:BenitoJuarezStToluca.JPG",
+      "url_licencia": "https://creativecommons.org/licenses/by-sa/4.0/deed.es"
+    }
+  }
+]

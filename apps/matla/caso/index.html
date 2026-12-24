@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="es-MX">
+<head>
+<!--cabeza El caso económico de Matla|Cuánto cuesta la red, cuánto ahorran los pasajeros y cuánto dinero público necesita. Con calculadora y supuestos a la vista.|/caso/-->
+<link rel="stylesheet" href="/src/paginas.css">
+</head>
+<body>
+<!--nav-->
+<main id="contenido">
+<section class="hoja cabeza">
+  <h1>Los pasajes pagan la operación. Lo demás, no</h1>
+  <p class="intro">Operar Matla completa costaría {{r3(C.opex_total)}} millones al año y los pasajes dejarían {{r3(C.ingreso)}}. Comprar los autobuses y hacer las obras necesita otros {{r3(S.ligera.costo_anual - S.ligera.ingreso)}} millones al año de dinero público, aun con carriles ligeros.</p>
+  <div class="calc" id="calc">
+    <div>
+      <label><span>Camiones que tomas por viaje<output id="o-cam"></output></span><input id="c-cam" type="range" min="1" max="4" value="2"></label>
+      <label><span>Días que viajas al mes<output id="o-dias"></output></span><input id="c-dias" type="range" min="4" max="30" value="22"></label>
+      <label><span>Personas en tu casa que viajan<output id="o-per"></output></span><input id="c-per" type="range" min="1" max="6" value="1"></label>
+      <label class="marca-si"><input id="c-medio" type="checkbox">Son estudiantes, personas mayores o personas con discapacidad</label>
+    </div>
+    <div aria-live="polite"><p>Ahorrarías al año</p><strong class="num" id="c-anio"></strong><p id="c-det"></p></div>
+  </div>
+  <p class="pie">Ida y vuelta, con la tarifa mínima de hoy, $14 por camión, contra $13 por viaje completo en Matla o $6.50 con descuento.</p>
+</section>
+
+<section class="hoja" id="ahorro">
+  <h2>Menos kilómetros, menos gasto en operar</h2>
+  <p class="intro">El ahorro sale de no tener varias rutas haciendo el mismo recorrido. Matla hace los mismos viajes con muchos menos kilómetros. Comprar los autobuses y construir los carriles <a href="#inversion">cuesta aparte</a>, y sumado todo se gasta más que hoy.</p>
+  {{G.pares([
+    ['Kilómetros al año, millones', A.km_hoy, A.km_matla, n0],
+    ['Costo de operar, millones de pesos', A.gasto_hoy, C.opex_total, n0],
+    ['Energía, millones de pesos', A.diesel_mdp, A.energia_mdp, n0],
+    ['CO₂, miles de toneladas', A.co2_hoy, A.co2_matla, n0],
+  ])}}
+  <p class="pie">Lo de hoy es estimado. Usamos los kilómetros que alcanzan a pagar los pasajes actuales, {{n0(A.km_hoy)}} millones. Si circularan todos los que supone la simulación, {{n0(A.km_hoy_max)}} millones, el ahorro sería mayor. Con las 2,400 unidades que reportan los operadores, operar hoy costaría entre {{r2(A.gasto_2400[0])}} y {{r2(A.gasto_2400[1])}} millones, según cuánto recorra cada una. Eso es menos o casi lo mismo que Matla, y el ahorro desaparece.</p>
+  <div class="ancha">{{G.tabla(['', 'Qué cambia', 'Ahorro anual estimado'], [
+    ['Pasajeros', 'Un pasaje en vez de uno por camión, y medio pasaje a estudiantes, personas mayores y personas con discapacidad', '$' + r3(A.valle) + ' M'],
+    ['Aire', n0(A.litros) + ' millones de litros de diésel menos', r2(A.co2 * 1000) + ' t de CO₂'],
+  ]).replace('class="res num"', 'class="res txt apila"')}}</div>
+  <p class="pie">De lo que ahorran los pasajeros, unos {{r2(E.transbordo)}} millones vienen de no cobrar el transbordo. El resto es sobre todo el medio pasaje, y también cobrar un peso menos. Eso es tarifa, no red: se podría hacer con las rutas de hoy, con subsidio. El tiempo casi no cambia: un martes Matla tarda {{n1(H.min_todos - M.min_todos)}} minutos menos por viaje, y en fin de semana tarda más que hoy. Si hoy los camiones pasan cada 10 minutos en vez de 12, Matla también tardaría más el martes.</p>
+</section>
+
+<section class="hoja" id="inversion">
+  <h2>{{n0(C.capex_total)}} millones para construirla completa</h2>
+  <p class="intro">Son unos {{'$' + r2(C.capex_total * 1e6 / R.poblacion)}} por habitante. {{pc((C.capex.unidades + C.capex.patios) / C.capex_total)}} son autobuses y cargadores, que se pueden comprar por partes o rentar.</p>
+  <div class="dos"><div><h3>En qué se gasta</h3>{{G.barras(orden(C.capex, CAPEX))}}<p class="pie">Millones de pesos de 2026.</p></div>
+  <div><h3>Operarla, por año</h3>{{G.barras(orden(C.opex, OPEX))}}<p class="pie">Total: {{n0(C.opex_total)}} millones. Los pasajes aportan {{n0(C.ingreso)}}.</p></div></div>
+  <div class="opera"><h3>Los pasajes pagan la operación, no los autobuses</h3><p>Sobran {{n0(C.ingreso - C.opex_total)}} millones al año después de operar, casi nada. Financiar toda la flota y sus cargadores a 15 años, con tasa de 10 %, cuesta {{n0(C.flota_anual)}} millones al año. Esa diferencia tendría que salir de dinero público.</p></div>
+</section>
+
+<section class="hoja" id="escenarios">
+  <h2>Ningún tamaño recupera todo lo que cuesta</h2>
+  <p class="intro">Comparamos cada peso gastado con lo que devuelve: gasto de rutas que dejan de circular y tiempo de la gente. Entre 20 y 40 líneas el resultado sube y baja, de {{n2(Math.min(...E.curva.filter((x) => x.n >= 20 && x.n <= 40).map((x) => x.bc)))}} a {{n2(Math.max(...E.curva.filter((x) => x.n >= 20 && x.n <= 40).map((x) => x.bc)))}}, según qué rutas de hoy se retiran. No hay un tamaño ideal claro. Pero en la primera etapa todo el beneficio viene de retirar rutas de hoy: el viaje promedio tardaría más que hoy y se perderían unos {{n0(-S.primera.tiempo / E.supuestos.tiempo)}} millones de horas al año.</p>
+  <div class="medio">{{G.doble((m) => G.curva(E.curva, [S.piloto.lineas, S.primera.lineas, l6.length], m))}}</div>
+  <p class="pie">Beneficio por peso gastado al sumar líneas, de la más eficiente a la menos eficiente. Con carriles ligeros y tasa de 10 %. Cada etapa se midió encima de las rutas de hoy, quitando las que se enciman y sin límite de cupo; la red completa, con la simulación entera, así que no son del todo comparables. No incluye salud ni choques evitados, que lo subirían, ni la indemnización a operadores, sobrecostos o una demanda que tarde en llegar, que lo bajarían. Tampoco el efecto en los autos: habría menos camiones, pero en muchas calles perderían uno de sus dos carriles.</p>
+  <div class="ancha">{{G.tabla(['Escenario', 'Líneas', 'Pasajeros', 'Inversión, M', 'Autobuses', 'Dinero público al año, M', 'Beneficio por peso'], [
+    ['Piloto', S.piloto], ['Piloto sin carril exclusivo', S.piloto_sin], ['Primera etapa', S.primera], ['Primera etapa sin carril exclusivo', S.primera_sin], ['Primera etapa con autobuses Euro VI o gas', S.primera_mixta], ['Completa, con Euro VI o gas', S.mixta], ['Completa, carriles ligeros', S.ligera], ['Completa, carriles tipo Mexibús', S.completa], ['Completa, al costo de la Línea 6', S.completa_l6],
+  ].map(([n, x]) => [n, String(x.lineas), pc(x.asc), n0(x.inversion), n0(x.flota), n0(x.costo_anual - x.ingreso), `<span class="${x.bc >= 0.995 ? 'mejor' : 'peor'}">${n2(x.bc)}</span>`])).replace('class="res num"', 'class="res num escen"')}}</div>
+  <p class="pie">El dinero público es lo que falta después de los pasajes para operar, pagar los autobuses a 15 años y la obra a 30. Autobuses por comprar, con 15 % de reserva. De los {{n0(S.completa.flota)}} de la red completa, hasta {{n0(M.en_ruta_max)}} circulan al mismo tiempo un martes.</p>
+  <div class="prosa sub2"><p>El transporte público casi nunca se paga solo, y eso no lo descalifica. Pero hay que decidirlo sabiendo el costo. Antes de comprar autobuses conviene contar pasajeros y unir el pago en las rutas de hoy: en la simulación, con solo dejar de cobrar los transbordos el viaje baja de {{n1(SE.base.hoy.min)}} a {{n1(SE.sinpago.hoy.min)}} minutos, sin mover una sola ruta.</p></div>
+</section>
+
+<section class="hoja">
+  <h2>Qué pasa si nos equivocamos</h2>
+  <p class="intro">Cambiamos un supuesto a la vez. Ninguno, por sí solo, hace que el piloto recupere lo que cuesta. Con varios a favor llega a {{n2(E.rango.piloto[1])}} y con varios en contra baja a {{n2(E.rango.piloto[0])}}. Lo que más mueve el resultado es cuánta gente se suba. Y todo se mide contra una red de hoy que nadie ha contado: si circulan 2,400 unidades, como dicen los operadores, el piloto devolvería {{n2(E.sens.find((x) => x.n.includes('2,400')).mal)}}, la primera etapa {{n2(E.pocos.primera)}} y la red completa {{n2(E.pocos.completa)}}. Si pasan cada 5 minutos, como dice el dato oficial, el piloto quedaría en {{n2(E.sens[0].mal)}} y la primera etapa en {{n2(E.cada5)}}.</p>
+  <div class="medio">{{G.doble((m) => G.sens(E.sens, S.piloto.bc, m))}}</div>
+  <p class="pie">Beneficio por peso del piloto. La primera etapa va de {{n2(E.rango.primera[0])}} a {{n2(E.rango.primera[1])}}.</p>
+</section>
+
+<section class="hoja" id="dinero">
+  <h2>De dónde puede salir el dinero</h2>
+  <ul class="lista">
+    <li><b>Pasajes</b>En el piloto dejan {{n0(S.piloto.ingreso - S.piloto.operar)}} millones al año después de operar, {{pc((S.piloto.ingreso - S.piloto.operar) / (S.piloto.buses * 0.1 / (1 - 1.1 ** -15)))}} de lo que cuesta financiar sus autobuses. El resto es dinero público.</li>
+    <li><b>Fondo Nacional de Infraestructura</b>Su programa de transporte masivo puede aportar hasta la mitad de la obra a proyectos con estudio de costo y beneficio.</li>
+    <li><b>Renta de autobuses</b>Una empresa compra los autobuses y cargadores, y cobra una cuota por unidad disponible. El gobierno evita el pago inicial.</li>
+    <li><b>Operadores actuales</b>Entran como socios en una concesión única por corredor, que sustituye a las individuales, y cobran por kilómetro recorrido.</li>
+    <li><b>Ingresos extra</b>Publicidad en estaciones y locales en terminales. No los contamos en las cifras.</li>
+  </ul>
+</section>
+
+<section class="hoja" id="supuestos">
+  <h2>Los supuestos, completos</h2>
+  <details open><summary>Costos</summary><ul>
+    <li>Autobús eléctrico de 18 m, 18 millones; de 12 m, 9 millones; de 10 m, 7.5 millones. Cargador y patio, 1.1 millones por unidad.</li>
+    <li>Carril tipo Mexibús, 88 millones por kilómetro. Carril ligero, 15, a partir de los trolebuses de Eje Central, que costaron unos 10.</li>
+    <li>La Línea 6 del Mexibús pasó de 2,000 millones en 2025 a <a href="https://www.infobae.com/mexico/2026/09/20/obras-de-la-linea-6-del-mexibus-en-toluca-empezaran-en-2027-asi-sera-la-ruta-que-conectara-zinacantepec-con-lerma/">4,561 en septiembre de 2026</a>. Usamos 139 por kilómetro.</li>
+    <li>Diésel a $26.99 por litro, 0.33 litros por kilómetro. Electricidad a $2.60 por kWh.</li>
+    <li>Reserva de 15 % de unidades. Por cada hora al volante se pagan 1.4 horas de chofer. Autobuses a 15 años y obra a 30.</li></ul></details>
+  <details><summary>Beneficios</summary><ul>
+    <li>Hora de viaje a {{'$' + n2(E.supuestos.tiempo)}}, una estimación conservadora.</li>
+    <li>CO₂ de la electricidad: 0.444 toneladas por MWh, el <a href="https://www.gob.mx/cms/uploads/attachment/file/981194/aviso_fesen_2024.pdf">factor oficial de 2024</a>.</li>
+    <li>Usuario diario: 44 viajes al mes durante todo el año.</li>
+    <li>Tasa de descuento de 10 %, la que usa Hacienda para evaluar proyectos.</li></ul></details>
+  <details><summary>Lo que esta cuenta no resuelve</summary><ul>
+    <li>No es un análisis de costo y beneficio oficial. Falta un aforo en campo, un estudio de demanda y cotizaciones firmes.</li>
+    <li>La mayor parte del beneficio es dejar de operar las rutas sustituidas. Es ahorro real para el Valle solo si de verdad dejan de circular.</li>
+    <li>No incluye indemnizar o reubicar a quienes hoy viven de una ruta, ni la terminal de Toluca Centro, ni mover tuberías y cables. Tampoco seguros, utilidad del operador, cambio de baterías, kilómetros en vacío ni terreno para patios.</li></ul></details>
+</section>
+</main>
+<!--pie-->
+<script type="module" src="/src/caso.ts"></script>
+</body>
+</html>

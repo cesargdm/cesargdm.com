@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="es-MX">
+<head>
+<!--cabeza Metodología de Matla|Datos, fórmulas, parámetros, comparación con el Censo, sensibilidad, literatura y código de la simulación.|/metodologia/-->
+<link rel="stylesheet" href="/src/paginas.css">
+</head>
+<body>
+<!--nav-->
+<main id="contenido">
+<section class="hoja cabeza">
+  <h1>Cómo se calculó Matla, para que lo puedas revisar</h1>
+  <p class="intro">Aquí están los datos, las fórmulas, cada parámetro y de dónde salió. También lo que supusimos, lo que no sabemos y el código para repetirlo.</p>
+  <p class="prosa"><a class="boton grande" href="https://github.com/cesargdm/cesargdm.com/tree/main/apps/matla">Ver el código en GitHub</a></p>
+</section>
+
+<section class="hoja" id="alcance">
+  <h2>Qué tan en serio tomar estos números</h2>
+  <div class="dos-l">
+    <div><h3>Para qué sirve</h3><p>Para comparar dos redes con la misma gente, las mismas calles y las mismas reglas. Y para decidir si vale la pena pagar un estudio formal.</p></div>
+    <div><h3>Para qué no sirve</h3><p>Para licitar, fijar una tarifa o prometer una demanda. No hubo aforos, encuestas ni trabajo de campo, y ningún especialista externo ha revisado el modelo. Se hizo con ayuda de Claude, una inteligencia artificial.</p></div>
+  </div>
+  <p class="pie">El Valle ya tiene un estudio de campo: el del <a href="https://centromariomolina.org/wp-content/uploads/2015/01/13.-EstudioSistema-IntegralMovilidad-Sustentable-Valle-de-Toluca.pdf">Centro Mario Molina</a>, de 2014, con 2,108 encuestas.</p>
+</section>
+
+<section class="hoja" id="revision">
+  <h2>Nos equivocamos, y esto cambió</h2>
+  <p class="intro">Pedimos a siete agentes de IA que criticaran el proyecto como especialistas en demanda, operación, economía, calles, equidad, fuentes y código. La primera versión de este sitio favorecía a Matla.</p>
+  <ul class="lista">
+    <li><b>Las reglas no eran iguales</b>Matla recibía refuerzos donde quedaba gente esperando y la red de hoy no. Ahora las dos los reciben, van a la misma velocidad sin carril y la gente aborda el primer camión que le sirve.</li>
+    <li><b>El segundo pasaje no influía</b>Hoy cada transbordo cuesta otro pasaje, y la gente lo evita. El modelo ya lo toma en cuenta.</li>
+    <li><b>El Censo estaba mal comparado</b>Incluía a quien trabaja fuera del Valle. Ya no.</li>
+    <li><b>El caso económico era optimista</b>Repartíamos el beneficio parejo entre líneas, con pocos choferes y poca reserva. Ahora cada etapa se mide sobre la red de hoy y solo cuenta el gasto de las rutas que dejan de circular. El piloto pasó de devolver $1.16 por peso a {{'$'+n2(S.piloto.bc)}}, y la primera etapa, de $1.01 a {{'$'+n2(S.primera.bc)}}.</li>
+    <li><b>Faltaba decir quién pierde</b>Agregamos 15 líneas para reducir esas pérdidas y <a href="/#quien">publicamos las que quedan</a>.</li>
+  </ul>
+  <p class="pie">Una IA que revisa a otra puede compartir sus errores. Esto no sustituye la revisión de especialistas.</p>
+</section>
+
+<section class="hoja" id="datos">
+  <h2>Los datos</h2>
+  <div class="ancha">{{G.tabla(['Fuente', 'Para qué se usó', 'Qué no dice'], [
+    ['<a href="https://www.inegi.org.mx/programas/ccpv/2020/">Censo 2020 y su Cuestionario Ampliado</a>, INEGI', 'Población por zona. Municipio de trabajo o escuela, medio de transporte y tiempo de traslado', 'Compras, trámites y visitas. Tampoco la hora ni la colonia de destino'],
+    ['<a href="https://www.inegi.org.mx/app/mapa/denue/">DENUE</a>, INEGI', 'Dónde hay empleo, escuelas y comercio', 'El número exacto de empleados. Usamos el punto medio de cada rango'],
+    ['<a href="https://mobilitydatabase.org/feeds/gtfs/mdb-2865">Derroteros del Valle de Toluca</a>, Gobierno del Estado de México', 'Los 622 recorridos de hoy y su velocidad, 22.2 km/h', 'Cada cuánto pasan de verdad. Declara 5 minutos en los 622, un valor que no parece medido. Tampoco dice cuántas unidades hay ni cuánta gente llevan'],
+    ['<a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>, 22 de diciembre de 2026', 'Calles, sentidos, cruces y puentes', 'El estado de las banquetas'],
+  ]).replace('class="res num"', 'class="res txt apila"')}}</div>
+</section>
+
+<section class="hoja" id="viajes">
+  <h2>1. Cuántos viajes hay y a dónde van</h2>
+  <p class="intro">El Censo dice cuánta gente va de un municipio a otro en transporte público. Un modelo de gravedad reparte esos viajes entre {{n0(R.zonas)}} zonas.</p>
+  <p class="formula">T<sub>ij</sub> = T<sub>IJ</sub> · (O<sub>i</sub> / ΣO) · D<sub>j</sub> · e<sup>−β·d<sub>ij</sub></sup> · w(d<sub>ij</sub>) / Σ<sub>j</sub>[D<sub>j</sub> · e<sup>−β·d<sub>ij</sub></sup> · w(d<sub>ij</sub>)]</p>
+  <p class="pie">T<sub>IJ</sub> son los viajes del Censo entre los municipios I y J. O es la población que sale de cada zona, D los empleos o lugares escolares y d la distancia recta en km. La función <span class="junto">w = 1 / (1 + e<sup>−(d − 1.1) / 0.25</sup>)</span> quita los viajes que se hacen a pie.</p>
+  <ul class="lista">
+    <li><b>β = 0.6 al trabajo, 0.9 a la escuela y 0.6 para lo demás</b>Es cuánto pesa la distancia. Lo ajustamos hasta que el tiempo medio se pareciera al del Censo.</li>
+    <li><b>Asistencia de 90 % al trabajo y 93 % a la escuela</b>Supuesto para un martes. Los demás días usan factores también supuestos.</li>
+    <li><b>40 % más de viajes por otros motivos</b>Supuesto. El Censo no los pregunta y el Valle no tiene una encuesta de origen y destino pública que hayamos encontrado.</li>
+    <li><b>Los viajes fuera de los 16 municipios no se simulan</b>Son 4.1 % de quienes usan transporte público, casi todos a la Ciudad de México o a municipios vecinos.</li>
+  </ul>
+</section>
+
+<section class="hoja" id="censo">
+  <h2>2. La red de hoy contra el Censo</h2>
+  <p class="intro">Pusimos a circular los 622 recorridos a 22.2 km/h, uno cada 12 minutos o menos donde se llenan, y comparamos los tiempos de puerta a puerta de quien viaja dentro del Valle.</p>
+  <div class="ancha">{{G.tabla(['', 'Modelo', 'Censo'], [
+    ['Tiempo medio al trabajo, minutos', n1(BL.TRAB.min), n1(R.censo.TRAB.min.publico)],
+    ['Tardan más de 30 minutos al trabajo', pc(BL.TRAB.mas30), pc(R.censo.TRAB.publico_mas30)],
+    ['Tardan más de una hora al trabajo', pc(BL.TRAB.mas60), pc(mas60(R.censo.TRAB))],
+    ['Tiempo medio a la escuela, minutos', n1(BL.ESC.min), n1(R.censo.ESC.min.publico)],
+    ['Tardan más de 30 minutos a la escuela', pc(BL.ESC.mas30), pc(R.censo.ESC.publico_mas30)],
+    ['Tardan más de una hora a la escuela', pc(BL.ESC.mas60), pc(mas60(R.censo.ESC))],
+  ]).replace('class="res num"', 'class="res num mide"')}}</div>
+  <div class="prosa sub2"><p><b>Esto es calibración, no una prueba independiente.</b> Elegimos β para acercarnos a los tiempos medios, así que era de esperarse que se parecieran. El intervalo de 12 minutos lo elegimos nosotros: con {{Object.entries(R.base_cada).map(([k, x]) => `${k} minutos el modelo da ${n1(x.TRAB)} al trabajo y ${n1(x.ESC)} a la escuela`).slice(1).join(", y con ")}}, más cerca del Censo en los promedios. En la proporción de más de 30 minutos al trabajo, 12 queda mejor. Las proporciones de más de 30 y 60 minutos no se ajustaron, y ahí el error llega a {{n0(errMax)}} puntos.</p><p>El Censo pregunta por rangos de tiempo. Usamos 7.5, 23, 45, 90 y 150 minutos como punto medio de cada uno. No hay un conteo público de pasajeros por ruta para comparar, y esa es la mayor debilidad del modelo.</p></div>
+</section>
+
+<section class="hoja" id="eleccion">
+  <h2>3. Qué camino toma cada persona</h2>
+  <p class="intro">Cada quien toma el camino de menor costo, medido en minutos. Caminar, esperar y transbordar pesan más que ir sentado.</p>
+  <p class="formula">C = t<sub>a bordo</sub> + 1.8 · t<sub>a pie</sub> + 1.6 · mín(H/2, 15) + 15 · abordajes</p>
+  <p class="pie">H es el intervalo entre autobuses. En la red de hoy se suma también el pasaje de cada camión adicional, convertido a minutos. Se camina a 4.6 km/h, con 25 % de rodeo sobre la línea recta y hasta 1,100 metros a la parada.</p>
+  <div class="ancha">{{G.tabla(['Parámetro', 'Aquí', 'En la literatura'], [
+    ['Peso de caminar', '1.8', 'Dos es el valor tradicional. La revisión más reciente, con 606 estudios, recomienda 1.75 o 1.50 <a href="#ref-1">[1]</a>'],
+    ['Peso de esperar', '1.6', 'El mismo rango <a href="#ref-1">[1]</a>'],
+    ['Costo de cada transbordo', '15 min', 'Un estudio de autobuses en Irlanda midió entre 16 y 21 minutos <a href="#ref-2">[2]</a>. El efecto depende de la estación y del trayecto <a href="#ref-3">[3]</a>, y en los metros de Santiago y Londres el rechazo resultó parecido <a href="#ref-11">[11]</a>. Abajo probamos de 5 a 22'],
+    ['Distancia máxima a pie', '1,100 m', 'En Montreal, 85 % camina hasta 524 metros a un autobús y 1,259 a un tren <a href="#ref-4">[4]</a>. El modelo acepta caminatas largas, pero las castiga'],
+    ['Espera', 'H/2', 'Solo vale si los autobuses pasan parejos. Con salidas irregulares se espera más <a href="#ref-5">[5]</a>. La simulación sí incluye esa irregularidad'],
+    ['Varias rutas en la misma calle', 'El primero que sirva', 'Es una versión simple del método de estrategias óptimas <a href="#ref-6">[6]</a>. No conocemos las paradas reales de hoy, así que muchas rutas de la misma calle quedan en paradas separadas. Eso alarga la espera de hoy y favorece a Matla. Cada quien planea un camino, pero sube al primer camión que lo lleve a la misma parada'],
+  ]).replace('class="res num"', 'class="res txt apila"')}}</div>
+  <div class="prosa sub2"><p>El camino se elige sin contar el cupo. La demanda es fija: nadie deja el coche por Matla ni deja de viajar.</p></div>
+</section>
+
+<section class="hoja" id="sensibilidad">
+  <h2>Qué tendría que pasar para que Matla no convenga</h2>
+  <p class="intro">Con los parámetros de esta página y los intervalos que salen de la simulación, Matla ahorra {{n1(SE.base.hoy.min - SE.base.matla.min)}} minutos por viaje en hora pico, contando a quien hace todo el viaje a pie. Todo depende de cada cuánto pasan hoy los camiones, y nadie lo ha medido.</p>
+  <div class="ancha">{{G.tabla(['Hora pico, sin límite de cupo', 'Hoy, min', 'Matla, min', 'Costo percibido de Matla'], [
+    ['Parámetros de esta página', 'base'], ['Hoy pasan cada 5 minutos, como dice el dato oficial', 'hoy5'], ['Hoy pasan cada 8 minutos', 'hoy8'], ['Hoy pasan cada 15 minutos', 'hoy15'], ['Hoy el transbordo no cuesta otro pasaje', 'sinpago'], ['Cada transbordo pesa 5 minutos', 'pen5'], ['Cada transbordo pesa 10 minutos', 'pen10'], ['Cada transbordo pesa 22 minutos', 'pen22'], ['Caminar y esperar pesan 1.5', 'lit'], ['Caminar y esperar pesan 2', 'doble'], ['Las dos redes van a 18 km/h sin carril', 'vel18'], ['El carril de Matla da 20 km/h', 'carril20'], ['El carril de Matla da 18 km/h', 'carril18'],
+  ].map(([n, k]) => { const s = SE[k], x = (s.matla.gen / s.hoy.gen - 1) * 100; return [n, n1(s.hoy.min), `<span class="${s.matla.min > s.hoy.min ? 'peor' : 'mejor'}">${n1(s.matla.min)}</span>`, `<span class="${x > 0 ? 'peor' : 'mejor'}">${x > 0 ? '+' : '−'}${n1(Math.abs(x))} %</span>`] })).replace('class="res num"', 'class="res num mide"')}}</div>
+  <p class="pie">El costo percibido es la fórmula de arriba. Más de cero significa que Matla se siente peor que hoy.</p>
+  <div class="prosa sub2"><p>En hora pico, Matla es más lenta si hoy los camiones pasan cada 8 minutos o menos. En el día completo basta con que pasen cada 10: hoy serían {{n1(R.base_cada[10].min_todos)}} minutos por viaje contra {{n1(M.min_todos)}}. El Censo no permite distinguir entre 8, 10 y 12, así que no sabemos si Matla es más rápida. Por eso el primer paso del plan es contarlos.</p><p>Con solo quitar el segundo pasaje en las rutas de hoy, el viaje baja a {{n1(SE.sinpago.hoy.min)}} minutos. Unir el pago ayuda aunque Matla nunca se construya.</p></div>
+</section>
+
+<section class="hoja" id="red">
+  <h2>4. Cómo se eligieron las líneas</h2>
+  <p class="intro">Diseñar una red de transporte es un problema sin solución exacta para una ciudad real <a href="#ref-7">[7]</a> <a href="#ref-8">[8]</a> <a href="#ref-12">[12]</a>. Usamos un método voraz con mejoras.</p>
+  <ul class="lista">
+    <li><b>Troncales</b>Cinco corredores trazados a mano sobre las avenidas con más demanda. Es una decisión de diseño, no un resultado.</li>
+    <li><b>Candidatas</b>Más de mil recorridos sobre calles por las que hoy ya pasan camiones: ramales, líneas que cruzan la ciudad y rutas actuales.</li>
+    <li><b>Selección</b>En cada paso entra la línea que atiende más demanda por minuto de recorrido. Luego se cambian las peores por otras y se vuelve a medir.</li>
+    <li><b>Intervalo</b>Se calcula para llenar los autobuses a 80 %, con un máximo de 5 minutos en troncales y 10 en locales en hora pico, y de 8 y 15 el resto del día. De madrugada y noche, 40 % más, así que después de las 21 h casi todas pasan menos seguido que los 12 minutos que suponemos hoy. Donde se queda gente se agregan salidas, igual que en la red de hoy.</li>
+    <li><b>Líneas sociales</b>Al final entraron 15 líneas para quienes tardarían más que hoy o perderían su parada. No se quitan por costo.</li>
+    <li><b>Paradas</b>Separación y ubicación según la <a href="https://www.dof.gob.mx/nota_detalle.php?codigo=5723137">NOM-004-SEDATU-2023</a>, revisadas contra el mapa de calles.</li>
+  </ul>
+  <div class="prosa sub2"><p>El método no garantiza la mejor red posible. Encuentra una buena. Otra persona con el mismo código puede hallar una mejor, y ojalá lo haga.</p></div>
+</section>
+
+<section class="hoja" id="simulacion">
+  <h2>5. La simulación de una semana</h2>
+  <p class="intro">Una simulación por eventos mueve cerca de {{n1((M.viajes + M.apie) / 1e6)}} millones de viajes por día laborable. Cada persona camina, hace fila, sube si hay lugar y transborda.</p>
+  <ul class="lista">
+    <li><b>Cupo</b>160 personas en el articulado, 90 en el de 12 metros y 60 en el de 9. En la red de hoy, 50 por unidad.</li>
+    <li><b>Subir toma tiempo</b>En locales, 1.4 segundos por persona a partir de la novena. En troncales, 0.35 a partir de la decimonovena.</li>
+    <li><b>Velocidad</b>Las dos redes van a 22.2 km/h y cambian con el tráfico de cada hora. En carril exclusivo, 24 km/h, una meta de diseño y no una medición. {{pc(C.angosto)}} de las troncales no tiene carril y se atora como los demás. En un tercio del carril pasarían más de 96 autobuses por hora a las 6 de la mañana, y ahí 24 km/h no se sostiene sin carril para rebasar o menos líneas. Cada parada troncal a menos de 600 metros de la anterior suma hasta 20 segundos, también donde no hay carril.</li>
+    <li><b>Irregularidad</b>Cada autobús varía 5 % y cada tramo 6 %. Son supuestos. La calle real puede ser peor.</li>
+    <li><b>Horarios, tianguis y futbol</b>Curvas supuestas, no conteos.</li>
+  </ul>
+</section>
+
+<section class="hoja" id="economia">
+  <h2>6. Costos y beneficios</h2>
+  <p class="intro">Comparamos lo que deja de costar la red de hoy y el tiempo que recupera la gente contra lo que cuesta operar, comprar y construir.</p>
+  <p class="formula">B/C = (costo de operar las rutas de hoy que salen + horas ahorradas · valor del tiempo) / (operación + anualidad de autobuses + anualidad de obra)</p>
+  <p class="formula">anualidad = K · r / (1 − (1 + r)<sup>−n</sup>)</p>
+  <div class="ancha">{{G.tabla(['Parámetro', 'Aquí', 'De dónde sale'], [
+    ['Tasa de descuento, r', pc(U.tasa), 'La que pide Hacienda para proyectos públicos, según el IMT <a href="#ref-9">[9]</a>'],
+    ['Valor del tiempo', '$' + n2(U.tiempo) + ' por hora', 'Salario mínimo general de 2026 entre ocho horas. El IMT calculó $103.16 para viajes de trabajo y $61.90 para los demás en 2025, pero para carreteras y con el ingreso promedio del país. Usamos menos para no inflar el beneficio <a href="#ref-9">[9]</a>'],
+    ['Vida útil, n', '15 y 30 años', 'Autobuses y obra. Supuesto'],
+    ['Gasto por viaje hoy', '$' + n2(C.hoy_gasto), 'Tarifa mínima de $14 por ' + n2(C.hoy_ascensos) + ' camiones en promedio. No incluye descuentos ni tarifas por distancia'],
+    ['Carril ligero', '$' + U.ligero + ' M por km', 'Supuesto. También calculamos 88, como en el Mexibús, y 139, como en la Línea 6'],
+    ['Diésel', n2(U.lkm) + ' L/km a $' + n2(U.diesel), 'Rendimiento supuesto para un camión urbano de hoy'],
+  ]).replace('class="res num"', 'class="res txt apila"')}}</div>
+  <div class="prosa sub2"><p>Con estos números el piloto devuelve {{n2(S.piloto.bc)}} por peso y la primera etapa, {{n2(S.primera.bc)}}. Con varios supuestos en contra el piloto baja a {{n2(E.rango.piloto[0])}} y con varios a favor llega a {{n2(E.rango.piloto[1])}}. Ninguna etapa recupera todo su costo en el caso central. <a href="/caso/#escenarios">Ver todos los escenarios</a></p><p>Cada etapa se simuló sobre la red de hoy, en hora pico y hora valle, y se retiraron las rutas con 70 % de sus paradas a menos de 300 metros de las nuevas. La mayor parte del beneficio son rutas que dejan de circular, a {{"$" + n2(U.costo_km_hoy)}} por kilómetro. Las que quedan siguen costando lo mismo aunque pierdan pasajeros. En las etapas se cobra cada abordaje, también entre líneas de Matla. No contamos la indemnización a operadores, que la Ley de Movilidad del estado contempla, ni que la demanda tarda en llegar. En Santiago de Chile, cambiar toda la red de golpe salió mal <a href="#ref-13">[13]</a>, y en ciudades medianas de Colombia las reformas de este tipo perdieron pasajeros. El autor cree que fue por menos autobuses y más transbordos <a href="#ref-14">[14]</a>. Matla también propone las dos cosas, así que ese es su riesgo más serio.</p><p>Conviene desconfiar de cualquier pronóstico, incluido este: en nueve de cada diez proyectos de tren revisados en un estudio, los pasajeros reales fueron menos que los previstos <a href="#ref-10">[10]</a>.</p></div>
+</section>
+
+<section class="hoja" id="falta">
+  <h2>Lo que un estudio formal tendría que hacer</h2>
+  <ul class="lista">
+    <li><b>Contar pasajeros</b>Aforos de ascenso y descenso, y ocupación por ruta y hora. Sin eso no hay validación de verdad.</li>
+    <li><b>Medir la operación de hoy</b>Con GPS: unidades en la calle, intervalos y velocidades.</li>
+    <li><b>Encuestar origen y destino</b>Incluidos los viajes de cuidado, compras y salud, que aquí son un supuesto.</li>
+    <li><b>Consultar a las comunidades</b>A pasajeros, choferes y operadores, y a los pueblos otomíes y mazahuas del Valle.</li>
+    <li><b>Preguntar por los transbordos</b>Cuánto pesan aquí, con tarifa integrada y sin ella.</li>
+    <li><b>Dejar que la demanda cambie</b>Un modelo donde la gente pueda pasar del coche al autobús, y al revés.</li>
+    <li><b>Hacer ingeniería de calle</b>Banquetas, giros, pavimento, semáforos, drenaje, cruces con el tren de carga y desvíos durante la obra.</li>
+  </ul>
+</section>
+
+<section class="hoja" id="repetir">
+  <h2>Repítelo en tu computadora</h2>
+  <p class="intro">El código está en GitHub con licencia MIT. Un comando descarga los datos públicos y calcula todo.</p>
+  <p class="formula"><code>git clone https://github.com/cesargdm/cesargdm.com<br>cd cesargdm.com/apps/matla/sim<br>./correr.sh</code></p>
+  <div class="prosa"><p>La versión anterior se corrió desde cero el 23 de diciembre de 2026 y dio la misma red y los mismos siete días, dato por dato. Las semillas son fijas, así que el resultado no cambia entre corridas. La versión corregida aún no se ha corrido desde cero.</p><p>¿Encontraste un error o tienes datos mejores? <a href="https://github.com/cesargdm/cesargdm.com/issues">Escríbelo en GitHub</a>.</p></div>
+</section>
+
+<section class="hoja" id="literatura">
+  <h2>Literatura</h2>
+  <ol class="refs">
+    <li id="ref-1">Wardman, M. y otros (2026). Value of time multipliers for walk time, wait time, service headway, displacement time, reliability and congested travel time. <i>Transportation Research Part A</i>, 207, 104925. <a href="https://doi.org/10.1016/j.tra.2026.104925">doi</a></li>
+    <li id="ref-2">Meskell, Brazil y Whitney (2024). <a href="https://www.nationaltransport.ie/wp-content/uploads/2024/07/Estimation-of-Bus-to-Bus-Interchange-Penalties-in-an-Irish-Context.pdf">Estimation of Bus to Bus Interchange Penalties in an Irish Context</a>. National Transport Authority.</li>
+    <li id="ref-3">Iseki, H. y Taylor, B. (2009). Not All Transfers Are Created Equal. <i>Transport Reviews</i>, 29(6), 777-800. <a href="https://doi.org/10.1080/01441640902811304">doi</a></li>
+    <li id="ref-4">El-Geneidy, A. y otros (2014). New evidence on walking distances to transit stops. <i>Transportation</i>, 41(1), 193-210. <a href="https://doi.org/10.1007/s11116-013-9508-z">doi</a></li>
+    <li id="ref-5">Welding, P. (1957). The Instability of a Close-Interval Service. <i>Journal of the Operational Research Society</i>, 8(3), 133-142. <a href="https://doi.org/10.1057/jors.1957.21">doi</a></li>
+    <li id="ref-6">Spiess, H. y Florian, M. (1989). Optimal strategies: A new assignment model for transit networks. <i>Transportation Research Part B</i>, 23(2), 83-102. <a href="https://doi.org/10.1016/0191-2615(89)90034-9">doi</a></li>
+    <li id="ref-7">Guihaire, V. y Hao, J. (2008). Transit network design and scheduling: A global review. <i>Transportation Research Part A</i>, 42(10), 1251-1273. <a href="https://doi.org/10.1016/j.tra.2008.03.011">doi</a></li>
+    <li id="ref-8">Ibarra-Rojas, O. y otros (2015). Planning, operation, and control of bus transport systems. <i>Transportation Research Part B</i>, 77, 38-75. <a href="https://doi.org/10.1016/j.trb.2015.03.002">doi</a></li>
+    <li id="ref-9">Cruz, G., Hernández, S. y Arroyo, J. A. (2025). <a href="https://imt.mx/resumen-boletines.html?IdArticulo=628&amp;IdBoletin=214">Estimación del valor del tiempo de los usuarios que circulan por la red carretera de México, 2025</a>. Notas del Instituto Mexicano del Transporte, 213.</li>
+    <li id="ref-10">Flyvbjerg, B. y otros (2005). How (In)accurate Are Demand Forecasts in Public Works Projects? <i>Journal of the American Planning Association</i>, 71(2), 131-146. <a href="https://doi.org/10.1080/01944360508976688">doi</a></li>
+    <li id="ref-11">Raveau, S. y otros (2014). A behavioural comparison of route choice on metro networks. <i>Transportation Research Part A</i>, 66, 185-195. <a href="https://doi.org/10.1016/j.tra.2014.05.010">doi</a></li>
+    <li id="ref-12">Durán-Micco, J. y Vansteenwegen, P. (2021). A survey on the transit network design and frequency setting problem. <i>Public Transport</i>, 14(1), 155-190. <a href="https://doi.org/10.1007/s12469-021-00284-y">doi</a></li>
+    <li id="ref-13">Muñoz, J. C. y Gschwender, A. (2008). Transantiago: A tale of two cities. <i>Research in Transportation Economics</i>, 22(1), 45-53. <a href="https://doi.org/10.1016/j.retrec.2008.05.010">doi</a></li>
+    <li id="ref-14">Gómez-Lobo, A. (2020). Transit reforms in intermediate cities of Colombia: An ex-post evaluation. <i>Transportation Research Part A</i>, 132, 349-364. <a href="https://doi.org/10.1016/j.tra.2019.11.014">doi</a></li>
+    <li>Wilson, A. (1967). A statistical theory of spatial distribution models. <i>Transportation Research</i>, 1(3), 253-269. Base del modelo de gravedad. <a href="https://doi.org/10.1016/0041-1647(67)90035-4">doi</a></li>
+  </ol>
+  <p class="pie">De los artículos académicos revisamos el resumen o la ficha, no siempre el texto completo. Si alguno está mal interpretado, avísanos.</p>
+</section>
+</main>
+<!--pie-->
+<script type="module" src="/src/comun.ts"></script>
+</body>
+</html>

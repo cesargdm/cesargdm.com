@@ -1,0 +1,18 @@
+/*
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: DENY
+  Referrer-Policy: strict-origin-when-cross-origin
+  Strict-Transport-Security: max-age=31536000
+  Permissions-Policy: camera=(), microphone=(), geolocation=()
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable
+/tiles/*
+  Cache-Control: public, max-age=604800
+/edificios/*
+  Cache-Control: public, max-age=604800
+/fuentes/*
+  Cache-Control: public, max-age=604800
+/data/*
+  Cache-Control: public, max-age=3600
+/video/*
+  Cache-Control: public, max-age=86400

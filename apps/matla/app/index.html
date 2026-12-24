@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="es-MX">
+<head>
+<!--cabeza La app de Matla|Prototipo de la app para moverte en el Valle de Toluca. Busca rutas, revisa paradas y prueba la tarjeta con las líneas propuestas.|/app/-->
+<link rel="stylesheet" href="/src/app.css">
+</head>
+<body>
+<!--nav-->
+<main id="contenido">
+<section class="hoja entrada">
+  <div class="entrada-t">
+    <h1>Tu viaje completo, antes de salir</h1>
+    <p class="intro">Dinos a dónde vas y la app te dice qué líneas tomar, cuánto tardas y cuánto pagas. Pruébala aquí con las {{l6.length}} líneas propuestas.</p>
+    <div class="prueba" id="ejemplos"><h2>Prueba un viaje</h2>
+      <button data-de="zina" data-a="trenl">De Zinacantepec a Lerma</button>
+      <button data-de="xona" data-a="metepec">De Xonacatlán a Metepec</button>
+      <button data-de="temoaya" data-a="cu">De Temoaya a Ciudad Universitaria</button>
+    </div>
+    <p class="pie">Es un prototipo. Aún no hay una app para descargar ni autobuses en servicio.</p>
+  </div>
+  <div class="telefono"><div class="app" id="app" role="region" aria-label="Prototipo de la app">
+    <p class="oculto" role="status" id="aviso"></p>
+    <svg class="mapa" id="mapa" role="img" aria-label="Mapa de la red"></svg>
+    <div class="cont" id="cont"><p>Cargando la red…</p></div>
+    <nav class="tabs" id="tabs" aria-label="Secciones de la app"></nav>
+  </div></div>
+</section>
+
+<section class="hoja" id="decisiones">
+  <h2>Hecha para usarse en la calle</h2>
+  <p class="intro">Así debe funcionar la app el día que exista.</p>
+  <div class="decide">
+    <div><h3>Sirve sin internet</h3><p>Guarda los horarios y el mapa en el teléfono. Sin señal todavía puedes buscar una ruta.</p></div>
+    <div><h3>No la necesitas para viajar</h3><p>También pagas con efectivo, tarjeta Matla o tarjeta bancaria. Las paradas muestran líneas y horarios.</p></div>
+    <div><h3>Se puede escuchar y agrandar</h3><p>Funciona con lector de pantalla y respeta el tamaño de letra de tu teléfono. Cada línea tiene clave, no solo color.</p></div>
+    <div><h3>Nadie sigue tus viajes</h3><p>La ruta se calcula en tu teléfono. No pide cuenta ni guarda a dónde vas.</p></div>
+    <div><h3>Datos abiertos para otras apps</h3><p>Rutas y horarios se publican en formato GTFS. Puedes usar Google Maps, Moovit o la app que ya tengas.</p></div>
+    <div><h3>Avisa a alguien que vas en camino</h3><p>De noche o cuando quieras, manda tu línea y tu hora de llegada. Tú eliges a quién y cuándo.</p></div>
+  </div>
+</section>
+
+<section class="hoja" id="falta">
+  <h2>Qué falta para que sea real</h2>
+  <ul class="lista">
+    <li><b>GPS en cada autobús</b>Hoy las llegadas del prototipo son simuladas, a partir de la frecuencia de cada línea.</li>
+    <li><b>Datos en vivo</b>La posición, los retrasos y los desvíos se publican en GTFS-Realtime, para esta app y para las demás.</li>
+    <li><b>Sistema de cobro</b>Alguien tiene que llevar saldos, transbordos y descuentos, y repartir el dinero entre los operadores.</li>
+    <li><b>Un equipo que la atienda</b>Los avisos solo sirven si una persona los publica a tiempo, todos los días.</li>
+  </ul>
+</section>
+</main>
+<!--pie-->
+<script type="module" src="/src/app.ts"></script>
+</body>
+</html>

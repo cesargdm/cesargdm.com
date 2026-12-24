@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="es-MX">
+<head>
+<!--cabeza El plan para construir Matla|Contar, unir el pago, probar diez líneas y luego decidir. Fases, operadores, choferes, riesgos, quién decide y documentos para descargar.|/plan/-->
+<link rel="stylesheet" href="/src/paginas.css">
+</head>
+<body>
+<!--nav-->
+<main id="contenido">
+<section class="hoja cabeza">
+  <h1>Contar, unir el pago, probar y decidir</h1>
+  <p class="intro">Contar cuesta poco. Unir el pago pide compensar a los operadores con unos {{r2(E.transbordo)}} millones al año, y sirve aunque Matla nunca se construya. Cada etapa avanza solo si la anterior cumple metas públicas. Si el piloto no funciona, se detiene con {{pc(S.piloto.inversion / S.ligera.inversion)}} de lo que costaría la red completa con carriles ligeros.</p>
+  <div class="medio">{{G.doble((m) => G.gantt([
+    ['Conteo de pasajeros y paradas', 0, 6], ['Acuerdos con operadores', 0, 9], ['Un solo pago en las rutas de hoy', 6, 18], ['Proyecto y permisos del piloto', 6, 18], ['Piloto: ' + S.piloto.lineas + ' líneas', 18, 30, '#DB1F7F'], ['Primera etapa: ' + S.primera.lineas + ' líneas', 30, 60, '#1769E0'], ['Decidir sobre el resto', 54, 60, '#7A3FE0'],
+  ], 60, m))}}</div>
+</section>
+
+<section class="hoja" id="etapas">
+  <h2>Qué se hace en cada etapa</h2>
+  <ol class="pasos">
+    <li><b>Contar, 6 meses</b><span>Aforo de pasajeros y autobuses, medición de banquetas y registro de cada parada. Es lo que hoy no existe.</span></li>
+    <li><b>Unir el pago, 1 año</b><span>Una tarjeta en las rutas actuales, con transbordo gratis. Sin esto, el piloto pierde pasajeros porque cada cambio de camión cuesta otro pasaje. En paralelo se negocia con los del piloto: no se compran autobuses sin acuerdo firmado.</span></li>
+    <li><b>Piloto, 1 año</b><span>{{S.piloto.lineas}} líneas, {{n0(S.piloto.flota)}} autobuses, {{n0(S.piloto.corredor)}} km de carril ligero y {{n0(S.piloto.inversion)}} millones. Son líneas locales; las troncales entran después. Sin carril costaría {{n0(S.piloto_sin.inversion)}} millones y devolvería {{n2(S.piloto_sin.bc)}} por peso en vez de {{n2(S.piloto.bc)}}, así que el carril se decide tramo por tramo, midiendo.</span></li>
+    <li><b>Primera etapa, 2 años y medio</b><span>{{S.primera.lineas}} líneas que mueven al {{pc(S.primera.asc)}} de los pasajeros, con {{n0(S.primera.inversion)}} millones. El viaje promedio tardaría más que hoy; solo tiene sentido si el piloto cumple.</span></li>
+    <li><b>Red completa</b><span>Las otras {{l6.length - S.primera.lineas}} líneas entran una por una. También necesitan subsidio, y 15 se agregaron para que menos gente quede peor que hoy.</span></li>
+  </ol>
+  <h3 class="sub2">Las diez líneas del piloto</h3>
+  {{chips(PILOTO)}}
+  <p class="pie">Son las que cuestan menos por pasajero en la simulación. Tienen un problema: pasan cerca de {{pc(Q.escolaridad[4].piloto)}} de la gente en las zonas con más escolaridad y de {{pc(Q.escolaridad[0].piloto)}} en las de menos. Si la meta es ayudar primero a quien más lo necesita, hay que cambiar algunas por líneas de las orillas.</p>
+</section>
+
+<section class="hoja" id="condiciones">
+  <h2>Qué tiene que pasar para seguir</h2>
+  <p class="intro">Se publican antes de empezar, para que nadie mueva la meta después.</p>
+  <div class="ancha">{{G.tabla(['Al terminar el piloto', 'Seguir', 'Corregir', 'Detener'], [
+    ['Pasajeros frente a lo simulado', '80 % o más', '60 a 80 %', 'Menos de 60 %'],
+    ['Salidas a tiempo', '90 % o más', '75 a 90 %', 'Menos de 75 %'],
+    ['Kilómetros de rutas viejas que salieron, frente a lo acordado', '90 % o más', '60 a 90 %', 'Menos de 60 %'],
+    ['Los pasajes pagan la operación', '100 % o más', '80 a 100 %', 'Menos de 80 %'],
+    ['Pasajeros que la recomiendan', '7 de cada 10', '5 a 7', 'Menos de 5'],
+  ])}}</div>
+</section>
+
+<section class="hoja" id="operadores">
+  <h2>Los operadores de hoy tienen que caber</h2>
+  <p class="intro">Hay 31 empresas y miles de familias que viven de esto. Sin un acuerdo con ellas, la red no arranca.</p>
+  <div class="dos-l">
+    <div><h3>Dueños de concesiones</h3><p>Se asocian en empresas por zona y cobran por kilómetro cumplido, no por pasajero. La <a href="https://legislacion.edomex.gob.mx/sites/legislacion.edomex.gob.mx/files/files/pdf/ley/vig/leyvig222.pdf">Ley de Movilidad del Estado</a>, artículos 79 a 81, permite cambiar concesiones individuales por una sola de corredor y da preferencia a quienes ya operan. <a href="/descargas/matla-iniciativa-privada.pdf" download>Leer la parte para transportistas (PDF)</a></p><p>Una concesión no se puede vender ni aportar a otra empresa, así que el cambio pasa por el Estado. Si no se puede reasignar, la ley permite indemnizar con dinero de los nuevos prestadores. Ese costo no está en nuestras cuentas.</p></div>
+    <div><h3>Choferes</h3><p>Sueldo fijo, seguro social y turnos de 8 horas. La red completa necesita unos {{r2(CHOFERES)}} de tiempo completo.</p></div>
+    <div><h3>El riesgo de empleo es real</h3><p>Matla pondría {{r2(M.en_ruta_max)}} autobuses en la calle. Los operadores dicen tener <a href="https://diarioportal.com/economia-y-trabajo/tarifazo-o-paro-de-transporte-publico-amagan-al-gem-y-a-usuarios">2,400</a>; nosotros estimamos entre {{r2(A.buses_hoy)}} y {{r2(H.en_ruta_max)}}. Si hoy trabajan más de {{n1(CHOFERES/H.en_ruta_max)}} a {{n1(CHOFERES/A.buses_hoy)}} choferes por unidad, habría menos puestos; nadie los ha contado. Hace falta un fondo de retiro y capacitación, y su costo no está en nuestras cuentas.</p></div>
+    <div><h3>Rutas que siguen igual</h3><p>Durante el piloto solo cambian las que se enciman con las diez líneas. Las demás se ajustan para llevar gente a ellas.</p></div>
+  </div>
+</section>
+
+<section class="hoja" id="gobierno">
+  <h2>Quién decide y quién cobra</h2>
+  <ul class="lista">
+    <li><b>Un solo organismo metropolitano</b>El Estado y los 16 municipios definen líneas, tarifa y calidad. Hoy la vialidad es municipal y las concesiones, estatales.</li>
+    <li><b>El dinero de los pasajes va a un fideicomiso</b>De ahí se paga a cada empresa por lo que recorrió. Ningún operador toca el efectivo.</li>
+    <li><b>Datos abiertos desde el primer día</b>Recorridos, horarios, posición de los autobuses, ingresos y quejas, publicados en formatos que cualquier app pueda usar.</li>
+    <li><b>Un consejo de pasajeros</b>Con voto en cambios de ruta y tarifa.</li>
+  </ul>
+</section>
+
+<section class="hoja" id="riesgos">
+  <h2>Lo que puede salir mal</h2>
+  <div class="ancha">{{G.tabla(['Riesgo', 'Qué provocaría', 'Cómo se reduce'], [
+    ['Menos pasajeros de lo esperado', 'Con 20 % menos, el piloto devuelve ' + n2(E.sens.find((x) => x.n.startsWith('Demanda')).mal) + ' por peso', 'Piloto con metas públicas antes de comprar más'],
+    ['Bloqueo de operadores', 'Paros y rutas pirata sobre los carriles', 'Acuerdo firmado y pago por kilómetro desde el piloto'],
+    ['La gente rechaza los transbordos y deja el autobús', 'Pasó en ciudades medianas de Colombia, con menos autobuses y más transbordos', 'Un solo pago antes del piloto, conservar rutas directas donde se pidan y publicar los pasajeros cada mes'],
+    ['La obra cuesta como la Línea 6', 'La red completa baja a ' + n2(S.completa_l6.bc) + ' por peso', 'Carriles ligeros que se pueden mejorar después'],
+    ['Falta potencia eléctrica en los patios', 'Autobuses parados', 'Estudio con CFE en los primeros seis meses y carga nocturna'],
+    ['Cambio de gobierno', 'Proyecto a medias', 'Etapas útiles por separado y subsidio asegurado en contratos multianuales'],
+    ['Autos en el carril', 'Se pierde la velocidad', 'Topes laterales, cámaras y multas'],
+  ]).replace('class="res num"', 'class="res txt apila"')}}</div>
+</section>
+
+<section class="hoja" id="preguntas">
+  <h2>Preguntas incómodas</h2>
+  <details open><summary>¿Tendré que transbordar más?</summary><p>Sí. En promedio, {{n2(M.transb)}} transbordos por viaje contra {{n2(H.transb)}} de hoy. No se pagan aparte, pero son más molestias.</p></details>
+  <details><summary>¿Y si a mí me va peor?</summary><p>Puede pasar. {{pc(Q.mas_lento)}} de los viajes en hora pico tardaría más que hoy. En Tenango del Valle el promedio sube {{n1(Q.municipios.find((x) => x.n.startsWith('Tenango')).min)}} minutos, aunque el gasto baja. <a href="/#quien">Ver quién gana y quién pierde</a></p></details>
+  <details><summary>¿Tendré que caminar más?</summary><p>En promedio no: {{n1(L.caminar)}} minutos a pie en hora pico contra {{n1(Lh.caminar)}} de hoy. Pero {{r2(Q.sin_parada)}} personas perderían una parada que tienen a menos de 800 metros.</p></details>
+  <details><summary>¿Por qué no más tren?</summary><p>El Insurgente resuelve la salida a la Ciudad de México y cuatro puntos del Valle. La mayoría de los viajes son cortos y dispersos, y para eso sirve el autobús. <a href="/#insurgente">Cómo se conectan</a></p></details>
+  <details><summary>¿Y la Línea 6 del Mexibús?</summary><p>Irá de Zinacantepec a Lerma, casi por donde pasan nuestras troncales M1 y M3. Si se construye, esas troncales deben usar su carril y su tarjeta, no duplicarlo. Cuesta unos <a href="https://www.infobae.com/mexico/2026/09/20/obras-de-la-linea-6-del-mexibus-en-toluca-empezaran-en-2027-asi-sera-la-ruta-que-conectara-zinacantepec-con-lerma/">4,561 millones</a>, más que el piloto de diez líneas.</p></details>
+  <details><summary>¿Y el corredor Toluca-Metepec-Tenango?</summary><p>Es del Estado y se parece a lo que proponemos: <a href="https://www.milenio.com/policia/semov-formaliza-operacion-del-corredor-toluca-metepec-tenango">tres empresas en una sola concesión</a>, <a href="https://www.adn40.mx/mexico/2026-08-13/cambia-el-corredor-toluca-metepec-tenango-anuncian-medida-que-impactara-en-el-sur-del-edomex-desde-octubre-2026/">50 autobuses nuevos y carril confinado</a>. Se anunció para octubre de 2026 y no pudimos confirmar si ya opera. Nuestra red de hoy no lo incluye. Donde coincida con Matla, hay que sumarse a él y usar sus datos antes de comprar nada.</p></details>
+  <details><summary>¿Por qué eléctricos si son más caros?</summary><p>Gastan menos en energía y no echan humo. Si el dinero no alcanza, la primera etapa con autobuses Euro VI cuesta {{n0(S.primera_mixta.inversion)}} millones en vez de {{n0(S.primera.inversion)}}.</p></details>
+  <details><summary>¿Esto es del gobierno?</summary><p>No. Es una propuesta ciudadana independiente, hecha con datos públicos y ayuda de inteligencia artificial.</p></details>
+</section>
+
+<section class="hoja" id="descargas">
+  <h2>Llévatelo a tu junta</h2>
+  <p class="intro">Todo el proyecto, escrito para quien lo va a leer. El PDF trae el detalle y el PowerPoint se puede editar.</p>
+  <div class="bajar">
+    <div><h3>Gobierno</h3><p>Diagnóstico, costos, fases, leyes, financiamiento, indicadores y riesgos.</p><a class="boton" href="/descargas/matla-gobierno.pdf" download aria-label="PDF para gobierno">PDF</a><a class="boton" href="/descargas/matla-gobierno.pptx" download aria-label="PowerPoint para gobierno">PowerPoint</a></div>
+    <div><h3>Iniciativa privada</h3><p>Modelo de negocio, contratos, ingresos, flota, sensibilidad y oportunidades.</p><a class="boton" href="/descargas/matla-iniciativa-privada.pdf" download aria-label="PDF para iniciativa privada">PDF</a><a class="boton" href="/descargas/matla-iniciativa-privada.pptx" download aria-label="PowerPoint para iniciativa privada">PowerPoint</a></div>
+    <div><h3>Pasajeros</h3><p>Qué cambia en tu viaje, cuánto ahorras, todas las líneas y cómo exigirlo.</p><a class="boton" href="/descargas/matla-pasajeros.pdf" download aria-label="PDF para pasajeros">PDF</a><a class="boton" href="/descargas/matla-pasajeros.pptx" download aria-label="PowerPoint para pasajeros">PowerPoint</a></div>
+  </div>
+</section>
+</main>
+<!--pie-->
+<script type="module" src="/src/comun.ts"></script>
+</body>
+</html>

@@ -1,0 +1,3 @@
+[test]
+# Each app has its own install and its own CI job.
+pathIgnorePatterns = ["apps/matla/**"]

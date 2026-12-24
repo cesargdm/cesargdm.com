@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="es-MX">
+<head>
+<!--cabeza Matla: qué falla en el transporte de Toluca y cómo arreglarlo|Medio millón de personas usa el transporte del Valle de Toluca. Aquí está lo que falla, con datos, y una propuesta simulada con un millón de viajes al día.|/-->
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"CreativeWork","name":"Matla, una red de transporte para el Valle de Toluca","url":"https://transportedetoluca.cesargdm.com/","inLanguage":"es-MX","datePublished":"2026-12-22","about":"Transporte público en el Valle de Toluca","image":"https://transportedetoluca.cesargdm.com/og.jpg"}</script>
+<link rel="stylesheet" href="/src/paginas.css">
+</head>
+<body>
+<!--nav-->
+<section class="hero hoyh">
+  <picture><source srcset="/img/hoy.webp" media="(prefers-reduced-motion: reduce)"><img id="hoy-img" src="/img/calles.webp" width="1800" height="1125" alt="Mapa de los 622 recorridos actuales, casi todos amontonados en el centro de Toluca" fetchpriority="high"></picture>
+  <canvas id="hoy-red" aria-hidden="true"></canvas><canvas id="hoy-buses" aria-hidden="true"></canvas>
+  <div class="hero-t">
+    <h1>El transporte del Valle de Toluca no funciona</h1>
+    <p>515,000 personas dependen de él para ir a trabajar o estudiar. Este es su mapa: 622 recorridos, unas 310 rutas de ida y vuelta, amontonados en las mismas calles. Matla es una propuesta ciudadana independiente para arreglarlo.</p>
+    <p class="acciones"><a class="boton grande" href="#compara">Comparar las redes</a><a class="boton grande claro" href="/app/">Probar mi viaje</a></p>
+  </div>
+  <button id="pausa-hoy" class="pausa" aria-label="Pausar animación del mapa" hidden>Pausar</button>
+</section>
+
+<main id="contenido">
+<section class="hoja" id="problema">
+  <h2>Pagas dos veces, esperas de pie y llegas tarde</h2>
+  <div class="tres">
+    <p><b class="num">{{pc(mas60(R.censo.TRAB))}}</b>de quienes trabajan en el Valle y van en transporte público tardan más de una hora en llegar.</p>
+    <p><b class="num">{{'$'+n2(C.hoy_gasto)}}</b>gasta en promedio cada viaje, porque cada camión se paga aparte.</p>
+    <p><b class="num">244 de 622</b>recorridos pasan por un mismo tramo junto a la Terminal.</p>
+  </div>
+  <div class="dos-l">
+    <div><h3>Los camiones se enciman</h3><p>31 empresas compiten por los mismos pasajeros. Sobran unidades en Tollocan e Isidro Fabela y faltan en las orillas: en la simulación, {{pc1(H.dejados)}} de la gente no cabe en el primer camión.</p></div>
+    <div><h3>Las cuentas no coinciden</h3><p>Los operadores hablan de <a href="https://diarioportal.com/economia-y-trabajo/tarifazo-o-paro-de-transporte-publico-amagan-al-gem-y-a-usuarios">2,400 unidades</a> en el Valle y el <a href="https://copladem.edomex.gob.mx/sites/copladem.edomex.gob.mx/files/files/pdf/Planes%20y%20programas/Mpales-2025-2027/PDM_2025-2027_TOLUCA.pdf#page=202">plan municipal</a>, de unas 4,000 solo en Toluca. Los datos oficiales dicen que cada recorrido pasa cada 5 minutos, el mismo dato para los 622.</p></div>
+    <div><h3>El tráfico cuesta años</h3><p>Quien usa transporte público en la zona de Toluca pierde 182 horas al año en el tráfico, que valen $7,956 por persona, según el <a href="https://imco.org.mx/costo-del-trafico-2026/">IMCO</a>.</p></div>
+    <div><h3>Todos respiramos el humo</h3><p>Calculamos que la red quema unos {{n0(A.litros)}} millones de litros de diésel al año. Entre enero y abril de 2026 hubo <a href="https://adnoticias.mx/dias-de-aire-contamiado-en-toluca/">120 días con partículas PM2.5 fuera de norma</a>.</p></div>
+  </div>
+</section>
+
+<section class="hero sol" id="solucion">
+  <video id="fondo" autoplay muted loop playsinline preload="none" poster="/video/fondo.jpg" aria-hidden="true" tabindex="-1"><source src="/video/fondo.mp4" type="video/mp4"></video>
+  <div class="hero-t">
+    <h2>Matla: una sola red para todo el Valle</h2>
+    <p>{{l6.length}} líneas de autobuses eléctricos en 16 municipios, con una tarjeta y un pasaje de $13 que incluye los transbordos.</p>
+    <p class="acciones"><a class="boton grande" href="/laboratorio/">Probar la simulación</a><a class="boton grande claro" href="#video">Ver el video</a></p>
+  </div>
+  <button id="pausa" class="pausa" aria-label="Pausar video de fondo">Pausar</button>
+</section>
+
+<section class="hoja">
+  <figure class="compara" id="compara" style="margin:0">
+    <img src="/img/matla.webp" width="1800" height="1125" alt="Mapa de las {{l6.length}} líneas de Matla: cinco troncales de color y líneas locales por zona" loading="lazy">
+    <img class="antes" src="/img/hoy.webp" width="1800" height="1125" alt="Mapa de los 622 recorridos actuales, concentrados en el centro de Toluca" loading="lazy">
+    <span class="et izq">Hoy, unas 310 rutas</span><span class="et der">Matla, {{l6.length}} líneas</span>
+    <input type="range" min="0" max="100" value="50" aria-label="Comparar la red de hoy con Matla"><i aria-hidden="true"></i>
+  </figure>
+</section>
+
+<section class="hoja" id="calle">
+  <h2>Así se vería en tu calle</h2>
+  <p class="intro">Pusimos las estaciones sobre fotos de calles de aquí. <a href="/diseno/">Ver las {{RENDERS.length}} calles y el diseño</a></p>
+  <div class="renders">{{renders(RENDERS.slice(0, 1))}}</div>
+</section>
+
+<section class="hoja" id="ahorro">
+  <h2>Lo que se ahorra el Valle</h2>
+  <p class="cifra num">{{'$'+r3(A.valle)}} millones<small>al año dejarían de gastar los pasajeros, según nuestra estimación, con el mismo número de viajes y medio pasaje para estudiantes, personas mayores y personas con discapacidad.</small></p>
+  <div class="cuatro">
+    <p><b class="num">{{'$'+n0(15*44*12)}}</b>al año si viajas a diario y tomas dos camiones. Si tomas uno, como {{pc(Q.un_pasaje)}} de los pasajeros, son {{'$'+n0(44*12)}}.</p>
+    <p><b class="num">{{'$'+r2(E.transbordo)}} millones</b>de ese ahorro vienen solo de no cobrar el transbordo. Eso se podría hacer con las rutas de hoy, si se compensa a los operadores.</p>
+    <p><b class="num">{{n0(A.litros)}} millones</b>de litros de diésel que ya no se queman.</p>
+    <p><b class="num">{{r2(A.co2*1000)}} t</b>menos de CO₂ al año, ya contando la electricidad.</p>
+  </div>
+  <p class="pie">El diésel y el CO₂ suponen los kilómetros que pagan los pasajes de hoy. Si hoy circulan 2,400 unidades, como dicen los operadores, sería {{pc(2400/A.buses_hoy)}} de ese diésel y {{pc((A.co2_hoy*2400/A.buses_hoy-A.co2_matla)/A.co2)}} de ese CO₂. Este dinero sale de operar con menos kilómetros; <a href="/caso/">construir la red cuesta aparte</a>.</p>
+  <p style="margin-top:36px"><a class="boton grande" href="/caso/">Calcular tu ahorro</a></p>
+</section>
+
+<section class="hoja">
+  <h2>El mismo martes, en las dos redes</h2>
+  <p class="intro">Simulamos los viajes de un martes en la red actual y en Matla. Estos son los resultados, también donde Matla queda peor. El tiempo casi no cambia: si hoy los camiones pasan cada 10 minutos en vez de 12, la red actual ya sería más rápida.</p>
+  <div class="rueda"><table class="res num mide"><thead><tr><th scope="col"><span class="oculto">Indicador</span></th><th scope="col">Hoy</th><th scope="col">Matla</th><th scope="col">Cambio</th></tr></thead><tbody id="res"></tbody></table></div>
+  <p class="pie">Autobuses de hoy: 2,400 según los operadores, hasta {{n0(H.en_ruta_max)}} en nuestra simulación. Con la cifra baja, Matla no reduciría el número de autobuses. <a href="#metodo">Ver supuestos</a></p>
+</section>
+
+<section class="hoja" id="quien">
+  <h2>No todos ganan</h2>
+  <p class="intro">{{pc(Q.mas_rapido5)}} de los viajes en hora pico ahorra más de 5 minutos. Pero {{pc(Q.mas_lento)}} tarda más que hoy, y {{pc1(Q.mas_lento5)}} pierde más de 5 minutos.</p>
+  <div class="ancha">{{G.tabla(['En hora pico, por viaje', 'Tiempo, min', 'Gasto', 'Salen perdiendo', 'Con el piloto cerca'], [Q.total, { ...Q.escolaridad[0], n: 'Zonas con menos escolaridad' }, { ...Q.escolaridad[4], n: 'Zonas con más escolaridad' }, Q.rural, Q.indigena, ...Q.municipios.filter((x) => x.min > 0)].map((x) => [x.n, `<span class="${x.min > 0 ? 'peor' : 'mejor'}">${x.min > 0 ? '+' : '−'}${n1(Math.abs(x.min))}</span>`, '<span class="junto">−$' + n2(-x.pesos) + '</span>', pc(x.pierden), pc(x.piloto)])).replace('class="res num"', 'class="res num mide"')}}</div>
+  <p class="pie">Salen perdiendo cuando el tiempo extra vale más que el dinero que ahorran. {{r2(Q.sin_parada)}} personas perderían una parada que hoy tienen a menos de 800 metros y {{r2(Q.con_parada)}} ganarían una. Agregamos 15 líneas solo para reducir esas pérdidas, aunque cuestan más de lo que recuperan.</p>
+  <div class="prosa sub2"><p>En las zonas con menos escolaridad, {{pc(Q.escolaridad[0].pesos_unir / Q.escolaridad[0].pesos)}} del ahorro en pasajes viene de unir el pago. Eso se puede hacer con las rutas de hoy.</p><p>Fuera de la hora pico Matla es más lenta: de 9 a 13 h el viaje tarda {{n1(M.min_franja[1] - H.min_franja[1])}} minutos más que hoy, y después de las 20 h, {{n1(M.min_franja[3] - H.min_franja[3])}}.</p></div>
+</section>
+
+<section class="oscura" id="insurgente"><div class="hoja">
+  <h2>El Insurgente cruza. Matla reparte</h2>
+  <p class="intro">El tren ya llega a Observatorio y mueve a unas <a href="https://elvalle.com.mx/2026/11/17/enfrentan-usuarios-de-el-insurgente-15-dias-sin-escaleras-electricas/">51,000 personas al día</a>. Es la mejor pieza de transporte que tiene el Valle, pero solo para en cuatro puntos. Lo difícil es llegar a ellos.</p>
+  <div class="riel" aria-hidden="true"><i style="left:0"></i><i style="left:25.5%"></i><i style="left:51%"></i><i style="left:76.5%"></i></div>
+  <div class="est">{{TREN.est.map((e) => `<div><h3>${e.n}</h3><p>${e.lineas.length === 1 ? 'Una línea' : e.lineas.length + ' líneas'} de Matla, ${e.autobuses_h} salidas por hora en la mañana.</p><div class="cods">${e.lineas.map((c) => { const l = l6.find((x) => x.cod === c); return `<span class="cod${l.col === '#F2A100' ? ' ambar' : ''}" style="--c:${l.col}">${c}</span>` }).join('')}</div></div>`).join('')}}</div>
+  <h3 class="sub2">Cómo trabajan juntos</h3>
+  <div class="dos-l">
+    <div><h3>El tren es el expreso</h3><p>La troncal M3 sigue el mismo eje y pasa junto a las cuatro estaciones, con paradas cada {{n0(P.M.ahora)}} metros, más o menos. Para ir lejos tomas el tren; para lo de en medio, M3.</p></div>
+    <div><h3>Dejas el coche en casa</h3><p>Los estacionamientos de las estaciones <a href="https://www.milenio.com/policia/tren-interurbano-sube-tarifa-estacionamiento-cuanto-costara">se llenan antes de las 9</a>. En Toluca Centro no hay. Con Matla, {{r2(TREN.est[1].pob30.matla)}} personas viven a 30 minutos o menos de esa estación en autobús, contra {{r2(TREN.est[1].pob30.base)}} de hoy.</p></div>
+    <div><h3>Una tarjeta, un descuento</h3><p>El tren se paga con la tarjeta de la Ciudad de México y no descuenta el camión. Proponemos que la misma tarjeta abra los dos y que el transbordo no se cobre completo.</p></div>
+    <div><h3>Horarios que se esperan</h3><p>El último autobús de cada estación sale después del último tren. Si el tren se retrasa, el autobús espera y la app avisa.</p></div>
+  </div>
+  <div class="cuatro">
+    <p><b class="num">{{pc(TREN.gente.base[30])}} → {{pc(TREN.gente.matla[30])}}</b>del Valle a 30 minutos o menos de una estación.</p>
+    <p><b class="num">{{n0(M.tren)}}</b>viajes al día usan el tren solo dentro del Valle en la simulación.</p>
+    <p><b class="num">$15 a $20</b><a href="https://www.cronica.com.mx/metropoli/2026/12/14/tren-interurbano-mexico-toluca-reporte-sobre-mantenimiento-en-la-via/">cuesta el tren</a> entre estaciones del Valle. A Observatorio, $90 desde Toluca Centro.</p>
+    <p><b class="num">719</b>personas caben en un tren, casi cinco articulados.</p>
+  </div>
+  <p class="pie" style="margin-top:36px">Lo que falta: Zinacantepec queda con una sola línea, que pasa cada 5 minutos, y en Metepec la mejora es corta: de {{r2(TREN.est[2].pob30.base)}} a {{r2(TREN.est[2].pob30.matla)}} personas a 30 minutos o menos. La terminal de Toluca Centro tendría {{n0(TREN.est[1].autobuses_h)}} salidas por hora en la mañana, y no está diseñada ni presupuestada. La simulación tampoco incluye los viajes a la Ciudad de México, que cargarían más estas líneas.</p>
+</div></section>
+
+<section class="hoja" id="lab">
+  <h2>Cámbiala tú y mira qué pasa</h2>
+  <p class="intro">Quita los carriles, sube el tráfico o cierra una línea. El laboratorio vuelve a simular un millón de viajes en tu navegador en menos de un segundo.</p>
+  <a class="lab-v" href="/laboratorio/"><img src="/img/laboratorio.webp" width="1600" height="840" alt="Laboratorio de Matla con el mapa de autobuses en movimiento y los controles de la red" loading="lazy"><span class="boton grande">Abrir el laboratorio</span></a>
+</section>
+
+<section class="hoja" id="piloto">
+  <h2>Primero contar y unir el pago. Luego, diez líneas</h2>
+  <p class="intro">Matla no se paga sola. Con lo que pudimos medir, el piloto devuelve {{'$'+n2(S.piloto.bc)}} por cada peso y la red completa, {{'$'+n2(S.ligera.bc)}}. Es un servicio público que necesita subsidio, y antes de gastar hay que comprobar los supuestos.</p>
+  <div class="cuatro">
+    <p><b class="num">{{r2(S.piloto.inversion)}} M</b>de pesos de inversión, con carriles ligeros.</p>
+    <p><b class="num">{{n0(S.piloto.flota)}}</b>autobuses eléctricos.</p>
+    <p><b class="num">{{r2(S.piloto.asc*M.ascensos)}}</b>ascensos cada día entre semana.</p>
+    <p><b class="num">{{r2(S.piloto.costo_anual-S.piloto.ingreso)}} M</b>al año de dinero público, además de los pasajes.</p>
+  </div>
+  <p style="margin-top:36px;display:flex;flex-wrap:wrap;gap:8px"><a class="boton grande" href="/plan/">Ver el plan</a> <a class="boton grande claro2" href="/plan/#operadores">Tengo una ruta o manejo</a></p>
+</section>
+
+<section class="hoja ancho" id="video">
+  <h2>La red en movimiento, de viernes a domingo</h2>
+  <video class="cine" controls playsinline preload="none" poster="/video/matla.jpg"><source src="/video/matla.mp4" type="video/mp4"></video>
+  <p class="pie">Cada autobús sigue calles reales. Cada punto representa a 10 personas. Las cifras de esta página son de un martes. <a href="/simulador/?dia=4&hora=6.5">Verlo en vivo en el simulador</a></p>
+</section>
+
+<section class="troncales" id="lineas">
+  <div class="hoja"><h2>Cinco troncales con nombre del Valle</h2><p class="intro">Llevan carril exclusivo en {{pc(1-C.angosto)}} de su recorrido. En el resto la calle es angosta y van con los autos. Las líneas locales entran y salen de esos carriles, así que muchos viajes evitan un transbordo.</p></div>
+  <div id="troncales"></div>
+  <div class="hoja"><h3>Encuentra tu línea</h3><label class="oculto" for="bl">Buscar</label><input id="bl" class="campo" type="search" placeholder="Colonia, calle o número de línea" autocomplete="off"><div id="locales" class="locales"></div><button id="mas" class="boton claro2">Ver las {{l6.length}} líneas</button></div>
+</section>
+
+{{FLOTA}}
+
+<section class="hoja" id="semana">
+  <h2>El Valle cambia con la hora y con el día</h2>
+  <p class="intro">El lunes pesa el tianguis de Metepec; el viernes, el Mercado Juárez; el domingo, los muebles y zapatos de San Mateo Atenco. La red ajusta sus salidas cada día.</p>
+  <div class="semana"><div><label for="zona">Llegadas en transporte público a</label><select id="zona" class="campo"></select><div id="calor" class="mapa-calor num"></div><p id="calor-t" class="pie num" aria-live="polite"></p></div>
+  <div><h3>Autobuses por día</h3><div id="dias" class="barras num"></div></div></div>
+</section>
+
+<section class="hoja" id="tarifa">
+  <div class="dos"><div><h2>$13 con transbordos por 90 minutos</h2>
+  <p class="intro">Pagas una vez y cambias de autobús sin volver a pagar. Hoy, quien toma dos camiones paga al menos $28.</p>
+  <dl class="precios num"><div><dt>General</dt><dd>$13</dd></div><div><dt>Estudiantes, personas mayores y personas con discapacidad</dt><dd>$6.50</dd></div><div><dt>Gasto promedio hoy, por viaje</dt><dd>{{"$"+n2(C.hoy_gasto)}}</dd></div></dl>
+  <p>Para quien viaja dos veces al día, 22 días al mes, son unos {{"$"+r3(A.mes)}} menos cada mes.</p></div>
+  <div class="mesa"><div id="tarjeta" class="tarjeta3d"></div><div class="mini" role="group" aria-label="Diseño de la tarjeta" id="disenos"></div></div></div>
+</section>
+
+<section class="hoja" id="mas-paginas">
+  <h2>Todo el proyecto, a detalle</h2>
+  <div class="paginas">
+    <a href="/caso/" style="--b:#0B3B30;--t:#fff"><img src="/img/previa-caso.webp" width="1200" height="750" alt="" loading="lazy"><b>El caso económico</b><span>Cuánto cuesta, cuánto ahorra y cuánto dinero público necesita.</span></a>
+    <a href="/diseno/" style="--b:#0F1C2E;--t:#fff"><img src="/img/previa-diseno.webp" width="1200" height="750" alt="" loading="lazy"><b>El diseño</b><span>Autobuses, calles, paradas y estaciones con medidas.</span></a>
+    <a href="/app/" style="--b:#1769E0;--t:#fff"><img src="/img/previa-app.webp" width="1200" height="750" alt="" loading="lazy"><b>La app</b><span>Un prototipo que ya planea viajes en la red.</span></a>
+    <a href="/plan/" style="--b:#E3F4ED"><img src="/img/previa-plan.webp" width="1200" height="750" alt="" loading="lazy"><b>El plan</b><span>Fases, operadores, riesgos y quién decide.</span></a>
+    <a href="/plan/#descargas" style="--b:#EFF3F7"><img src="/img/previa-descargas.webp" width="1200" height="750" alt="" loading="lazy"><b>Descargas</b><span>PDF y PowerPoint para gobierno, empresas y pasajeros.</span></a>
+  </div>
+</section>
+
+<section class="hoja" id="metodo">
+  <h2>Cómo lo calculamos</h2>
+  <p class="intro">Matla es una propuesta ciudadana independiente. No es un proyecto oficial ni está avalada por el Gobierno del Estado de México o los municipios.</p>
+  <p class="prosa"><a href="/metodologia/">Ver las fórmulas, los parámetros, la literatura y el código</a></p>
+  <details open><summary>Datos</summary><ul id="fuentes">
+    <li><a href="https://www.inegi.org.mx/programas/ccpv/2020/">Censo de Población y Vivienda 2020, INEGI</a>: población por zona, a qué municipio viaja la gente, en qué medio y cuánto tarda.</li>
+    <li><a href="https://www.inegi.org.mx/app/mapa/denue/">DENUE, INEGI</a>: 128,756 establecimientos para ubicar empleos, escuelas y comercios.</li>
+    <li><a href="https://datos.movimex.gob.mx/gtfs/toluca.gtfs.zip">Derroteros de la Secretaría de Movilidad</a>, octubre de 2025: 622 recorridos de 31 empresas, cada uno en un solo sentido. Juntando ida y vuelta quedan 314 rutas.</li>
+    <li><a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>: calles, sentidos, edificios y nombres.</li>
+    <li>Precios y fichas de autobuses eléctricos comprados en México (<a href="https://www.metrobus.cdmx.gob.mx/">Metrobús</a>, Mexibús, Taruk) y costo por kilómetro de las líneas del Mexibús.</li></ul></details>
+  <details><summary>Simulación</summary><p>Dividimos los 16 municipios en 1,088 zonas y estimamos los viajes entre ellas. Ajustamos el modelo al Censo: da {{n1(BL.TRAB.min)}} minutos al trabajo contra {{n1(R.censo.TRAB.min.publico)}} en la encuesta, y {{n1(BL.ESC.min)}} contra {{n1(R.censo.ESC.min.publico)}} a la escuela, donde exagera.</p><p>Un algoritmo probó más de mil recorridos posibles y eligió la combinación que más tiempo ahorra por autobús. Al final agregó 15 líneas para quienes salían perdiendo. Después movimos a cada grupo de 10 personas durante siete días: camina a la parada, espera, sube si hay lugar y transborda. Las {{n0(P.sitios)}} paradas se revisaron contra el mapa de calles: ninguna queda en un puente, una rampa o encima de un cruce. Falta revisarlas en la calle. La red incluye las cuatro estaciones del tren El Insurgente en el Valle.</p></details>
+  <details><summary>Supuestos y límites</summary><ul>
+    <li>No hay un conteo público de autobuses. La simulación usa {{n0(H.en_ruta_max)}}, con salidas cada 12 minutos como máximo por recorrido, más seguidas donde se llenan, y unidades de 50 lugares; los pasajes de hoy alcanzan para pagar unos {{r2(A.buses_hoy)}}. Los operadores reportan <a href="https://diarioportal.com/economia-y-trabajo/tarifazo-o-paro-de-transporte-publico-amagan-al-gem-y-a-usuarios">2,400 en el Valle</a> y el municipio, <a href="https://copladem.edomex.gob.mx/sites/copladem.edomex.gob.mx/files/files/pdf/Planes%20y%20programas/Mpales-2025-2027/PDM_2025-2027_TOLUCA.pdf#page=202">unos 4,000 en 317 rutas</a>. Con menos unidades, la espera de hoy sería mayor que la simulada. Si en realidad pasaran cada 5 minutos, Matla sería más lenta que la red actual: {{n1(SE.base.matla.min)}} minutos contra {{n1(SE.hoy5.hoy.min)}}.</li>
+    <li>El Censo no pregunta por compras, trámites ni visitas. Sumamos un 40 % de viajes por esos motivos.</li>
+    <li>Las horas y los días son perfiles supuestos, no conteos. También la asistencia a tianguis, mercados y futbol.</li>
+    <li>Las dos redes van a 22.2 km/h, la velocidad que resulta de los datos oficiales, y a 24 km/h donde hay carril exclusivo. El modelo no simula choques ni bloqueos. La lluvia se puede probar en el laboratorio.</li>
+    <li>La distancia a pie es la línea recta más un 25 % de rodeo, no la ruta por la banqueta.</li>
+    <li>La troncal M1 sigue el corredor de la Línea 6 del Mexibús, prevista para 2028. Aquí lleva menos pasajeros que en la proyección oficial porque otras líneas comparten su carril.</li>
+    <li>La inversión completa, {{n0(C.capex_total)}} millones, calcula las obras a 88 millones por kilómetro. La Línea 6 del Mexibús se anuncia en unos 139, así que hay otra cuenta con ese costo y una con carriles ligeros. <a href="/caso/#escenarios">Ver los escenarios</a></li>
+    <li>Operarla cuesta {{n0(C.opex_total)}} millones al año.</li></ul></details>
+  <details><summary>Quién lo hizo y quién lo revisó</summary><p>Lo hizo una persona de Toluca con ayuda de Claude, una inteligencia artificial, sin trabajo de campo. No hemos consultado a pasajeros, choferes, operadores ni a las comunidades otomíes y mazahuas del Valle.</p><p>Pedimos a otros agentes de IA que lo criticaran como ingenieros, economistas y especialistas en equidad. Encontraron errores serios: la comparación favorecía a Matla y el caso económico era demasiado optimista. Lo corregimos y volvimos a calcular todo. No sustituye la revisión de especialistas. <a href="/metodologia/#revision">Qué cambió</a></p></details>
+</section>
+</main>
+<!--pie-->
+<div id="globo" role="tooltip" hidden></div>
+<script type="module" src="/src/portada.ts"></script>
+</body>
+</html>

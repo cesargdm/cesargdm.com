@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="es-MX">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Simulador de Matla, transporte del Valle de Toluca</title>
+<meta name="description" content="Mapa con calles, autobuses y pasajeros del Valle de Toluca, a cualquier hora y cualquier día de la semana.">
+<link rel="canonical" href="https://transportedetoluca.cesargdm.com/simulador/">
+<meta property="og:type" content="website"><meta property="og:title" content="Simulador de Matla"><meta property="og:description" content="Sigue cualquier autobús del Valle de Toluca, a cualquier hora."><meta property="og:url" content="https://transportedetoluca.cesargdm.com/simulador/"><meta property="og:image" content="https://transportedetoluca.cesargdm.com/og.jpg"><meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#0B1322" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="/favicon.ico" sizes="32x32"><link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><link rel="manifest" href="/manifest.webmanifest">
+<link rel="stylesheet" href="/src/simulador.css">
+</head>
+<body>
+<div id="mapa" role="application" aria-label="Mapa de la simulación"></div>
+<h1 class="oculto">Simulador de Matla</h1>
+<aside id="izq" class="tarjeta"></aside>
+<section id="der" class="tarjeta" aria-live="off" hidden></section>
+<div id="capas" class="tarjeta" role="group" aria-label="Capas"></div>
+<section id="abajo" class="tarjeta" aria-label="Tiempo"></section>
+<div id="rotulo" aria-hidden="true"></div>
+<div id="aviso"><div><div class="marca" id="am"></div><div id="at">Cargando un día de viajes…</div></div></div>
+<noscript>El simulador necesita JavaScript.</noscript>
+<script type="module" src="/src/simulador.ts"></script>
+</body>
+</html>

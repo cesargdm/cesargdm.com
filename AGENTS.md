@@ -1,7 +1,8 @@
 # AGENTS.md
 
 Personal site (cesargdm.com): Astro 7 SSR + React 19 islands on Cloudflare Workers, Vanilla Extract
-styles, Lingui i18n (`en`, `es`). Single app: no backend service or database to run.
+styles, Lingui i18n (`en`, `es`). No backend service or database to run. `apps/*` are separate apps with
+their own install; `apps/matla/README.md` covers transportedetoluca.cesargdm.com.
 
 ## Commands
 
@@ -34,9 +35,10 @@ bunx wrangler ai models     # check the chat model id in src/lib/assistant.ts st
 ## Merge gate and deploy
 
 - `main` ruleset: PRs only, required checks **Test, Lint Check Format and Types** and **Build Site**
-  (branch must be up to date), code-owner review (`@cesargdm`), all review threads resolved.
+  (branch must be up to date), CodeQL, all review threads resolved.
 - Merging to `main` deploys: `.github/workflows/deploy.yml` builds and runs `wrangler deploy`. It also
   rebuilds daily (07:00 UTC) so the prerendered cards refresh. Never run `wrangler deploy` from a branch.
+- Merging changes under `apps/matla` also runs `.github/workflows/deploy-matla.yml`.
 - `routes` (the apex custom domain) are ignored by `wrangler deploy`, because the adapter generates
   its own `dist/server/wrangler.json`. They apply only via `wrangler triggers deploy --config wrangler.jsonc`.
   Keep `workers_dev: true` explicit: `triggers deploy` turns workers.dev off when the key is absent.

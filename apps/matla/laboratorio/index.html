@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="es-MX">
+<head>
+<!--cabeza Laboratorio de Matla: cambia la red y mira qué pasa|Cambia la frecuencia, los carriles o el tráfico y vuelve a simular un día de viajes del Valle de Toluca en tu navegador.|/laboratorio/-->
+<link rel="stylesheet" href="/src/laboratorio.css">
+</head>
+<body>
+<div id="mapa" role="application" aria-label="Mapa de la simulación"></div>
+<main id="panel" class="tarjeta">
+  <header><span id="marca"></span><nav aria-label="Otras páginas"><a href="/">Proyecto</a><a href="/simulador/">Simulador</a></nav></header>
+  <h1>Diseña tu propia red</h1>
+  <p class="sub">Cada cambio vuelve a simular un martes completo aquí, en tu navegador. <span id="margen"></span></p>
+  <div class="par" role="group" aria-label="Red" id="red"><button data-r="hoy">Hoy</button><button data-r="matla">Matla</button></div>
+  <div class="casos" role="group" aria-label="Escenarios" id="casos"></div>
+  <div id="controles"></div>
+  <button id="copiar" class="sec">Copiar enlace a este escenario</button>
+  <details><summary>Qué simplifica</summary><p>Mueve unos {{r2(M.viajes / 10)}} grupos de 10 personas. Cada quien camina a la parada que elegiría en un día normal y toma el primer autobús que le sirva. Si cierras una línea, sus pasajeros solo toman otra que pase por su parada y los deje en su bajada. Si no hay, se quedan sin viaje. Por eso los cambios grandes salen peor que en la realidad.</p><p>Aquí los grupos suben completos o esperan al siguiente. Por eso cuenta más gente que no cupo.</p></details>
+</main>
+<section id="datos" class="tarjeta num" aria-live="polite" aria-label="Resultados"></section>
+<section id="abajo" class="tarjeta" aria-label="Hora">
+  <button id="play" aria-label="Pausar"></button><b id="hora" class="num"></b>
+  <div class="graf"><div class="leyenda"><span id="ley"></span></div><svg id="curva" viewBox="0 0 1170 70" preserveAspectRatio="none" aria-hidden="true"></svg><input id="rango" type="range" min="285" max="1455" aria-label="Hora del día"><i id="cur"></i><div class="horas num" id="horas"></div></div>
+</section>
+<noscript>El laboratorio necesita JavaScript.</noscript>
+<script type="module" src="/src/laboratorio.ts"></script>
+</body>
+</html>
