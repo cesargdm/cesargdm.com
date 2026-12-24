@@ -12,6 +12,14 @@ rng = np.random.default_rng(2020)
 net = pickle.load(open(OUT / "design.pkl", "rb"))["net"]
 CAP = {"A18": 160, "E12": 90, "E9": 60}
 TRAINCAP = 719
+
+
+def exclusivo(g):
+    """parte de cada tramo entre paradas que va por carril exclusivo"""
+    c = np.r_[0, np.cumsum(np.diff(g["cum"]) * g["ex"])]
+    return np.diff(np.interp(g["sd"], g["cum"], c)) / np.diff(g["sd"])
+
+
 LN = [
     Line(l["id"] + s, l["g"][d]["sxy"], l["g"][d]["st"], l["h"], d=d) for l in net for d, s in enumerate("><")
 ] + train()
@@ -20,6 +28,8 @@ start = np.r_[0, np.cumsum([len(l.xy) for l in LN])]
 cap = np.array([CAP[l["veh"]] for l in net for _ in "ab"] + [TRAINCAP] * 2)
 trunkld = np.array([l["id"][0] == "M" for l in net for _ in "ab"] + [True] * 2)
 BASE = "base" in sys.argv
+REGULA = 5  # min en la terminal al final de cada vuelta, en las dos redes
+SENT = 1 if BASE else 2  # Matla programa las dos direcciones juntas; de hoy cada derrotero es una dirección
 args = [int(x) for x in sys.argv[1:] if x.isdigit()]
 if (
     BASE
@@ -27,19 +37,23 @@ if (
     import importlib
 
     b = importlib.import_module("05_baseline")
+    b.HEAD = next((int(x[4:]) for x in sys.argv if x.startswith("cada")), b.HEAD)
     LN = b.mk(b.SPEED, b.HEAD)
     nLD = len(LN)
     start = np.r_[0, np.cumsum([len(l.xy) for l in LN])]
     cap = np.array([50] * (nLD - 2) + [TRAINCAP] * 2)
     trunkld = np.array([False] * (nLD - 2) + [True] * 2)
+    EX = np.r_[np.zeros(start[-1] - 8), np.ones(8)]
+else:
+    EX = np.concatenate([np.r_[exclusivo(g), 0] for l in net for g in l["g"]] + [np.ones(8)])
 AMK = 0.22 * D["TRAB"] + 0.30 * D["ESC"] + 0.05 * D["OTRO"]
-o = assign(LN, AMK, True)
+o = assign(LN, AMK, True, pago=PAGO if BASE else 0)
 m, _ = summarize(o, AMK)
 print(m)
 pred = o["pred"]
 accd = o["accd"]
 S = o["S"]
-inv = o["inv"]
+cell = o["inv"]
 oS, oL = o["oS"], o["oL"]
 line = o["line"]
 POP = Z.POBTOT.values.astype(float)
@@ -99,7 +113,11 @@ def legs(O, De, pred, accd, S, oS, oL, line, N, WALK):
 
 
 @njit(cache=True)
-def simulate(rld, rt0, start, cap, trunk, T, ptr, B, Al, W, last, t0, fac, seed):
+def simulate(rld, rt0, start, cap, trunk, EX, T, ptr, B, Al, W, last, t0, fac, seed, cell):
+    """la gente aborda el primer autobús que pase por su parada y la deje en su bajada sin tardar mucho más que su línea"""
+    B = B.copy()
+    Al = Al.copy()
+    mark = np.full(cell.max() + 1, -1, np.int64)
     np.random.seed(seed)
     nR = len(rld)
     nA = len(t0)
@@ -110,7 +128,6 @@ def simulate(rld, rt0, start, cap, trunk, T, ptr, B, Al, W, last, t0, fac, seed)
     arr = np.zeros(off[-1], np.float32)
     ld = np.zeros(off[-1], np.int16)
     bd = np.zeros(off[-1], np.int16)
-    left = np.zeros(nS, np.int64)
     h = [(0.0, 0, 0)]
     heapq.heappop(h)
     leg = ptr[:-1].copy()
@@ -136,7 +153,7 @@ def simulate(rld, rt0, start, cap, trunk, T, ptr, B, Al, W, last, t0, fac, seed)
     while len(h):
         t, ty, x = heapq.heappop(h)
         if ty == 0:
-            p = B[leg[x]]
+            p = cell[B[leg[x]]]
             ready[x] = t
             nx[x] = -1
             if qh[p] < 0:
@@ -166,28 +183,47 @@ def simulate(rld, rt0, start, cap, trunk, T, ptr, B, Al, W, last, t0, fac, seed)
         nb = 0
         lastst = p == start[l + 1] - 1
         if not lastst:
-            while qh[p] >= 0 and onb[r] < cap[l]:
-                a = qh[p]
-                qh[p] = nx[a]
-                z = off[r] + Al[leg[a]] - start[l]
-                nx[a] = head[z]
-                head[z] = a
-                onb[r] += 1
-                nb += 1
-                wait[a] += t - ready[a]
-                lrun[leg[a]] = r
-            a = qh[p]
+            c = cell[p]
+            for z in range(start[l + 1] - 1, p, -1):
+                mark[cell[z]] = z
+            pv = -1
+            a = qh[c]
             while a >= 0:
-                den[a] += 1
-                a = nx[a]
+                nn = nx[a]
+                g = leg[a]
+                z = Al[g] if B[g] == p else mark[cell[Al[g]]]
+                sirve = z > p and T[z] - T[p] <= 1.2 * (T[Al[g]] - T[B[g]]) + 2
+                if sirve and onb[r] < cap[l]:
+                    if pv < 0:
+                        qh[c] = nn
+                    else:
+                        nx[pv] = nn
+                    if qt[c] == a:
+                        qt[c] = pv
+                    B[g] = p
+                    Al[g] = z
+                    y = off[r] + z - start[l]
+                    nx[a] = head[y]
+                    head[y] = a
+                    onb[r] += 1
+                    nb += 1
+                    wait[a] += t - ready[a]
+                    lrun[g] = r
+                else:
+                    if sirve:
+                        den[a] += 1
+                    pv = a
+                a = nn
+            for z in range(start[l + 1] - 1, p, -1):
+                mark[cell[z]] = -1
         ld[q] = onb[r]
         bd[q] = nb
         if not lastst:
             dw = max(0.0, (nb - (18.0 if trunk[l] else 8.0)) * (0.35 if trunk[l] else 1.4)) / 60
-            f = 1.0 if trunk[l] else fac[min(29, int(t / 60))]
+            f = 1 + (fac[min(29, int(t / 60))] - 1) * (1 - EX[p])
             pos[r] = k + 1
             heapq.heappush(h, (t + dw + (T[p + 1] - T[p]) * f * bias[r] * (1 + 0.06 * np.random.randn()), 1, r))
-    return off, arr, ld, bd, end, wait, den, lrun
+    return off, arr, ld, bd, end, wait, den, lrun, B, Al
 
 
 def mix(n, comp):
@@ -270,6 +306,10 @@ def headways(ptr, B, Al, W, t0):
     H = np.zeros((nLD, 24))
     for l in range(nLD):
         H[l] = np.maximum(np.cumsum(L[start[l] : start[l + 1]], axis=0).max(0), 0)
+    if BASE:
+        out = np.clip(60 * cap[:, None] * 0.80 / np.maximum(H, 1), 1.5, b.HEAD)
+        out[-2:] = 15
+        return out, H
     H = np.maximum(H[0::2], H[1::2])
     out = np.zeros_like(H)
     hh = np.arange(24)
@@ -287,10 +327,10 @@ def headways(ptr, B, Al, W, t0):
 def runs(H):
     r = []
     for l in range(nLD):
-        t = 285.0 + rng.random() * 4
+        t = 285.0 + rng.random() * (b.HEAD if BASE else 4)
         while t < 1415:
             r.append((t, l))
-            t += H[l // 2][min(23, int(t / 60))]
+            t += H[l // SENT][min(23, int(t / 60))]
     r.sort()
     return np.array([x[1] for x in r]), np.array([x[0] for x in r])
 
@@ -337,152 +377,83 @@ def zpoint(z):
 
 
 T = o["T"]
-if "lab" in sys.argv:  # insumos del laboratorio web: las mismas personas en las dos redes, una de cada 10
-    rng = np.random.default_rng(2020)
-    O, Q, t0, U = trips(1)
+
+
+def laboratorio(H, O, Q, t0, ptr, B, Al, W, last):
+    """insumos del laboratorio web: una de cada 10 personas de un martes, con los intervalos ya reforzados"""
     s = np.sort(np.random.default_rng(1).choice(len(t0), len(t0) // STEP, replace=False))
     s = s[np.argsort(t0[s], kind="stable")]
-    ptr, B, Al, W, last = legs(O[s], Q[s], pred, accd, S, oS, oL, line, N, WALK)
-    ok = np.diff(ptr) > 0
-    nl = np.diff(ptr)[ok]
-    if BASE:
-        aa = np.repeat(np.arange(len(s)), np.diff(ptr))
-        hr = np.minimum(((t0[s][aa] + 15) // 60).astype(int), 23)
-        Lh = np.zeros((start[-1] + 1, 24))
-        np.add.at(Lh, (B, hr), STEP)
-        np.add.at(Lh, (Al, hr), -STEP)
-        Lh = np.cumsum(Lh[:-1], 0)
-        HH = np.array(
-            [
-                np.clip(
-                    60 * 50 * 0.8 / np.maximum(Lh[start[l] : start[l + 1]].max(0) - (Lh[start[l] - 1] if l else 0), 1),
-                    1,
-                    b.HEAD,
-                )
-                for l in range(nLD)
-            ]
-        )
-        HH[-2:] = 15
-        HH = np.maximum(HH, 1.0)
-    else:
-        q = json.load(open(OUT / "sim.json"))["dias"]["martes"]["interv"]
-        HH = np.array([q[l["id"]] for l in net for _ in "ab"] + [[15] * 24] * 2)
-    c4 = lambda x: np.round(np.asarray(x) * 4).clip(0, 255).astype("u1").tobytes()
+    s = s[np.diff(ptr)[s] > 0]
+    ix = np.concatenate([np.arange(ptr[a], ptr[a + 1]) for a in s])
+    B, Al = B[ix], Al[ix]
     ld = line[B]
+    assert cell.max() < 65536 and H.max() <= 25.5
+    t12 = lambda x: np.round(x * 12).astype("<u2").tobytes()
     raw = b"".join(
         [
-            np.array([0x4C41424D, nLD, start[-1], int(ok.sum()), len(B)], "<u4").tobytes(),
-            np.round(t0[s][ok] * 12).astype("<u2").tobytes(),
+            np.array([0x4C41424E, nLD, start[-1], len(s), len(B)], "<u4").tobytes(),
+            t12(t0[s]),
             ld.astype("<u2").tobytes(),
-            np.round(T * 12).astype("<u2").tobytes(),
+            t12(T),
+            t12(last[s]),
+            t12(W[ix]),
+            cell.astype("<u2").tobytes(),
             np.diff(start).astype("<u2").tobytes(),
             (B - start[ld]).astype("<u2").tobytes(),
             (Al - start[ld]).astype("<u2").tobytes(),
-            np.round(HH * 10).clip(0, 255).astype("u1").tobytes(),
-            nl.astype("u1").tobytes(),
-            c4(last[ok]),
-            c4(W),
+            np.round(np.repeat(H, SENT, 0) * 10).astype("u1").tobytes(),
+            np.round(EX * 255).astype("u1").tobytes(),
+            np.diff(ptr)[s].astype("u1").tobytes(),
         ]
     )
     n = "hoy" if BASE else "matla"
     (PUB / f"lab-{n}.bin").write_bytes(gzip.compress(raw, 9))
-    print(n, "personas", ok.sum(), "tramos", len(B), "MB", len(raw) / 1e6)
-    if BASE:
-        geo = []
-        si = []
-        for _, xy, d, _ in b.raw:
-            sd = np.linspace(0, d[-1], max(2, int(d[-1] / 330) + 1))
-            out = []
-            idx = []
-            for u, v in zip(sd, sd[1:]):
-                m = (d > u + 0.5) & (d < v - 0.5)
-                q = np.vstack(
-                    [[np.interp(u, d, xy[:, k]) for k in (0, 1)], xy[m], [np.interp(v, d, xy[:, k]) for k in (0, 1)]]
-                )
-                q = np.array(shapely.LineString(q).simplify(6).coords)
-                idx.append(len(out))
-                out += q[:-1].tolist()
-            idx.append(len(out))
-            out.append(q[-1].tolist())
-            lo, la = INV.transform(*np.array(out).T)
-            geo.append(
-                np.diff(np.round(np.column_stack([lo, la]) * 1e5).astype(int), axis=0, prepend=0).ravel().tolist()
+    print(n, "personas", len(s), "tramos", len(B), "MB", len(raw) / 1e6)
+    if not BASE:
+        return
+    geo = []
+    si = []
+    for _, xy, d, _ in b.raw:
+        sd = np.linspace(0, d[-1], max(2, int(d[-1] / 330) + 1))
+        out = []
+        idx = []
+        for u, v in zip(sd, sd[1:]):
+            m = (d > u + 0.5) & (d < v - 0.5)
+            q = np.vstack(
+                [[np.interp(u, d, xy[:, k]) for k in (0, 1)], xy[m], [np.interp(v, d, xy[:, k]) for k in (0, 1)]]
             )
-            si.append(idx)
-        json.dump(dict(geo=geo, si=si), open(PUB / "hoy.json", "w"), separators=(",", ":"))
-    sys.exit()
-for day in args or range(7):
+            q = np.array(shapely.LineString(q).simplify(6).coords)
+            idx.append(len(out))
+            out += q[:-1].tolist()
+        idx.append(len(out))
+        out.append(q[-1].tolist())
+        lo, la = INV.transform(*np.array(out).T)
+        geo.append(np.diff(np.round(np.column_stack([lo, la]) * 1e5).astype(int), axis=0, prepend=0).ravel().tolist())
+        si.append(idx)
+    json.dump(dict(geo=geo, si=si), open(PUB / "hoy.json", "w"), separators=(",", ":"))
+
+
+for day in [1] if "lab" in sys.argv else args or range(7):
     rng = np.random.default_rng([2020, day])
     tt = time.time()
     O, Q, t0, U = trips(day)
     ptr, B, Al, W, last = legs(O, Q, pred, accd, S, oS, oL, line, N, WALK)
     ok = np.diff(ptr) > 0
-    if not BASE:
-        H, Lh = headways(ptr, B, Al, W, t0)
-    if BASE:
-        rld = []
-        rt = []
-        aa = np.repeat(np.arange(len(t0)), np.diff(ptr))
-        hr = np.minimum(((t0[aa] + 15) // 60).astype(int), 23)
-        Lh = np.zeros((start[-1] + 1, 24))
-        np.add.at(Lh, (B, hr), 1)
-        np.add.at(Lh, (Al, hr), -1)
-        Lh = np.cumsum(Lh[:-1], 0)
-        pk = [
-            np.maximum(
-                Lh[start[l] : start[l + 1]].max(0) - Lh[start[l] - 1] if l else Lh[start[l] : start[l + 1]].max(0), 0
-            )
-            for l in range(nLD)
-        ]
-        HB = np.array([np.clip(60 * 50 * 0.8 / np.maximum(p, 1), 1, b.HEAD) for p in pk])
-        for l in range(nLD):
-            x = [285 + rng.random() * b.HEAD]
-            while x[-1] < 1400:
-                x.append(x[-1] + (HB[l][min(23, int(x[-1] / 60))] if l < nLD - 2 else 15))
-            rld += [l] * len(x)
-            rt += x
-        q = np.argsort(rt)
-        rld = np.array(rld)[q]
-        rt = np.array(rt)[q]
-        off, arr, ld, bd, end, wait, den, lrun = simulate(
-            rld, rt, start, cap, trunkld, T, ptr, B, Al, W, last, t0, fac, day
-        )
-        tend = arr[off[1:] - 1]
-        act = max(((rt <= x) & (tend >= x) & (rld < nLD - 2)).sum() for x in range(300, 1440, 20))
-        done = ok & (end > 0)
-        dur = end - t0
-        km = np.array([l.t[-1] / 60 * b.SPEED for l in LN])
-        r = dict(
-            viajes=int(ok.sum()),
-            apie=int((~ok).sum()),
-            sin_completar=int((ok & ~done).sum()),
-            min=float(dur[done].mean()),
-            mediana=float(np.median(dur[done])),
-            espera=float(wait[done].mean()),
-            transb=float((np.diff(ptr)[done] - 1).mean()),
-            mas60=float((dur[done] > 60).mean()),
-            dejados=float((den[ok] > 0).mean()),
-            en_ruta_max=int(act),
-            km=float(km[rld][rld < nLD - 2].sum()),
-            pico=m,
-        )
-        print(r)
-        json.dump(r, open(OUT / "sim_base.json", "w"))
-        continue
+    H, Lh = headways(ptr, B, Al, W, t0)
+    plan = B, Al
     for it in range(3):
         rld, rt = runs(H)
-        off, arr, ld, bd, end, wait, den, lrun = simulate(
-            rld, rt, start, cap, trunkld, T, ptr, B, Al, W, last, t0, fac, day
+        off, arr, ld, bd, end, wait, den, lrun, B, Al = simulate(
+            rld, rt, start, cap, trunkld, EX, T, ptr, *plan, W, last, t0, fac, day, cell
         )
-        # refuerza las líneas y horas donde queda gente en el andén
+        # refuerza las líneas y horas donde queda gente en el andén, con la misma regla en las dos redes
         mxl = np.maximum.reduceat(ld, off[:-1])
         hr = np.minimum((rt / 60).astype(int), 23)
         full = np.zeros((nLD, 24))
         nr = np.zeros((nLD, 24))
         np.add.at(full, (rld, hr), mxl >= cap[rld])
         np.add.at(nr, (rld, hr), 1)
-        sh = full / np.maximum(nr, 1)
-        sh = np.maximum(sh[0::2], sh[1::2])
+        sh = (full / np.maximum(nr, 1)).reshape(-1, SENT, 24).max(1)
         print(
             "  it",
             it,
@@ -493,32 +464,65 @@ for day in args or range(7):
             flush=True,
         )
         if it < 2:
-            H[:-1] = np.maximum(H * np.where(sh > 0.05, 1 - 0.45 * np.minimum(sh, 0.6), 1), 1.5)[:-1]
+            k = -2 // SENT
+            H[:k] = np.maximum(H * np.where(sh > 0.05, 1 - 0.45 * np.minimum(sh, 0.6), 1), 1.5)[:k]
+    if "lab" in sys.argv:
+        laboratorio(H, O, Q, t0, ptr, *plan, W, last)
+        sys.exit()
+    done = ok & (end > 0)
+    dur = end - t0
+    todos, tt_ = np.where(ok, dur, last), done | ~ok  # quien camina todo el viaje también cuenta
+    comun = dict(
+        viajes=int(ok.sum()),
+        apie=int((~ok).sum()),
+        sin_completar=int((ok & ~done).sum()),
+        min=float(dur[done].mean()),
+        min_todos=float(todos[tt_].mean()),
+        min_franja=[
+            float(todos[tt_ & (t0 >= a * 60) & (t0 < z * 60)].mean()) for a, z in ((6, 9), (9, 13), (13, 20), (20, 25))
+        ],
+        mediana=float(np.median(dur[done])),
+        espera=float(wait[done].mean()),
+        transb=float((np.diff(ptr)[done] - 1).mean()),
+        mas60=float((dur[done] > 60).mean()),
+        dejados=float((den[ok] > 0).mean()),
+        motivo={
+            k: dict(
+                min=float(dur[q].mean()),
+                mas30=float((dur[q] > 30).mean()),
+                mas60=float((dur[q] > 60).mean()),
+            )
+            for u, k in enumerate(D)
+            for q in [done & (U == u)]
+            if q.any()
+        },
+    )
     tend = arr[off[1:] - 1]
+    bus = rld < nLD - 2
+    comun["horas"] = float((tend - rt + REGULA)[bus].sum() / 60)
+    if BASE:
+        km = np.array([l.t[-1] / 60 * b.SPEED for l in LN])
+        r = comun | dict(
+            en_ruta_max=int(max(((rt <= x) & (tend >= x) & (rld < nLD - 2)).sum() for x in range(300, 1440, 20))),
+            km=float(km[rld][rld < nLD - 2].sum()),
+            pico=m,
+        )
+        print(r)
+        json.dump(r, open(OUT / f"hoy_{b.HEAD}_{day}.json", "w"))
+        if day == 1:
+            np.save(OUT / f"interv_hoy_{b.HEAD}.npy", H)
+        continue
     veh, cnt = vehicles(rld, rt, tend)
     km = np.array([l["g"][d]["km"] for l in net for d in (0, 1)] + [21.0] * 2)
     act = np.array(
         [[((rt <= x) & (tend >= x) & (rld // 2 == l)).sum() for x in range(300, 1440, 30)] for l in range(len(net))]
     )
     fl = {net[l]["id"]: cnt.get(l, 0) for l in range(len(net))}
-    done = ok & (end > 0)
-    dur = end - t0
-    served = ok.sum()
     vkm = {
         v: float(km[rld][[i for i, x in enumerate(rld) if x < nLD - 2 and net[x // 2]["veh"] == v]].sum()) for v in CAP
     }
-    seat = (km[rld] * cap[rld])[rld < nLD - 2].sum()
-    metrics[DAYS[day]] = dict(
-        viajes=int(ok.sum()),
-        apie=int((~ok).sum()),
-        sin_completar=int((ok & ~done).sum()),
+    metrics[DAYS[day]] = comun | dict(
         ascensos=int((lrun >= 0).sum()),
-        min=float(dur[done].mean()),
-        mediana=float(np.median(dur[done])),
-        espera=float(wait[done].mean()),
-        transb=float((np.diff(ptr)[done] - 1).mean()),
-        mas60=float((dur[done] > 60).mean()),
-        dejados=float((den[ok] > 0).mean()),
         salidas=int((rld < nLD - 2).sum()),
         flota=int(sum(fl.values())),
         en_ruta_max=int(act.sum(0).max()),

@@ -1,7 +1,9 @@
 """Caso económico: ahorros, costo por línea, primera etapa que se paga, sensibilidad. Todo en pesos de 2026, sin IVA recuperable ni inflación."""
 
-import json, numpy as np
-from common import HERE, OUT
+import json, pickle, importlib, multiprocessing, shapely, numpy as np
+from concurrent.futures import ProcessPoolExecutor
+from net import *
+from troncales import corredor
 
 PUB = HERE.parent / "public/data"
 R = json.load(open(PUB / "resumen.json"))
@@ -9,23 +11,27 @@ L = json.load(open(PUB / "red.json"))["lines"]
 C = R["costos"]
 U = C["unit"]
 B = R["base"]
+D_ = D
 D = R["dias"]
 M = D["martes"]
-S = json.load(open(OUT / "sim.json"))["dias"]
+DS = pickle.load(open(OUT / "design.pkl", "rb"))
+NET = {l["id"]: l for l in DS["net"]}
+NET = [NET[l["id"]] for l in L]
 # — supuestos —
 TASA = 0.10
 VIDA = 15
 OBRA = 30
-TIEMPO = 315.04 / 8
 DIESEL = 26.99
 LKM = 0.33
 CO2_L = 2.68
 CO2_KWH = 0.444
-COSTO_HOY_KM = DIESEL * LKM + 500 / 180 + 3
+IMPUESTO = 0.35  # IVA e IEPS en el precio del diésel
+COSTO_HOY_KM = DIESEL * LKM + 500 / 180 + 3  # diésel, chofer (500 pesos y 180 km al día) y mantenimiento
 an = lambda c, n, r=TASA: c * r / (1 - (1 + r) ** -n)
 anual = C["km_anual"] / M["kmdia"]  # días equivalentes a un martes en un año
 kmhoy_sim = B["km"] * anual
-gasto_hoy = C["viajes"] * C["hoy_gasto"]
+VIAJES_HOY = C["viajes"] * B["viajes"] / M["viajes"]  # hoy camina más gente, para no pagar
+gasto_hoy = VIAJES_HOY * C["hoy_gasto"]
 kmhoy = gasto_hoy / COSTO_HOY_KM
 f = kmhoy / kmhoy_sim
 print(
@@ -46,7 +52,6 @@ ah = dict(
     mes=(C["hoy_gasto"] - 13) * 44,
     anio=(C["hoy_gasto"] - 13) * 44 * 12,
     hogar=(C["hoy_gasto"] - 13) * 44 * 12 * 2,
-    valle_general=C["viajes"] * (C["hoy_gasto"] - 13) / 1e6,
     valle=(gasto_hoy - C["ingreso"] * 1e6) / 1e6,
     gasto_hoy=gasto_hoy / 1e6,
     km_hoy=kmhoy / 1e6,
@@ -61,8 +66,14 @@ ah = dict(
     energia_mdp=C["opex"]["energia"],
     co2_hoy=lt * CO2_L / 1e6,
     co2_matla=kwh * CO2_KWH / 1e6,
-    horas=C["viajes"] * (B["min"] - M["min"]) / 60 / 1e6,
+    horas=sum(
+        (D[d]["viajes"] + D[d]["apie"]) * (h["min_todos"] - D[d]["min_todos"]) for d, h in zip(D, R["base_semana"])
+    )
+    * 52
+    / 60
+    / 1e6,
     operar=gasto_hoy / 1e6 - C["opex_total"],
+    gasto_2400=[2400 * 180 * anual * COSTO_HOY_KM / 1e6, 2400 / (B["en_ruta_max"] * f) * gasto_hoy / 1e6],
 )
 ah["co2"] = ah["co2_hoy"] - ah["co2_matla"]
 ah["tiempo_mdp"] = ah["horas"] * TIEMPO
@@ -87,7 +98,8 @@ v = [l["veh"] for l in L]
 bus = np.array([U["bus"][x] for x in v])
 ener = np.array([U["kwh"][x] for x in v]) * U["energia"]
 mant = np.array([U["mant"][x] for x in v])
-op = km * ((U["conductor"] * 1.15 / U["vel"]) + ener + mant) * (1 + U["admin"]) / 1e6
+chof = U["conductor"] * U["jornada"] * C["horas_anual"] / C["km_anual"]  # pesos de conducción por km
+op = km * (chof + ener + mant) * (1 + U["admin"]) / 1e6
 flota = np.ceil(fl * (1 + U["reserva"]))
 inv = flota * (bus + U["cargador_patio"])
 esc_f = (C["capex"]["unidades"] + C["capex"]["patios"]) / inv.sum()
@@ -99,80 +111,176 @@ ben = asc / 1e6 * util
 costo = op + an(inv, VIDA)
 por = costo * 1e6 / asc
 orden = np.argsort(por)
-carr = np.array([l["lane"] * l["km"][0] for l in L])
-tron = np.array([l["sector"] == "M" for l in L])
+CARR = [corredor([l]) for l in NET]
+SIT = [{i for g in l["g"] for i in g["sitio"]} for l in NET]
+PAR = np.array([[0, x["mod"] * U["estacion"]] if x["t"] else [x["mod"] * U["parada"], 0] for x in DS["sitios"]])
 
-par = np.array([sum(map(len, l["si"])) for l in L], float)
+
+def obra_de(ix):
+    """km de carril y millones en paradas y en estaciones de las calles que de verdad usan estas líneas"""
+    return shapely.union_all([CARR[i] for i in ix]).area / 90 / 1000, PAR[list(set().union(*(SIT[i] for i in ix)))].sum(
+        0
+    )
+
+
 # alternativa con autobuses Euro VI o de gas en vez de eléctricos: compra más barata, energía más cara
 FOS = dict(bus=dict(A18=10.0, E12=4.8, E9=3.2), lkm=dict(A18=0.62, E12=0.42, E9=0.27), mant=1.35)
-opf = (
-    km
-    * ((U["conductor"] * 1.15 / U["vel"]) + np.array([FOS["lkm"][x] for x in v]) * DIESEL + mant * FOS["mant"])
-    * (1 + U["admin"])
-    / 1e6
-)
+opf = km * (chof + np.array([FOS["lkm"][x] for x in v]) * DIESEL + mant * FOS["mant"]) * (1 + U["admin"]) / 1e6
 invf = flota * (np.array([FOS["bus"][x] for x in v]) + 0.3)
 
 
-def etapa(ix, brt, r=TASA, dem=1.0, tv=1.0, bus=1.0, fosil=False, conserva=1.0):
+def etapa(ix, brt, r=TASA, dem=1.0, tv=1.0, bus=1.0, fosil=False, otro=0.0, cond=1.0, neto=False, ben=None, gasto=1.0):
+    """`ben`: pasajes que ya no se pagan en la red de hoy, tiempo ahorrado y ascensos contra los de la red completa"""
+    pasaje, tiempo, vol = ben or (gasto_hoy / 1e6, ah["tiempo_mdp"], 1.0)
+    pasaje *= gasto
     ix = np.asarray(ix)
-    o = opf if fosil else op
-    b0 = (invf if fosil else inv) * bus
-    c = C["corredor_km"] * carr[ix].sum() / carr.sum()
+    lleva = float(asc[ix].sum() / asc.sum() * dem * vol)
+    vol = max(1.0, vol)
+    o = (opf if fosil else op) * vol
+    b0 = (invf if fosil else inv) * bus * vol
+    c, p = obra_de(ix)
+    # los costos por km de Mexibús y Línea 6 ya traen sus estaciones; el carril ligero no
     obra = (
-        c * brt
-        + C["capex"]["paradas"] * par[ix].sum() / par.sum()
-        + C["capex"]["control"] * (max(0.35, len(ix) / len(L)))
+        c * brt + p[0] + (p[1] if 0 < brt < U["brt_km"] else 0) + C["capex"]["control"] * (max(0.35, len(ix) / len(L)))
     ) * PROY
-    b = asc[ix].sum() / 1e6 * dem * conserva * (gasto_hoy / 1e6 + ah["tiempo_mdp"] * tv) / (asc.sum() / 1e6)
-    ca = o[ix].sum() + an(b0[ix].sum(), VIDA, r) + an(obra, OBRA, r)
+    b = dem * (pasaje * (1 - IMPUESTO * DIESEL * LKM / COSTO_HOY_KM if neto else 1) + tiempo * tv)
+    ca = (
+        o[ix].sum()
+        + (cond - 1) * chof * km[ix].sum() * (1 + U["admin"]) / 1e6
+        + an(b0[ix].sum(), VIDA, r)
+        + an(obra * (1 + otro), OBRA, r)
+    )
     return dict(
         lineas=len(ix),
-        asc=float(asc[ix].sum() / asc.sum()),
-        flota=int(round(flota[ix].sum())),
+        asc=lleva,
+        flota=int(round(flota[ix].sum() * vol)),
         buses=float(b0[ix].sum()),
         obra=float(obra),
         inversion=float(b0[ix].sum() + obra),
         operar=float(o[ix].sum()),
         beneficio=float(b),
+        tiempo=float(dem * tiempo * tv),
         costo_anual=float(ca),
         bc=float(b / ca),
-        ingreso=float(asc[ix].sum() / asc.sum() * C["ingreso"] * dem * conserva),
-        km=float(km[ix].sum() / 1e6),
+        # sin la red completa cada ascenso se cobra, igual que en `mide`
+        ingreso=lleva * C["ingreso"] * (float(asc.sum()) / C["viajes"] if ben else 1),
+        km=float(km[ix].sum() * vol / 1e6),
         corredor=float(c),
     )
 
 
 todo = np.arange(len(L))
 LIG = 15
+NP, n1 = 10, 25  # piloto y primera etapa: tamaños fijados de antemano, no por su resultado
+PK = 0.22 * D_["TRAB"] + 0.30 * D_["ESC"] + 0.05 * D_["OTRO"]
+np.fill_diagonal(PK, 0)
+hoy = importlib.import_module("05_baseline")
+ANUAL = (C["viajes"] + sum(D[d]["apie"] for d in D) * 52) / PK.sum() / 1e6
+
+
+ENCIMA = 0.7  # una ruta de hoy se retira si esa parte de sus paradas queda a 300 m de las líneas nuevas
+PICO = [6, 7, 8, 13, 14, 17, 18, 19]
+SPICO = sum(M["por_hora"][h] for h in PICO) / sum(M["por_hora"])
+
+
+SINC = importlib.import_module("12_sensibilidad").tiempos  # tiempos de paso con otra velocidad en el carril
+
+
+def mide(n, hora, carril=True, cada=hoy.HEAD):
+    """agrega las primeras n líneas, con el intervalo de esa hora, y retira las rutas de hoy que se enciman; cada transbordo cuesta otro pasaje"""
+    HOY = hoy.mk(hoy.SPEED, hoy.intervalos(hora, cada))
+    ls = [
+        Line(
+            NET[i]["id"] + s,
+            NET[i]["g"][d]["sxy"],
+            SINC(NET[i]["g"][d], {} if carril else dict(vt=VB)),
+            L[i]["interv"]["martes"][hora],
+        )
+        for i in orden[:n]
+        for d, s in enumerate("><")
+    ]
+    sirve = shapely.multipoints(np.vstack([l.xy for l in ls])) if n else None
+    quedan = [
+        l for l in HOY[:-2] if not n or (shapely.distance(shapely.points(l.xy), sirve) <= 300).mean() < ENCIMA
+    ] + HOY[-2:]
+    o = assign(ls + quedan, PK, True, pago=PAGO)
+    _, R = summarize(o, PK)
+    bus = (o["line"] >= 2 * n) & (o["line"] < len(ls + quedan) - 2)
+    return (
+        float(o["board"][bus].sum()),
+        float((np.nan_to_num(R[..., :3].sum(-1)) * PK).sum()),
+        float(o["board"][o["line"] < 2 * n].sum()),
+        sum(l.t[-1] / l.h for l in quedan[:-2]) / sum(l.t[-1] / l.h for l in HOY[:-2]),  # km que siguen circulando
+    )
+
+
+ETAPAS = [*range(5, 41, 5), 50, 60, 75]
+with ProcessPoolExecutor(10, mp_context=multiprocessing.get_context("fork")) as p:
+    casos = [(n, True, hoy.HEAD) for n in [0, *ETAPAS]] + [(n, False, hoy.HEAD) for n in (NP, n1)]
+    casos += [(n, True, h) for h in (5, 15) for n in (0, NP, n1)]
+    x = np.array([*p.map(mide, *zip(*[(n, h, *c) for h in (7, 11) for n, *c in casos]))]).reshape(2, len(casos), 4)
+print("componentes pico y valle", x.round().tolist())
+MD = dict(zip(casos, SPICO * x[0] + (1 - SPICO) * x[1]))
+
+
+def gana(n, carril=True, cada=hoy.HEAD, recorte=False):
+    """el gasto evitado son los km de las rutas que salen; con `recorte`, las demás también quitan salidas al perder pasajeros"""
+    x, x0 = MD[n, carril, cada], MD[0, True, cada]
+    return (
+        (x0[0] - x[0]) * PASAJE * ANUAL if recorte else (1 - x[3]) * gasto_hoy / 1e6,
+        (x0[1] - x[1]) / 60 * TIEMPO * ANUAL,
+        x[2] * ANUAL * 1e6 / asc[orden[:n]].sum(),
+    )
+
+
+BEN = {n: gana(n) for n in ETAPAS}
 curva = [
-    dict(n=n, cod=L[orden[n - 1]]["code"], **{k: e[k] for k in ("asc", "bc", "inversion")})
-    for n in range(1, 95)
-    for e in [etapa(orden[:n], LIG)]
+    dict(n=n, cod=L[orden[n - 1]]["code"], vol=BEN[n][2])
+    | {k: e[k] for k in ("asc", "bc", "inversion", "beneficio", "costo_anual")}
+    for n in ETAPAS
+    for e in [etapa(orden[:n], LIG, ben=BEN[n])]
+] + [
+    dict(n=len(L), cod=L[orden[-1]]["code"], vol=1.0)
+    | {k: e[k] for k in ("asc", "bc", "inversion", "beneficio", "costo_anual")}
+    for e in [etapa(todo, LIG)]
 ]
-n1 = max(x["n"] for x in curva if x["n"] >= 5 and x["bc"] >= 1)
-NP = 10
-print("n1", n1)
+for x in curva:
+    print(
+        {k: round(v, 2) if isinstance(v, float) else v for k, v in x.items()},
+        [round(y, 1) for y in BEN.get(x["n"], ())],
+    )
+B0, B1 = BEN[NP], BEN[n1]
 esc = dict(
-    piloto=etapa(orden[:NP], LIG),
-    primera=etapa(orden[:n1], LIG),
+    piloto=etapa(orden[:NP], LIG, ben=B0),
+    primera=etapa(orden[:n1], LIG, ben=B1),
     completa=etapa(todo, 88),
-    completa_l6=etapa(todo, 154),
+    completa_l6=etapa(todo, 139),
     ligera=etapa(todo, LIG),
     mixta=etapa(todo, LIG, fosil=True),
-    primera_mixta=etapa(orden[:n1], LIG, fosil=True),
+    primera_mixta=etapa(orden[:n1], LIG, fosil=True, ben=B1),
+    piloto_sin=etapa(orden[:NP], 0, ben=gana(NP, False)),
+    primera_sin=etapa(orden[:n1], 0, ben=gana(n1, False)),
+    piloto_mixto=etapa(orden[:NP], LIG, fosil=True, ben=B0),
 )
-base = orden[:n1]
+MAL = dict(dem=0.8, r=0.12, bus=1.1, brt=30, cond=1.15)
+BIEN = dict(dem=1.15, r=0.08, bus=0.9, brt=10)
+rango = {
+    k: [etapa(orden[:n], **{"brt": LIG, "ben": c, **x})["bc"] for x in (MAL, BIEN)]
+    for k, n, c in (("piloto", NP, B0), ("primera", n1, B1))
+}
 sens = []
 for n, a, b in [
+    ("Hoy pasan cada 5 / 15 minutos", dict(ben=gana(NP, cada=5)), dict(ben=gana(NP, cada=15))),
+    ("Las rutas que quedan recortan salidas", dict(), dict(ben=gana(NP, recorte=True))),
+    ("Hoy circulan 2,400 unidades, no más", dict(gasto=2400 / ah["buses_hoy"]), dict()),
     ("Demanda −20 % / +20 %", dict(dem=0.8), dict(dem=1.2)),
     ("Tasa de descuento 12 % / 6 %", dict(r=0.12), dict(r=0.06)),
     ("Precio de los autobuses +20 % / −20 %", dict(bus=1.2), dict(bus=0.8)),
     ("Carril: 30 / 10 millones por km", dict(brt=30), dict(brt=10)),
     ("Valor del tiempo: nada / doble", dict(tv=0), dict(tv=2)),
-    ("Pasajeros que no transbordan de otra línea: −10 %", dict(conserva=0.9), dict()),
+    ("Ahorro de diésel sin contar impuestos", dict(neto=True), dict()),
 ]:
-    f = lambda k: etapa(base, **{"brt": LIG, **k})["bc"]
+    f = lambda k: etapa(orden[:NP], **{"brt": LIG, "ben": B0, **k})["bc"]
     sens.append(dict(n=n, mal=f(a), bien=f(b)))
 P = json.load(open(OUT / "paradas.json"))
 CI = json.load(open(OUT / "ciudades.json"))
@@ -194,6 +302,14 @@ salida = dict(
     escenarios=esc,
     curva=curva,
     sens=sens,
+    rango=rango,
+    recorte1=etapa(orden[:n1], LIG, ben=gana(n1, recorte=True))["bc"],
+    pocos={
+        "primera": etapa(orden[:n1], LIG, ben=B1, gasto=2400 / ah["buses_hoy"])["bc"],
+        "completa": etapa(todo, LIG, gasto=2400 / ah["buses_hoy"])["bc"],
+    },
+    transbordo=C["viajes"] * B["viajes"] / M["viajes"] * B["transb"] * 14 / 1e6,
+    cada5=etapa(orden[:n1], LIG, ben=gana(n1, cada=5))["bc"],
     lineas=[
         dict(
             cod=L[i]["code"],

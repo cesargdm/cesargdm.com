@@ -147,18 +147,36 @@ def muestras(g, paso=10):
     return f(q), u / np.maximum(np.hypot(*u.T), 1e-9)[:, None]
 
 
-def carriles(gs):
-    """función que dice si un punto con cierto rumbo va por un carril troncal del mismo sentido"""
+def carriles(gs, exclusivo=False):
+    """función que dice si un punto con cierto rumbo va por una troncal del mismo sentido, o solo por su carril exclusivo"""
     p, u = map(np.vstack, zip(*(muestras(g) for g in gs)))
+    if exclusivo:
+        e = np.concatenate(
+            [g["ex"][np.searchsorted(g["cum"], np.arange(0, g["cum"][-1], 10), "right") - 1] for g in gs]
+        )
+        p, u = p[e], u[e]
     T = cKDTree(np.column_stack([p, u * 30]))
     return lambda p, u: T.query(np.column_stack([p, u * 30]))[0] < 20
 
 
+def corredor(ls):
+    """superficie de los carriles exclusivos que usan estas líneas, con 90 m de ancho para contar una vez los dos sentidos"""
+    return shapely.union_all(
+        [
+            shapely.LineString(g["xy"][k : k + 2]).buffer(45, quad_segs=4)
+            for l in ls
+            for g in l["g"]
+            for k in np.where(g["ex"])[0]
+        ]
+    )
+
+
 if __name__ == "__main__":
+    from net import VB
     from trunks import TRUNK
 
     for i, w in TRUNK:
-        g = [geom(s, 600, kmh=24) for s in troncal(w)]
+        g = [geom(s, 600, 24, VB) for s in troncal(w)]
         a, b = muestras(g[0])[0], muestras(g[1])[0]
         d = cKDTree(b).query(a)[0]
         print(

@@ -25,20 +25,28 @@ print("rutas", len(raw), "km", km, "vel GTFS", km / hrs)
 
 
 def mk(speed, h):
+    """h: un intervalo para todas las rutas o uno por ruta"""
     L = []
-    for rid, xy, d, _ in raw:
+    for (rid, xy, d, _), h in zip(raw, np.broadcast_to(h, len(raw))):
         q = np.linspace(0, d[-1], max(2, int(d[-1] / 330) + 1))
         p = np.column_stack([np.interp(q, d, xy[:, 0]), np.interp(q, d, xy[:, 1])])
         L.append(Line(rid, p, q / 1000 / speed * 60, h))
     return L + train()
 
 
-SPEED, HEAD = 18, 8
+SPEED, HEAD = VB, 12
+
+
+def intervalos(hora, cada=HEAD):
+    """los de la simulación: `cada` minutos, o menos donde la ruta se llena"""
+    return np.load(OUT / f"interv_hoy_{cada}.npy")[:-2, hora]
+
+
 if __name__ == "__main__":
     import sys
 
     L = mk(SPEED, HEAD)
-    o = assign(L, D["TRAB"] + D["ESC"] + D["OTRO"], True)
+    o = assign(L, D["TRAB"] + D["ESC"] + D["OTRO"], True, pago=PAGO)
     out = {}
     for k in ("TRAB", "ESC", "OTRO"):
         out[k], _ = summarize(o, D[k])

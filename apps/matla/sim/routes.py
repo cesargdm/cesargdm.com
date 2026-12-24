@@ -13,6 +13,7 @@ XY = G["XY"]
 BEST = G["best"]
 NAMES = G["names"]
 CLS = G["cls"]
+UNO = G["uno"]
 _s = pd.read_csv(DATA / "x_gtfs/shapes.txt", usecols=["shape_pt_lat", "shape_pt_lon"])
 _g = (
     np.unique(
@@ -109,8 +110,9 @@ def clean(s):
     ).strip()
 
 
-def geom(nodes, spacing, trunk=False, kmh=None):
-    """polilínea, tiempo acumulado (min) y paradas"""
+def geom(nodes, spacing, kmh=None, vb=None):
+    """polilínea, tiempo acumulado (min) y paradas; `kmh` es la velocidad en carril exclusivo y `vb` donde no cabe"""
+    ex = []
     xs = [XY[nodes[0]][None]]
     ts = [np.zeros(1)]
     cum = [0.0]
@@ -120,7 +122,8 @@ def geom(nodes, spacing, trunk=False, kmh=None):
     st = []
     for a, b in zip(nodes, nodes[1:]):
         c, L, h, nm, g = BEST[(a, b)]
-        v = kmh or KMH.get(h, 17)
+        v = (vb if (a, b) in UNO else kmh) if kmh else KMH.get(h, 17)
+        ex += [bool(kmh) and (a, b) not in UNO] * (len(g) - 1)
         q = np.r_[0, np.cumsum(np.hypot(*np.diff(g, axis=0).T))]
         xs.append(g[1:])
         ts.append(t + q[1:] / 1000 / v * 60)
@@ -163,6 +166,7 @@ def geom(nodes, spacing, trunk=False, kmh=None):
         xy=X,
         cum=cum,
         t=Tm,
+        ex=np.array(ex),
         km=d / 1000,
         min=t,
         sd=sd,

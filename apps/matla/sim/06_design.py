@@ -140,9 +140,9 @@ if not cache.exists():
         p["z"] = served(p["g"])
     pickle.dump(pool, open(cache, "wb"))
 pool = pickle.load(open(cache, "rb"))
-VB, VT = 18, 24  # km/h: barrio igual que la red actual; troncal con carril exclusivo, prepago y prioridad semafórica
-trunk = [dict(id=i, a=w[0], b=w[-1], g=[geom(s, 600, kmh=VT) for s in troncal(w)]) for i, w in TRUNK]
-en_carril = carriles([g for t in trunk for g in t["g"]])
+VT = 24  # km/h en carril exclusivo, con prepago y prioridad semafórica; sin carril, VB, igual que la red actual
+trunk = [dict(id=i, a=w[0], b=w[-1], g=[geom(s, 600, VT, VB) for s in troncal(w)]) for i, w in TRUNK]
+en_carril = carriles([g for t in trunk for g in t["g"]], True)
 
 
 def speed(p):
@@ -152,6 +152,7 @@ def speed(p):
         L = np.diff(g["cum"])
         lane = en_carril(mid, np.diff(g["xy"], axis=0) / np.maximum(L, 1e-9)[:, None])
         g["lane"] = float(L[lane].sum() / L.sum())
+        g["ex"] = lane
         g["t"] = np.r_[0, np.cumsum(L / 1000 / np.where(lane, VT, VB) * 60)]
         g["st"] = np.interp(g["sd"], g["cum"], g["t"])
         g["min"] = g["t"][-1]
@@ -161,6 +162,8 @@ for p in pool:
     speed(p)
 for t in trunk:
     t["z"] = served(t["g"], 800)
+    for g in t["g"]:
+        g["lane"] = float(np.diff(g["cum"])[g["ex"]].sum() / g["cum"][-1])
 
 TB = np.load(OUT / "tmbase.npz")["tm"]
 CAP = {"A18": 160, "E12": 90, "E9": 60}
@@ -215,8 +218,11 @@ nb = 0
 key = lambda p: p["src"] if p["src"] >= 0 and "z" in p else None
 
 
-def add(W, n, covgain):
-    """agrega n líneas que más reducen el rezago frente a la red actual"""
+SOCIAL = 4.0  # peso, por habitante, de no dejar una zona sin la parada que hoy tiene
+
+
+def add(W, n, covgain, sin=None):
+    """agrega n líneas que más reducen el rezago frente a la red actual; `sin` son las zonas que hoy tienen parada y la perderían"""
     global nb
     W = W.copy()
     cov = np.zeros(N, bool)
@@ -235,6 +241,8 @@ def add(W, n, covgain):
             z = p["z"]
             c = p["g"][0]["min"] + p["g"][1]["min"] + 25
             v = (W[np.ix_(z, z)].sum() + 0.22 * rowt[z].sum() + covgain * POP[z][~cov[z]].sum()) / c
+            if sin is not None:
+                v += SOCIAL * POP[z][sin[z] & ~cov[z]].sum() / c
             if v > best[0]:
                 best = (v, k)
         k = best[1]
@@ -273,6 +281,11 @@ for r in range(7):
 net = (
     net[:5] + sorted([l for l in net[5:] if l["bpk"] > 160], key=lambda l: -l["bpk"])[:89]
 )  # las 89 locales con más ascensos
+# líneas sociales: se agregan solo por quien tardaría más que hoy o se quedaría sin parada a 800 m, y ya no se quitan
+TC = np.load(OUT / "tmbase.npz")
+for r in range(3):
+    o = run(net, "social")
+    add(PK * np.clip(o["tm"] - TC["tm"], 0, 60), 5, 0.0, (TC["cov"] <= 800) & (o["cov"] > 800))
 for r in range(4):
     o = run(net, "final", True)
 pickle.dump(dict(net=net, hist=hist), open(OUT / "design_v1.pkl", "wb"))

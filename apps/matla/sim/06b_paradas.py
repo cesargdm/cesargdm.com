@@ -419,7 +419,7 @@ if __name__ == "__main__":
         else:
             lat.append(1e9)
     lat = np.array(lat)
-    isla = t & (lat <= 25) & (dist <= 60)
+    isla = t & (lat <= 25) & (dist <= 60) & carriles([g for l in net[:5] for g in l["g"]], True)(P, U)
     for i, x in enumerate(S):
         x.update(n=ns[i], mod=int(mod[i]), isla=bool(isla[i]), lineas=sorted({y[0] for y in uso[i]}))
     for k, mx in (("M", 600), ("B", 300)):

@@ -36,6 +36,14 @@ KMH = {
 }
 
 
+def angosta(t, sentido_unico):
+    """un solo carril por sentido: ahí no cabe un carril exclusivo. Sin dato, se supone angosta salvo en vías principales"""
+    try:
+        return float(str(t.get("lanes")).split(";")[0]) / (1 if sentido_unico else 2) < 2
+    except ValueError:
+        return t["highway"].replace("_link", "") not in ("motorway", "trunk", "primary")
+
+
 def build():
     ways, *_ = pickle.load(open(OUT / "osm.pkl", "rb"))
     W = [
@@ -61,7 +69,16 @@ def build():
                 if seg[0][0] == seg[-1][0]:
                     continue
                 for s in [seg] if ow == 1 else [seg[::-1]] if ow == -1 else [seg, seg[::-1]]:
-                    E.append((s[0][0], s[-1][0], h.replace("_link", ""), t.get("name", ""), [(q[1], q[2]) for q in s]))
+                    E.append(
+                        (
+                            s[0][0],
+                            s[-1][0],
+                            h.replace("_link", ""),
+                            t.get("name", ""),
+                            [(q[1], q[2]) for q in s],
+                            angosta(t, ow),
+                        )
+                    )
                 for q in (seg[0], seg[-1]):
                     pos[q[0]] = q[1:]
     ids = {k: i for i, k in enumerate(pos)}
@@ -69,13 +86,15 @@ def build():
     XY = np.column_stack(TR.transform(*lonlat.T))
     n = len(ids)
     best = {}
-    for a, b, h, nm, g in E:
+    uno = {}
+    for a, b, h, nm, g, ang in E:
         xy = np.column_stack(TR.transform(*np.array(g).T))
         L = np.hypot(*np.diff(xy, axis=0).T).sum()
         k = (ids[a], ids[b])
         c = L * PEN.get(h, 1.1)
         if k not in best or c < best[k][0]:
             best[k] = (c, L, h, nm, xy)
+            uno[k] = ang
     I, J = np.array(list(best)).T
     C = np.array([v[0] for v in best.values()])
     A = csr_matrix((C, (I, J)), shape=(n, n))
@@ -90,7 +109,15 @@ def build():
                 names[q].add(v[3])
             cls[q] = min(cls[q], R.get(v[2], 6))
     pickle.dump(
-        dict(A=A, XY=XY, best=best, names=dict(names), cls=np.array([cls[i] for i in range(n)]), ok=lab == big),
+        dict(
+            A=A,
+            XY=XY,
+            best=best,
+            names=dict(names),
+            uno={k for k, v in uno.items() if v},
+            cls=np.array([cls[i] for i in range(n)]),
+            ok=lab == big,
+        ),
         open(OUT / "roads.pkl", "wb"),
     )
     print("nodos", n, "arcos", len(best), "conexos", (lab == big).sum())
