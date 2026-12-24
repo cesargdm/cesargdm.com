@@ -27,7 +27,7 @@ Con eso se simulan los siete días de la semana. Un martes tiene 1,061,761 viaje
 
 ## Qué cambia
 
-- El viaje promedio cuesta $13 en vez de $19.82. Entre todos son unos **2,400 millones de pesos al año**.
+- El viaje promedio cuesta $13 en vez de $19.81. Entre todos son unos **2,400 millones de pesos al año**.
 - Bastan unos 3,000 autobuses en hora pico. Cuántos hay hoy no está claro: los operadores [reportan 2,400](https://diarioportal.com/economia-y-trabajo/tarifazo-o-paro-de-transporte-publico-amagan-al-gem-y-a-usuarios) y yo estimo entre 4,800 y 7,200.
 - La espera baja de 9.2 a 7.1 minutos.
 - Quienes no caben en el primer autobús pasan de 6.8 % a 3.3 %.
@@ -37,6 +37,8 @@ Con eso se simulan los siete días de la semana. Un martes tiene 1,061,761 viaje
 El viaje de puerta a puerta baja de 52 a 50.6 minutos. Nada más. También se transborda más, se caminan unos dos minutos extra en hora pico y menos gente tiene una parada a 500 metros.
 
 La red no es mágica. Su ventaja es hacer los mismos viajes con mucho menos dinero y diésel.
+
+Si sumas lo que pesa caminar y transbordar, el viaje se siente alrededor de 1 % peor que hoy. [La metodología](https://transportedetoluca.cesargdm.com/metodologia/) trae las fórmulas, esa prueba, la literatura y lo que supuse. [El código](https://github.com/cesargdm/cesargdm.com/tree/main/apps/matla) también es público.
 
 ## Los autobuses paraban en puentes
 
@@ -65,7 +67,7 @@ Tampoco quedó perfecto: Zinacantepec depende de una sola línea, y en Metepec y
 
 Construir la red completa cuesta unos 68,000 millones de pesos y devuelve 61 centavos por cada peso. Las líneas alejadas valen como servicio público, no como negocio.
 
-En cambio, las diez líneas más eficientes cuestan 4,600 millones y devuelven $1.17 por peso. Con 22 líneas todavía queda a mano, en 1.01. Por eso el plan es un piloto de diez, metas publicadas antes de empezar y permiso para detenerlo si no se cumplen.
+En cambio, las diez líneas más eficientes cuestan 4,600 millones y devuelven $1.16 por peso. Con 22 líneas todavía queda a mano, en 1.01. Por eso el plan es un piloto de diez, metas publicadas antes de empezar y permiso para detenerlo si no se cumplen.
 
 ## Cámbiale tú
 
