@@ -279,6 +279,7 @@ def texto(s):
         re.sub(r"\bDe (La|Las|Los|El|Mayo)\b", lambda m: "de " + (m[1] if m[1] == "Mayo" else m[1].lower()), s)
         .replace("HIdalgo", "Hidalgo")
         .replace("Atamirano", "Altamirano")
+        .replace(" Pasando", "")
     )
 
 

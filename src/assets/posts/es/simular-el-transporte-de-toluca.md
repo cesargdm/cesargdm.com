@@ -8,7 +8,7 @@ translationKey: toluca-transit-simulation
 
 # Simulé todo el transporte del Valle de Toluca
 
-El Valle de Toluca tiene 622 derroteros de autobús de 31 empresas. En un tramo junto a la Terminal pasan 245 de ellos. No hay un conteo público de cuántos camiones circulan, dónde paran ni a qué hora.
+El Valle de Toluca tiene 622 derroteros de autobús de 31 empresas. En un tramo junto a la Terminal pasan 244 de ellos. No hay un conteo público de cuántos camiones circulan, dónde paran ni a qué hora.
 
 Quería saber si una red distinta funcionaría mejor, con números y no con opiniones. El resultado es [Matla](https://transportedetoluca.cesargdm.com), una propuesta ciudadana de 109 líneas eléctricas, una sola tarjeta y un pasaje de $13 que incluye transbordos. No es un proyecto oficial.
 
