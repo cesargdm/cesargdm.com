@@ -13,4 +13,8 @@ get gtfs.zip https://files.mobilitydatabase.org/mdb-2865/latest.zip
 for z in iter ageb micro denue1 denue2 gtfs; do mkdir -p x_$z; unzip -qo $z.zip -d x_$z; done
 mkdir -p x_mg; unzip -qo mg.zip 'conjunto_de_datos/15a.*' 'conjunto_de_datos/15mun.*' -d x_mg
 for c in gdl:3632 cdmx:1830 mid:3650 scl:3127 bog:3358; do d=ref/${c%:*}; mkdir -p $d; get $d/f.zip https://files.mobilitydatabase.org/mdb-${c#*:}/latest.zip; unzip -qo $d/f.zip -d $d; done
-if [ "$1" = --osm ]; then get mexico.osm.pbf https://download.geofabrik.de/north-america/mexico/mexico-261222.osm.pbf; fi
+if [ "$1" = --osm ]; then
+  G=https://download.geofabrik.de/north-america/mexico
+  # Geofabrik borra los extractos diarios en unos días y conserva los del 1 de enero
+  get mexico.osm.pbf $G/mexico-261222.osm.pbf || { echo 'El mapa original ya no está. Uso el del 1 de enero de 2027: los resultados cambian un poco.' >&2; get mexico.osm.pbf $G/mexico-270101.osm.pbf; }
+fi

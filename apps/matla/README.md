@@ -18,7 +18,7 @@ curl -s https://transportedetoluca.cesargdm.com/data/resumen.json | diff - ../pu
 curl -s https://transportedetoluca.cesargdm.com/data/economia.json | diff - ../public/data/economia.json && echo igual
 ```
 
-Las fuentes se actualizan. El 23 de diciembre de 2026 solo había cambiado el GTFS de Santiago, que se usa para comparar paradas entre ciudades y no para diseñar ni simular la red. Si algo no coincide, revisa primero que los datos sean los mismos: `cd sim/data && shasum -a 256 -c ../datos.sha256`. Otro procesador puede cambiar los últimos decimales.
+Las fuentes se actualizan. El 23 de diciembre de 2026 solo había cambiado el GTFS de Santiago, que se usa para comparar paradas entre ciudades y no para diseñar ni simular la red. El mapa de calles es del 22 de diciembre de 2026, y Geofabrik borra esos extractos diarios a los pocos días. Cuando falte, el script usa el del 1 de enero de 2027 y los números cambiarán un poco. Si algo no coincide, revisa primero que los datos sean los mismos: `cd sim/data && shasum -a 256 -c ../datos.sha256`. Otro procesador puede cambiar los últimos decimales.
 
 ## Qué hace cada archivo
 
