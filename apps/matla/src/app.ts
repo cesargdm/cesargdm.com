@@ -601,7 +601,7 @@ cont.oninput = (e) => {
 		$('#lugares').innerHTML = r.html
 		di(r.n === 1 ? 'Un resultado' : `${r.n} resultados`)
 	}
-	if (x.id === 'dia') v.dia = x.value
+	if (x.id === 'dia') v.dia = DIAS.find((d) => d === x.value) ?? v.dia
 	if (x.id === 'tarifa') v.tarifa = +x.value
 	if (x.id === 'hora' && x.value) {
 		const [h, m] = x.value.split(':').map(Number)

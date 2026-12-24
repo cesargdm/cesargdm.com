@@ -451,7 +451,8 @@ const escenas: Record<string, () => Record<string, [number, number, number]>> =
 		},
 	}
 await document.fonts.ready
-const pts = escenas[new URLSearchParams(location.search).get('e')!]()
+const cual = new URLSearchParams(location.search).get('e')
+const pts = Object.entries(escenas).find(([k]) => k === cual)![1]()
 S.traverse((o) => {
 	if (o instanceof THREE.Mesh) o.castShadow = o.receiveShadow = true
 })
