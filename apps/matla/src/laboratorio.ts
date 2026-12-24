@@ -219,7 +219,7 @@ async function main() {
 	let reloj = 0
 	const pronto = () => {
 		clearTimeout(reloj)
-		reloj = window.setTimeout(calcular, 90)
+		reloj = window.setTimeout(() => base.matla && calcular(), 90)
 		url()
 	}
 	const url = () => {
@@ -421,7 +421,7 @@ async function main() {
 		listo = true
 		resultados()
 		map.triggerRepaint()
-	} else await calcular()
+	} else calcular()
 	document.body.classList.add('listo')
 	requestAnimationFrame(cuadro)
 }
