@@ -106,6 +106,18 @@ export const explore = style({
 	':focus-visible': { outline: `3px solid ${INK}`, outlineOffset: 3 },
 })
 
+export const play = style({
+	// Above the click area that opens the view.
+	position: 'relative',
+	zIndex: 1,
+	padding: `${vars.space.medium} 0`,
+	color: INK,
+	fontWeight: vars.fontWeight.bold,
+	textDecoration: 'underline',
+	textUnderlineOffset: '0.2em',
+	':focus-visible': { outline: `3px solid ${INK}`, outlineOffset: 3 },
+})
+
 export const leave = style({
 	position: 'absolute',
 	top: `calc(${vars.sizes.navBar} + ${vars.space.large})`,
