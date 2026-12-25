@@ -13,7 +13,7 @@ tags: [expo, react-native, cloudflare-workers, trpc, d1, r2]
 
 ![Pantalla de grabación de Tipoca, un sueño transcrito y el diario](/images/tipoca--screenshot_app.webp)
 
-[Tipoca](https://www.tipoca.app) es un diario de sueños y registro de memoria centrado en la voz. En lugar de escribir medio dormido, grabas una nota de voz al despertar y un pipeline en segundo plano la transcribe, extrae personas, lugares y emociones, y detecta patrones recurrentes con el tiempo. Ya está disponible en web y en [Google Play](https://play.google.com/store/apps/details?id=app.tipoca.android), con la versión de iOS en revisión de App Store.
+[Tipoca](https://www.tipoca.app) es un diario de sueños y registro de memoria centrado en la voz. En lugar de escribir medio dormido, grabas una nota de voz al despertar y un pipeline en segundo plano la transcribe, extrae personas, lugares y emociones, y detecta patrones recurrentes con el tiempo. Ya está disponible en el [App Store](https://apps.apple.com/app/id6759012121) y en [Google Play](https://play.google.com/store/apps/details?id=app.tipoca.android).
 
 ## Un monorepo, tres superficies
 

@@ -13,7 +13,7 @@ tags: [expo, react-native, cloudflare-workers, trpc, d1, r2]
 
 ![Tipoca’s recording screen, a transcribed dream and the journal](/images/tipoca--screenshot_app.webp)
 
-[Tipoca](https://www.tipoca.app) is a voice-first dream journal and memory log. Instead of typing half-asleep, you record a voice note the moment you wake up and let a background pipeline transcribe it, extract people, places, and emotions, and surface recurring patterns over time. It is live on the web and [Google Play](https://play.google.com/store/apps/details?id=app.tipoca.android), with the iOS release in App Store review.
+[Tipoca](https://www.tipoca.app) is a voice-first dream journal and memory log. Instead of typing half-asleep, you record a voice note the moment you wake up and let a background pipeline transcribe it, extract people, places, and emotions, and surface recurring patterns over time. It is available on the [App Store](https://apps.apple.com/app/id6759012121) and [Google Play](https://play.google.com/store/apps/details?id=app.tipoca.android).
 
 ## One monorepo, three surfaces
 
