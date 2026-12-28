@@ -4,7 +4,7 @@ description: Type or speak and a 3D signer signs it in Mexican or American Sign 
 date: 2026-12
 url: https://ensenas.cesargdm.com
 repository:
-  url: https://github.com/cesargdm/text-to-sign
+  url: https://github.com/cesargdm/signa
 tags: [expo, react-native, threejs, webgpu, mediapipe, cloudflare-workers]
 ---
 
@@ -29,4 +29,4 @@ It does not do facial expression or sign language grammar yet: text is signed wo
 
 Each sign is a handshape, where the palm and fingers face, a place on the body and a movement, transcribed from cited dictionaries and datasets. The signer is rendered with three.js on WebGPU, falling back to WebGL 2.
 
-One Expo app covers the web, iOS and Android. The [code and sources](https://github.com/cesargdm/text-to-sign) are public under a noncommercial license.
+One Expo app covers the web, iOS and Android. The [code and sources](https://github.com/cesargdm/signa) are public under a noncommercial license.

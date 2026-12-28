@@ -4,7 +4,7 @@ description: Escribe o habla y un intérprete en 3D lo dice en Lengua de Señas 
 date: 2026-12
 url: https://ensenas.cesargdm.com
 repository:
-  url: https://github.com/cesargdm/text-to-sign
+  url: https://github.com/cesargdm/signa
 tags: [expo, react-native, threejs, webgpu, mediapipe, cloudflare-workers]
 ---
 
@@ -29,4 +29,4 @@ Todavía no hace expresiones faciales ni la gramática de la lengua de señas: e
 
 Cada seña es una configuración de la mano, hacia dónde miran la palma y los dedos, un lugar en el cuerpo y un movimiento, transcritos de diccionarios y bases de datos citados. La figura se dibuja con three.js sobre WebGPU, o WebGL 2 si no está disponible.
 
-Una sola app de Expo cubre web, iOS y Android. El [código y las fuentes](https://github.com/cesargdm/text-to-sign) son públicos, con una licencia no comercial.
+Una sola app de Expo cubre web, iOS y Android. El [código y las fuentes](https://github.com/cesargdm/signa) son públicos, con una licencia no comercial.
