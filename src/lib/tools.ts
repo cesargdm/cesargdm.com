@@ -36,12 +36,6 @@ export type ToolKey = keyof typeof TOOL_PATHS
 const TOOLS: Record<Locale, Tool[]> = {
 	en: [
 		{
-			path: TOOL_PATHS.tenochtitlan.en,
-			title: 'Tenochtitlan',
-			description:
-				'A city-building game about the Mexica capital, from a muddy island in 1325 to the great city of 1519. Fly over it in 3D in your browser.',
-		},
-		{
 			path: TOOL_PATHS.coffeeAtlas.en,
 			title: 'Coffee Atlas',
 			description:
@@ -79,12 +73,6 @@ const TOOLS: Record<Locale, Tool[]> = {
 		},
 	],
 	es: [
-		{
-			path: TOOL_PATHS.tenochtitlan.es,
-			title: 'Tenochtitlan',
-			description:
-				'Un juego de construir la capital mexica, del islote lodoso de 1325 a la gran ciudad de 1519. Sobrevuélala en 3D en tu navegador.',
-		},
 		{
 			path: TOOL_PATHS.coffeeAtlas.es,
 			title: 'Atlas del café',
