@@ -1,5 +1,5 @@
 ---
-title: En Señas
+title: Signa
 description: Type or speak and a 3D signer signs it in Mexican or American Sign Language. An experiment for web, iOS and Android.
 date: 2026-12
 url: https://ensenas.cesargdm.com
@@ -8,13 +8,13 @@ repository:
 tags: [expo, react-native, threejs, webgpu, mediapipe, cloudflare-workers]
 ---
 
-# En Señas
+# Signa
 
-[En Señas](https://ensenas.cesargdm.com) turns typed or spoken text into sign language, performed by a 3D signer in Mexican Sign Language (LSM) or American Sign Language (ASL).
+[Signa](https://ensenas.cesargdm.com) turns typed or spoken text into sign language, performed by a 3D signer in Mexican Sign Language (LSM) or American Sign Language (ASL).
 
 No sign has been reviewed by Deaf signers yet. It is experimental and does not replace a human interpreter.
 
-![The En Señas signer making the ASL sign for “thanks”](/images/ensenas--asl.webp)
+![The Signa signer making the ASL sign for “thanks”](/images/signa--asl.webp)
 
 ## What it does
 

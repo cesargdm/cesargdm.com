@@ -1,5 +1,5 @@
 ---
-title: En Señas
+title: Signa
 description: Escribe o habla y un intérprete en 3D lo dice en Lengua de Señas Mexicana o en la estadounidense. Un experimento para web, iOS y Android.
 date: 2026-12
 url: https://ensenas.cesargdm.com
@@ -8,13 +8,13 @@ repository:
 tags: [expo, react-native, threejs, webgpu, mediapipe, cloudflare-workers]
 ---
 
-# En Señas
+# Signa
 
-[En Señas](https://ensenas.cesargdm.com) convierte texto o voz en señas, con una figura en 3D, en Lengua de Señas Mexicana (LSM) o en Lengua de Señas Americana (ASL).
+[Signa](https://ensenas.cesargdm.com) convierte texto o voz en señas, con una figura en 3D, en Lengua de Señas Mexicana (LSM) o en Lengua de Señas Americana (ASL).
 
 Ninguna seña ha sido revisada todavía por personas sordas. Es un experimento y no sustituye a una persona intérprete.
 
-![La figura de En Señas haciendo la seña de «gracias» en LSM](/images/ensenas--lsm.webp)
+![La figura de Signa haciendo la seña de «gracias» en LSM](/images/signa--lsm.webp)
 
 ## Qué hace
 
