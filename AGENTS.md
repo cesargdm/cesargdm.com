@@ -6,7 +6,7 @@ their own install; `apps/matla/README.md` covers transportedetoluca.cesargdm.com
 
 ## Commands
 
-Package manager is **Bun** (`bun install`, matches `bun.lockb`). Never npm/yarn/pnpm. In a
+Package manager is **Bun** (`bun install`, matches `bun.lock`). Never npm/yarn/pnpm. In a
 non-interactive shell where `bun` is not on PATH (e.g. Cursor Cloud), call `~/.bun/bin/bun`.
 
 ```bash

@@ -10,11 +10,11 @@
 		"format": "bun fmt . && bun fmt --config prettier.config.cjs '**/*.astro'",
 		"format:check": "bun fmt --check . && bun fmt --check --config prettier.config.cjs '**/*.astro'",
 		"lint": "bun lint --no-script --type-aware && bun lint --no-script --config eslint.config.mjs 'src/**/*.astro'",
-		"i18n:check": "node scripts/check-i18n.mjs",
+		"i18n:check": "bun scripts/check-i18n.mjs",
 		"test": "bun test",
 		"start": "astro preview",
 		"typecheck": "astro sync && bun check && astro check",
-		"clean": "rm -rf node_modules bun.lockb dist .vercel .astro .wrangler"
+		"clean": "rm -rf node_modules dist .vercel .astro .wrangler"
 	},
 	"dependencies": {
 		"@astrojs/cloudflare": "^14.4.8",
