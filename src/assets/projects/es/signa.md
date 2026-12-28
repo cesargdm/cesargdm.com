@@ -10,6 +10,8 @@ tags: [expo, react-native, threejs, webgpu, mediapipe, cloudflare-workers]
 
 # Signa
 
+![Icono de Signa: una mano haciendo la seña ILY](/images/signa--icon.webp)
+
 [Signa](https://signa.cesargdm.com) convierte texto o voz en señas, con una figura en 3D, en Lengua de Señas Mexicana (LSM) o en Lengua de Señas Americana (ASL).
 
 Ninguna seña ha sido revisada todavía por personas sordas. Es un experimento y no sustituye a una persona intérprete.
