@@ -2,7 +2,7 @@
 title: Signa
 description: Type or speak and a 3D signer signs it in Mexican or American Sign Language. An experiment for web, iOS and Android.
 date: 2026-12
-url: https://ensenas.cesargdm.com
+url: https://signa.cesargdm.com
 repository:
   url: https://github.com/cesargdm/signa
 tags: [expo, react-native, threejs, webgpu, mediapipe, cloudflare-workers]
@@ -10,7 +10,7 @@ tags: [expo, react-native, threejs, webgpu, mediapipe, cloudflare-workers]
 
 # Signa
 
-[Signa](https://ensenas.cesargdm.com) turns typed or spoken text into sign language, performed by a 3D signer in Mexican Sign Language (LSM) or American Sign Language (ASL).
+[Signa](https://signa.cesargdm.com) turns typed or spoken text into sign language, performed by a 3D signer in Mexican Sign Language (LSM) or American Sign Language (ASL).
 
 No sign has been reviewed by Deaf signers yet. It is experimental and does not replace a human interpreter.
 
