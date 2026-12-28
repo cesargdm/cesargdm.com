@@ -1,0 +1,64 @@
+---
+import { text } from '@/modules/Tenochtitlan/styles.css'
+
+import type { Locale } from '@/lib/i18n'
+import { LOCALES } from '@/lib/i18n'
+import { getMetadata } from '@/lib/metadata'
+
+import Layout from '@/layouts/Layout.astro'
+
+export const prerender = true
+
+export function getStaticPaths() {
+	return LOCALES.map((locale) => ({ params: { locale } }))
+}
+
+const COPY = {
+	en: {
+		title: 'Privacy: Signa',
+		description: 'What the Signa app does with your data.',
+		updated: '28 December 2026',
+		body: [
+			'This policy covers the Signa app for iPhone, iPad and Android.',
+			'Signa collects no personal data. It has no account, no ads, no analytics and no tracking. What you type stays on your device.',
+			'The microphone is used only while you dictate. Speech is recognized on your device when the language is installed. Otherwise Apple or Google processes the audio under its own privacy policy. Signa does not record or keep it.',
+			'This holds for every user, children included.',
+		],
+		contact: 'Questions or help',
+	},
+	es: {
+		title: 'Privacidad: Signa',
+		description: 'Qué hace la app Signa con tus datos.',
+		updated: '28 de diciembre de 2026',
+		body: [
+			'Esta política cubre la app Signa para iPhone, iPad y Android.',
+			'Signa no recopila datos personales. No tiene cuentas, anuncios, analítica ni rastreo. Lo que escribes se queda en tu dispositivo.',
+			'El micrófono se usa solo mientras dictas. La voz se reconoce en tu dispositivo cuando el idioma está instalado. Si no, Apple o Google procesa el audio con su propia política de privacidad. Signa no lo graba ni lo guarda.',
+			'Esto vale para cualquier persona que la use, también para menores.',
+		],
+		contact: 'Preguntas o ayuda',
+	},
+}
+
+const locale = Astro.params.locale as Locale
+const copy = COPY[locale]
+const meta = getMetadata({
+	locale,
+	title: copy.title,
+	description: copy.description,
+	canonicalPath: '/projects/signa/privacy',
+})
+---
+
+<Layout locale={locale} meta={meta}>
+	<div class={text}>
+		<h1>{copy.title}</h1>
+		<p>{copy.updated}</p>
+		{copy.body.map((paragraph) => (
+			<p>{paragraph}</p>
+		))}
+		<p>
+			<a href={`/${locale}/contact`}>{copy.contact}</a>
+		</p>
+	</div>
+</Layout>
