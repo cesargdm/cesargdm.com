@@ -8,7 +8,7 @@
 		"start": "bun run city && expo start",
 		"ios": "bun run city && expo run:ios",
 		"eas-build-post-install": "bun run city",
-		"typecheck": "tsc --noEmit",
+		"typecheck": "bun check --no-script",
 		"test": "bun test"
 	},
 	"dependencies": {
@@ -34,5 +34,6 @@
 		"@types/three": "0.188",
 		"three": "0.188.0",
 		"typescript": "~6.0.3"
-	}
+	},
+	"packageManager": "bun@1.5.0"
 }

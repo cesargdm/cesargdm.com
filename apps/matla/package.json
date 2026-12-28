@@ -4,7 +4,7 @@
 	"type": "module",
 	"scripts": {
 		"dev": "vite",
-		"build": "tsc --noEmit && vite build",
+		"build": "bun check --no-script && vite build",
 		"documentos": "bun docs/generar.ts",
 		"test": "bun test",
 		"deploy": "bun run build && bun test && wrangler deploy"
@@ -19,8 +19,8 @@
 		"@types/three": "^0.188.0",
 		"playwright": "^1.66.1",
 		"pptxgenjs": "^4.0.1",
-		"typescript": "^7.1.2",
 		"vite": "^8.4.5",
 		"wrangler": "^4.177.0"
-	}
+	},
+	"packageManager": "bun@1.5.0"
 }
