@@ -10,6 +10,8 @@ tags: [expo, react-native, threejs, webgpu, mediapipe, cloudflare-workers]
 
 # Signa
 
+![Signa app icon: a hand making the ILY sign](/images/signa--icon.webp)
+
 [Signa](https://signa.cesargdm.com) turns typed or spoken text into sign language, performed by a 3D signer in Mexican Sign Language (LSM) or American Sign Language (ASL).
 
 No sign has been reviewed by Deaf signers yet. It is experimental and does not replace a human interpreter.
